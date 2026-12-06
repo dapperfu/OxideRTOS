@@ -1,0 +1,287 @@
+[DOCUMENT]
+TITLE: Queue tests
+UID: DOC-STD-QUEUES
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify the Queue CSC. GPIO shows a blocked wait. Item order is scored from the copied values. A case is not a product requirement.
+<<<
+
+[TEST_CASE]
+UID: STD-QUEUE-001
+TITLE: Queue creation
+OBJECTIVE: Qualify SRS-QUEUE-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: >>>
+xQueueCreateStatic with a fixed length and item size, using caller storage. On an alternate image, xQueueCreate with heap available and with the heap exhausted.
+<<<
+EXPECTED_RESULTS: The static call returns a non-null handle. The dynamic call returns a non-null handle when the heap can hold the queue and a null handle when it cannot.
+PROCEDURE: >>>
+1. Create the queue with xQueueCreateStatic. Record the handle.
+2. On the alternate image, call xQueueCreate in both heap states.
+3. Store the handles under STD-QUEUE-001.
+<<<
+EVALUATION_CRITERIA: Pass when static creation returns a handle and dynamic creation returns a handle or null as the heap state requires.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUEUE-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-QUEUE-002
+TITLE: Copy by value
+OBJECTIVE: Qualify SRS-QUEUE-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A queue of item size sizeof(uint32_t). The value 42, then overwrite the caller variable with 0.
+EXPECTED_RESULTS: xQueueReceive returns 42.
+PROCEDURE: >>>
+1. Send 42.
+2. Change the caller variable to 0.
+3. Receive into a new variable and store it under STD-QUEUE-002.
+<<<
+EVALUATION_CRITERIA: Pass when the received value is 42.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUEUE-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-QUEUE-003-01
+TITLE: Send to back
+OBJECTIVE: Qualify LLR-QUEUE-003-01 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: An empty queue. Item A by xQueueSend. Item B by xQueueSendToBack.
+EXPECTED_RESULTS: The first receive is A and the second is B.
+PROCEDURE: >>>
+1. Send A and B as stated.
+2. Receive twice and store the order under STD-QUEUE-003-01.
+<<<
+EVALUATION_CRITERIA: Pass when the order is A then B.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-QUEUE-003-01
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-QUEUE-003-02
+TITLE: Send to front
+OBJECTIVE: Qualify LLR-QUEUE-003-02 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: An empty queue. Item A by xQueueSendToBack. Item B by xQueueSendToFront.
+EXPECTED_RESULTS: The first receive is B.
+PROCEDURE: >>>
+1. Send A and then B.
+2. Receive once and store the value under STD-QUEUE-003-02.
+<<<
+EVALUATION_CRITERIA: Pass when the received item is B.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-QUEUE-003-02
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-QUEUE-004
+TITLE: Overwrite a length-one queue
+OBJECTIVE: Qualify SRS-QUEUE-004 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A queue of length 1 that already holds 1. xQueueOverwrite of 2.
+EXPECTED_RESULTS: The call does not block. The next receive returns 2.
+PROCEDURE: >>>
+1. Prime the queue with 1.
+2. Overwrite with 2 and receive.
+3. Store the return and the item under STD-QUEUE-004.
+<<<
+EVALUATION_CRITERIA: Pass when the call returns without blocking and the item is 2.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUEUE-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-QUEUE-005-01
+TITLE: Receive removes the oldest item
+OBJECTIVE: Qualify LLR-QUEUE-005-01 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A queue holding A then B.
+EXPECTED_RESULTS: xQueueReceive returns A. uxQueueMessagesWaiting decreases by one.
+PROCEDURE: >>>
+1. Receive once.
+2. Record the item and the waiting count under STD-QUEUE-005-01.
+<<<
+EVALUATION_CRITERIA: Pass when the item is A and the count is one less than before the call.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-QUEUE-005-01
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-QUEUE-005-02
+TITLE: Peek leaves the oldest item
+OBJECTIVE: Qualify LLR-QUEUE-005-02 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A queue holding A then B.
+EXPECTED_RESULTS: xQueuePeek returns A. uxQueueMessagesWaiting is unchanged. A second peek returns A.
+PROCEDURE: >>>
+1. Peek twice.
+2. Record both items and both counts under STD-QUEUE-005-02.
+<<<
+EVALUATION_CRITERIA: Pass when both peeks return A and the count does not change.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-QUEUE-005-02
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-QUEUE-006
+TITLE: Queue timeout results
+OBJECTIVE: Qualify SRS-QUEUE-006 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A full queue and an empty queue. Timeout of 3 ticks.
+EXPECTED_RESULTS: The send returns errQUEUE_FULL and the sender pin is low for 3 ticks. The receive and the peek return errQUEUE_EMPTY. A send that fits returns pdPASS.
+PROCEDURE: >>>
+1. Send to the full queue with a timeout of 3. Capture the sender pin.
+2. Receive and peek on the empty queue with a timeout of 3.
+3. Send to a queue with space.
+4. Store the returns and the capture under STD-QUEUE-006.
+<<<
+EVALUATION_CRITERIA: Pass when the full-queue send returns errQUEUE_FULL after 3 ticks, the empty-queue calls return errQUEUE_EMPTY, and the successful send returns pdPASS.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUEUE-006
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-QUEUE-007-01
+TITLE: Messages waiting
+OBJECTIVE: Qualify LLR-QUEUE-007-01 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A queue of length 4 after two successful sends.
+EXPECTED_RESULTS: uxQueueMessagesWaiting returns 2.
+PROCEDURE: >>>
+1. Send twice.
+2. Record the count under STD-QUEUE-007-01.
+<<<
+EVALUATION_CRITERIA: Pass when the count is 2.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-QUEUE-007-01
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-QUEUE-007-02
+TITLE: Spaces available
+OBJECTIVE: Qualify LLR-QUEUE-007-02 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The same queue of length 4 after two successful sends.
+EXPECTED_RESULTS: uxQueueSpacesAvailable returns 2.
+PROCEDURE: >>>
+1. Send twice.
+2. Record the count under STD-QUEUE-007-02.
+<<<
+EVALUATION_CRITERIA: Pass when the count is 2.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-QUEUE-007-02
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-QUEUE-008-01
+TITLE: Queue reset
+OBJECTIVE: Qualify LLR-QUEUE-008-01 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A queue that holds two items.
+EXPECTED_RESULTS: After xQueueReset, uxQueueMessagesWaiting is 0 and a later send returns pdPASS.
+PROCEDURE: >>>
+1. Reset the queue.
+2. Record the count and the later send under STD-QUEUE-008-01.
+<<<
+EVALUATION_CRITERIA: Pass when the items are gone and the handle still accepts a send.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-QUEUE-008-01
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-QUEUE-008-02
+TITLE: Queue delete
+OBJECTIVE: Qualify LLR-QUEUE-008-02 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A queue with a task blocked in xQueueReceive.
+EXPECTED_RESULTS: vQueueDelete unblocks that task. The test does not use the handle after the delete.
+PROCEDURE: >>>
+1. Block a task on the empty queue.
+2. Call vQueueDelete. Record that the blocked task pin rises.
+3. Store the capture under STD-QUEUE-008-02.
+<<<
+EVALUATION_CRITERIA: Pass when the blocked task leaves the receive and the handle is not used again.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-QUEUE-008-02
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-QUEUE-009
+TITLE: Queue set
+OBJECTIVE: Qualify SRS-QUEUE-009 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A queue set that contains one member queue. A separate queue that is not a set.
+EXPECTED_RESULTS: After a send to the member, xQueueSelectFromSet returns that member. Passing the queue that is not a set does not return a member handle.
+PROCEDURE: >>>
+1. Add the member and send one item.
+2. Call xQueueSelectFromSet and record the handle.
+3. Call xQueueSelectFromSet with the queue that is not a set. Record the assertion hook or the rejected call.
+4. Store the record under STD-QUEUE-009.
+<<<
+EVALUATION_CRITERIA: Pass when the set returns the member that has data and the non-set object is not reported as a selected member.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUEUE-009
+  ROLE: Qualifies
+

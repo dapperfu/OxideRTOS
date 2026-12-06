@@ -1,0 +1,384 @@
+[DOCUMENT]
+TITLE: Adaptation requirements
+UID: DOC-SRS-ADAPT
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+Adaptation data is FreeRTOSConfig.h. Macro names match FreeRTOS Kernel V11.3.3. The qualified configuration is the configuration that carries the hard-real-time claim. Paragraphs 3.7 through 3.18 follow in this inclusion and keep their MIL-STD-498 paragraph numbers.
+<<<
+
+[REQUIREMENT]
+UID: SRS-ADP-001
+TITLE: FreeRTOSConfig.h parameters
+STATEMENT: The OxideRTOS CSCI shall take its adaptation parameters from FreeRTOSConfig.h under the FreeRTOS configuration names, including configTICK_RATE_HZ, configMAX_PRIORITIES, configMINIMAL_STACK_SIZE, configTOTAL_HEAP_SIZE, configUSE_PREEMPTION, configUSE_TIME_SLICING, configUSE_MUTEXES, configSUPPORT_STATIC_ALLOCATION, configSUPPORT_DYNAMIC_ALLOCATION, configUSE_TIMERS, configTIMER_TASK_PRIORITY, configUSE_TASK_NOTIFICATIONS, configTASK_NOTIFICATION_ARRAY_ENTRIES, configUSE_16_BIT_TICKS, configNUMBER_OF_CORES, and the INCLUDE_ macros that select optional services.
+RATIONALE: Application projects already configure the kernel through these names. A second configuration mechanism would break that source.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-ADP-002
+TITLE: Qualified core count
+STATEMENT: The qualified configuration of the OxideRTOS CSCI shall set configNUMBER_OF_CORES to 1.
+RATIONALE: The hard-real-time claim is uniprocessor. Symmetric multiprocessing and task affinity are not allocated.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-ADP-003
+TITLE: Qualified preemption
+STATEMENT: The qualified configuration of the OxideRTOS CSCI shall set configUSE_PREEMPTION to 1.
+RATIONALE: Preemption is required by the system qualified configuration. Time slicing remains an application choice through configUSE_TIME_SLICING.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-ADP-004
+TITLE: Qualified static allocation
+STATEMENT: The qualified configuration of the OxideRTOS CSCI shall set configSUPPORT_STATIC_ALLOCATION to 1.
+RATIONALE: Static creation services must be present for the qualified configuration. The application supplies idle-task storage through vApplicationGetIdleTaskMemory.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-ADP-005
+TITLE: Qualified mutexes
+STATEMENT: The qualified configuration of the OxideRTOS CSCI shall set configUSE_MUTEXES to 1.
+RATIONALE: Priority-inheritance mutexes are the mutual-exclusion object of the qualified configuration.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-ADP-006
+TITLE: Qualified configuration does not depend on the heap
+STATEMENT: The qualified configuration of the OxideRTOS CSCI shall not depend on dynamic allocation after the scheduler has started.
+RATIONALE: Objects used to claim hard real-time behavior are created with static services. Dynamic services remain in the interface and stay time-bounded, and they are not part of the qualified claim.
+QUALIFICATION_METHOD: Inspection, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[[SECTION]]
+LEVEL: 3.7
+TITLE: Safety requirements
+
+[TEXT]
+STATEMENT: >>>
+Scheduling bounds are specified in paragraph 3.2.1. This paragraph states the safety obligation allocated to the CSCI.
+<<<
+
+[REQUIREMENT]
+UID: SRS-SAF-001
+TITLE: Bounded priority inversion
+STATEMENT: The OxideRTOS CSCI shall bound priority inversion on a mutex by priority inheritance, so that a waiter is not delayed by a lower-priority holder except for the inheritance interval and bounded kernel critical sections.
+RATIONALE: Unbounded inversion would falsify a fixed-priority schedulability result. Inheritance behavior is specified in paragraph 3.2.1 and matches the FreeRTOS mutex reference.
+QUALIFICATION_METHOD: Analysis, Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.8
+TITLE: Security and privacy requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.9
+TITLE: CSCI environment requirements
+
+[REQUIREMENT]
+UID: SRS-ENV-001
+TITLE: No host operating system
+STATEMENT: The OxideRTOS CSCI, in the qualified configuration, shall run without a host operating system.
+RATIONALE: The kernel is the operating system of the qualified configuration. A host scheduler would add interference outside the bounds in paragraph 3.2.1.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-ENV-002
+TITLE: Tick source
+STATEMENT: The OxideRTOS CSCI shall take its tick from a periodic source whose period is configTICK_RATE_HZ.
+RATIONALE: Delays, timeouts, and time slicing are counted in this tick. The processor also provides a maskable interrupt controller, as the system environment requirement states.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.10
+TITLE: Computer resource requirements
+
+[[SECTION]]
+LEVEL: 3.10.1
+TITLE: Computer hardware requirements
+
+[TEXT]
+STATEMENT: >>>
+The CSCI requires the processor capabilities in paragraph 3.9. This paragraph contains no additional requirements.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.10.2
+TITLE: Computer hardware resource utilization requirements
+
+[REQUIREMENT]
+UID: SRS-RES-001
+TITLE: Static memory ceiling
+STATEMENT: The OxideRTOS CSCI shall bound kernel memory in the qualified configuration by configMAX_PRIORITIES, the stack sizes of created tasks, and the static kernel objects the application creates.
+RATIONALE: A qualified build has a memory ceiling known from the adaptation parameters and the objects the application declares. Heap fragmentation is not part of that ceiling.
+QUALIFICATION_METHOD: Analysis
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-RES-002
+TITLE: Idle execution
+STATEMENT: The OxideRTOS CSCI shall consume processor time in the qualified configuration only while executing a kernel service, the tick, a task that is ready, or an application hook that the configuration enables.
+RATIONALE: The kernel does not add a background activity whose cost grows with the number of objects. The idle task runs only when no higher-priority task is ready.
+QUALIFICATION_METHOD: Analysis, Test
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.10.3
+TITLE: Computer software requirements
+
+[REQUIREMENT]
+UID: SRS-RES-003
+TITLE: Linked library
+STATEMENT: The OxideRTOS CSCI shall be deliverable as software that application code links, without requiring a general-purpose operating system in the qualified configuration.
+RATIONALE: The CSCI is a kernel library. Its calling convention is specified in paragraph 3.12.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.10.4
+TITLE: Computer communications requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.11
+TITLE: Software quality factors
+
+[REQUIREMENT]
+UID: SRS-QUA-001
+TITLE: Deterministic qualified services
+STATEMENT: The OxideRTOS CSCI shall complete each qualified-configuration kernel service in a time that does not depend on a search of an application-controlled heap.
+RATIONALE: Determinism is the quality factor that makes the hard-real-time claim testable by analysis. Paragraph 3.2.1 states the related bounds on task count and delayed-task count.
+QUALIFICATION_METHOD: Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.12
+TITLE: Design and implementation constraints
+
+[REQUIREMENT]
+UID: SRS-DES-001
+TITLE: Rust implementation
+STATEMENT: The OxideRTOS CSCI shall be implemented in Rust.
+RATIONALE: The project charter is a Rust implementation of the kernel. This constraint does not change FreeRTOS names or functional behavior at the application interface.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-DES-002
+TITLE: C linkage
+STATEMENT: The OxideRTOS CSCI shall present the application programming interface as C-linkage symbols with the FreeRTOS Kernel V11.3.3 names and signatures.
+RATIONALE: C application source written to that reference calls the CSCI without a renamed symbol or a translation layer. Rust names remain inside the implementation.
+QUALIFICATION_METHOD: Inspection, Demonstration
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.13
+TITLE: Personnel-related requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.14
+TITLE: Training-related requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.15
+TITLE: Logistics-related requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.16
+TITLE: Other requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements. Co-routines, symmetric-multiprocessing task affinity, FreeRTOS+TCP, FreeRTOS+FAT, and the FreeRTOS command-line interface are not allocated to this CSCI.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.17
+TITLE: Packaging requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+LEVEL: 3.18
+TITLE: Precedence and criticality of requirements
+
+[TEXT]
+STATEMENT: >>>
+Criticality on each requirement uses High for scheduling, timing, naming, and functional behavior that is a condition of acceptance, and Medium for queries, hooks, and resource ceilings. Precedence among the allocated system requirements is the following requirement.
+<<<
+
+[REQUIREMENT]
+UID: SRS-PREC-001
+TITLE: CSCI precedence
+STATEMENT: Where the FreeRTOS Kernel V11.3.3 reference permits unbounded execution time, the OxideRTOS CSCI shall meet the hard-real-time bounds in paragraphs 3.2.1 and 3.10 instead of leaving that service unbounded.
+RATIONALE: Return values, task-state changes, blocking, ordering, interrupt-service restrictions, and symbol names remain as allocated from SSS-BEH-001 and SSS-NAME-001. Timing is the only exception, and only where the reference allows unbounded time. This specification takes precedence over informal examples.
+QUALIFICATION_METHOD: Analysis, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[[/SECTION]]

@@ -1,0 +1,275 @@
+[DOCUMENT]
+TITLE: Semaphore tests
+UID: DOC-STD-SEM
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify the Semaphore CSC. A blocked take is shown on the analyzer. A case is not a product requirement.
+<<<
+
+[TEST_CASE]
+UID: STD-SEM-001-01
+TITLE: Create a binary semaphore
+OBJECTIVE: Qualify LLR-SEM-001-01 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: xSemaphoreCreateBinary.
+EXPECTED_RESULTS: The call returns a non-null handle.
+PROCEDURE: 1. Create the semaphore and store the handle under STD-SEM-001-01.
+EVALUATION_CRITERIA: Pass when the handle is non-null.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-SEM-001-01
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-SEM-001-02
+TITLE: Create a static binary semaphore
+OBJECTIVE: Qualify LLR-SEM-001-02 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: Caller-provided storage and xSemaphoreCreateBinaryStatic.
+EXPECTED_RESULTS: The call returns a non-null handle and does not run the malloc-failed hook.
+PROCEDURE: >>>
+1. Create the semaphore from the provided storage.
+2. Store the handle and the hook count under STD-SEM-001-02.
+<<<
+EVALUATION_CRITERIA: Pass when the handle is non-null and the hook count stays zero.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-SEM-001-02
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-SEM-001-03
+TITLE: Create a counting semaphore
+OBJECTIVE: Qualify LLR-SEM-001-03 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: xSemaphoreCreateCounting with a maximum of 3 and an initial count of 1.
+EXPECTED_RESULTS: The call returns a non-null handle.
+PROCEDURE: 1. Create the semaphore and store the handle under STD-SEM-001-03.
+EVALUATION_CRITERIA: Pass when the handle is non-null.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-SEM-001-03
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-SEM-001-04
+TITLE: Create a static counting semaphore
+OBJECTIVE: Qualify LLR-SEM-001-04 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: Caller-provided storage and xSemaphoreCreateCountingStatic with a maximum of 3 and an initial count of 1.
+EXPECTED_RESULTS: The call returns a non-null handle and does not run the malloc-failed hook.
+PROCEDURE: >>>
+1. Create the semaphore from the provided storage.
+2. Store the handle and the hook count under STD-SEM-001-04.
+<<<
+EVALUATION_CRITERIA: Pass when the handle is non-null and the hook count stays zero.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-SEM-001-04
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-SEM-001-05
+TITLE: Create a mutex
+OBJECTIVE: Qualify LLR-SEM-001-05 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: xSemaphoreCreateMutex.
+EXPECTED_RESULTS: The call returns a non-null handle.
+PROCEDURE: 1. Create the mutex and store the handle under STD-SEM-001-05.
+EVALUATION_CRITERIA: Pass when the handle is non-null.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-SEM-001-05
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-SEM-001-06
+TITLE: Create a static mutex
+OBJECTIVE: Qualify LLR-SEM-001-06 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: Caller-provided storage and xSemaphoreCreateMutexStatic.
+EXPECTED_RESULTS: The call returns a non-null handle and does not run the malloc-failed hook.
+PROCEDURE: >>>
+1. Create the mutex from the provided storage.
+2. Store the handle and the hook count under STD-SEM-001-06.
+<<<
+EVALUATION_CRITERIA: Pass when the handle is non-null and the hook count stays zero.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-SEM-001-06
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-SEM-001-07
+TITLE: Create a recursive mutex
+OBJECTIVE: Qualify LLR-SEM-001-07 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: xSemaphoreCreateRecursiveMutex.
+EXPECTED_RESULTS: The call returns a non-null handle.
+PROCEDURE: 1. Create the mutex and store the handle under STD-SEM-001-07.
+EVALUATION_CRITERIA: Pass when the handle is non-null.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-SEM-001-07
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-SEM-001-08
+TITLE: Create a static recursive mutex
+OBJECTIVE: Qualify LLR-SEM-001-08 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: Caller-provided storage and xSemaphoreCreateRecursiveMutexStatic.
+EXPECTED_RESULTS: The call returns a non-null handle and does not run the malloc-failed hook.
+PROCEDURE: >>>
+1. Create the mutex from the provided storage.
+2. Store the handle and the hook count under STD-SEM-001-08.
+<<<
+EVALUATION_CRITERIA: Pass when the handle is non-null and the hook count stays zero.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-SEM-001-08
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-SEM-002
+TITLE: Binary semaphore starts empty
+OBJECTIVE: Qualify SRS-SEM-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A semaphore from xSemaphoreCreateBinary, with no give before the first take. Timeout of 3 ticks.
+EXPECTED_RESULTS: The first take blocks for 3 ticks and returns the failure result. After one give, a take returns pdPASS without a block.
+PROCEDURE: >>>
+1. Take with a timeout of 3. Capture the task pin.
+2. Give once and take again.
+3. Store the returns and the capture under STD-SEM-002.
+<<<
+EVALUATION_CRITERIA: Pass when the first take waits and fails, and the take after the give returns pdPASS without blocking.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SEM-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-SEM-003
+TITLE: Take and give
+OBJECTIVE: Qualify SRS-SEM-003 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A binary semaphore. One task takes with a timeout of 10. Another task gives. A further give while the semaphore is already available.
+EXPECTED_RESULTS: >>>
+The taker pin stays low until the give, then rises, and the take returns pdPASS. A give of an available binary semaphore returns the failure result the reference names and leaves the semaphore available.
+<<<
+PROCEDURE: >>>
+1. Start the take and the analyzer.
+2. Give from the other task. Record the pin order and the return.
+3. Give again while the semaphore is available. Record that return under STD-SEM-003.
+<<<
+EVALUATION_CRITERIA: Pass when the blocked take completes on the give and the extra give fails as the reference requires.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SEM-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-SEM-004
+TITLE: Counting semaphore maximum
+OBJECTIVE: Qualify SRS-SEM-004 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A counting semaphore with maximum 2 and initial count 0.
+EXPECTED_RESULTS: Two gives return pdPASS. The third give returns the failure result. A take returns pdPASS. A take at count zero blocks.
+PROCEDURE: >>>
+1. Give three times and record the returns.
+2. Take once and record pdPASS.
+3. Take with a timeout of 3 at count zero and capture the pin under STD-SEM-004.
+<<<
+EVALUATION_CRITERIA: Pass when the count stops at the maximum and a take at zero blocks for the timeout.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SEM-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-SEM-005
+TITLE: Mutex give only by the owner
+OBJECTIVE: Qualify SRS-SEM-005 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A mutex held by one task. A second task. A GPIO interrupt. A binary semaphore for the interrupt contrast.
+EXPECTED_RESULTS: >>>
+The owner give returns pdPASS. The other task cannot give the mutex. xSemaphoreGiveFromISR on the mutex runs the assertion hook. xSemaphoreGiveFromISR on the binary semaphore wakes a waiter and does not block.
+<<<
+PROCEDURE: >>>
+1. Give the mutex from the owner and from the other task. Record both results.
+2. From the interrupt, call xSemaphoreGiveFromISR on the mutex. Record the assertion hook.
+3. From the interrupt, give the binary semaphore a blocked task is waiting on. Capture the pins under STD-SEM-005.
+<<<
+EVALUATION_CRITERIA: Pass when only the owner gives the mutex, the interrupt mutex give asserts, and the binary interrupt give wakes the waiter.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SEM-005
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-SEM-006
+TITLE: Recursive mutex nesting
+OBJECTIVE: Qualify SRS-SEM-006 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A recursive mutex. The owner takes it twice. Another task tries to take it.
+EXPECTED_RESULTS: After one recursive give, the other task is still blocked. After the second give, the other task takes it. A non-owner take returns the failure result.
+PROCEDURE: >>>
+1. Take twice from the owner.
+2. Give once. Confirm the other task remains blocked.
+3. Give once more. Confirm the other task acquires the mutex.
+4. Store the pin capture and the returns under STD-SEM-006.
+<<<
+EVALUATION_CRITERIA: Pass when the mutex stays with the owner until the gives match the takes.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SEM-006
+  ROLE: Qualifies
+

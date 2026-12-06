@@ -1,0 +1,156 @@
+[DOCUMENT]
+TITLE: Task notifications
+UID: DOC-SRS-NOTIFY
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+Task notifications are present when configUSE_TASK_NOTIFICATIONS equals 1. Each task has an array of notification values of length configTASK_NOTIFICATION_ARRAY_ENTRIES. Indexed names address one entry. The unindexed names address entry zero, as the FreeRTOS Kernel V11.3.3 reference describes. FromISR forms follow paragraph 3.1.
+<<<
+
+[REQUIREMENT]
+UID: SRS-NTF-001
+TITLE: Notification array
+STATEMENT: The OxideRTOS CSCI shall provide each task with a notification array of length configTASK_NOTIFICATION_ARRAY_ENTRIES.
+RATIONALE: V11.3.3 notifications are indexed. A configuration of one entry preserves the single notification value of earlier application code.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-NTF-002
+TITLE: Notify actions
+STATEMENT: The OxideRTOS CSCI shall apply, in xTaskNotify and xTaskNotifyIndexed, one of the actions eNoAction, eSetBits, eIncrement, eSetValueWithOverwrite, or eSetValueWithoutOverwrite, returning the result the FreeRTOS Kernel V11.3.3 reference defines for that action.
+RATIONALE: The five actions are the reference update rules. eSetValueWithoutOverwrite fails when a notification is already pending. eNoAction still pends the notification.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: LLR-NTF-002-01
+TITLE: Notify with no action
+STATEMENT: The OxideRTOS CSCI shall, for eNoAction, pend a task notification and leave the notification value unchanged, returning the result the FreeRTOS Kernel V11.3.3 reference defines.
+RATIONALE: eNoAction is one action inside SRS-NTF-002.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-NTF-002
+
+[REQUIREMENT]
+UID: LLR-NTF-002-02
+TITLE: Notify by setting bits
+STATEMENT: The OxideRTOS CSCI shall, for eSetBits, set the notified bits in the task notification value, returning the result the FreeRTOS Kernel V11.3.3 reference defines.
+RATIONALE: eSetBits is one action inside SRS-NTF-002.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-NTF-002
+
+[REQUIREMENT]
+UID: LLR-NTF-002-03
+TITLE: Notify by increment
+STATEMENT: The OxideRTOS CSCI shall, for eIncrement, add one to the task notification value, returning the result the FreeRTOS Kernel V11.3.3 reference defines.
+RATIONALE: eIncrement is one action inside SRS-NTF-002.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-NTF-002
+
+[REQUIREMENT]
+UID: LLR-NTF-002-04
+TITLE: Notify by overwrite
+STATEMENT: The OxideRTOS CSCI shall, for eSetValueWithOverwrite, store the notified value even when a notification is already pending, returning the result the FreeRTOS Kernel V11.3.3 reference defines.
+RATIONALE: eSetValueWithOverwrite is one action inside SRS-NTF-002.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-NTF-002
+
+[REQUIREMENT]
+UID: LLR-NTF-002-05
+TITLE: Notify without overwrite
+STATEMENT: The OxideRTOS CSCI shall, for eSetValueWithoutOverwrite, store the notified value only when a notification is not already pending, returning the failure result the FreeRTOS Kernel V11.3.3 reference defines when one is pending.
+RATIONALE: eSetValueWithoutOverwrite is one action inside SRS-NTF-002.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-NTF-002
+
+[REQUIREMENT]
+UID: SRS-NTF-003
+TITLE: Wait for notification
+STATEMENT: The OxideRTOS CSCI shall, in xTaskNotifyWait and xTaskNotifyWaitIndexed, clear the entry bits the caller selects, block until a notification is pending or the timeout expires, and then clear the exit bits the caller selects, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Wait is the receiving side of a notification. The returned value and the pending state follow the reference, including a timeout under paragraph 3.1.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-NTF-004
+TITLE: Notification take
+STATEMENT: The OxideRTOS CSCI shall, in ulTaskNotifyTake and ulTaskNotifyTakeIndexed, wait until the notification value is non-zero and then either clear that value or decrement it, according to the clear argument, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Take is the counting form used like a semaphore. xTaskNotifyGive and vTaskNotifyGiveFromISR increment the value and are covered by the eIncrement action and the FromISR rule.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-NTF-005
+TITLE: Notification state and value clear
+STATEMENT: The OxideRTOS CSCI shall clear a pending notification with xTaskNotifyStateClear and clear selected bits of a notification value with ulTaskNotifyValueClear, as the FreeRTOS Kernel V11.3.3 reference describes, including the indexed forms of those names.
+RATIONALE: These services let a task drop a notification without waiting. They do not block.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001

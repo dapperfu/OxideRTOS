@@ -1,0 +1,220 @@
+[DOCUMENT]
+TITLE: Timer tests
+UID: DOC-STD-TIMERS
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify the Timer CSC. Callback order is shown on the analyzer. configUSE_TIMERS is 1. A case is not a product requirement.
+<<<
+
+[TEST_CASE]
+UID: STD-TMR-001
+TITLE: Callback runs on the timer task
+OBJECTIVE: Qualify SRS-TMR-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A timer whose callback stores xTaskGetCurrentTaskHandle and raises a pin. A start from a task and a start from a GPIO interrupt with xTimerStartFromISR.
+EXPECTED_RESULTS: The callback handle is not the commanding task and is not running inside the interrupt. The callback pin rises after the interrupt returns.
+PROCEDURE: >>>
+1. Start the timer from a task. Compare the callback handle with the task handle.
+2. Start a timer from the interrupt. Capture stimulus and the callback pin.
+3. Store the handles and the capture under STD-TMR-001.
+<<<
+EVALUATION_CRITERIA: Pass when both callbacks run on the timer task and the interrupt has returned before the callback pin.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TMR-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TMR-002
+TITLE: Timer creation
+OBJECTIVE: Qualify SRS-TMR-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: xTimerCreate and xTimerCreateStatic, each once with the auto-reload argument true and once with it false.
+EXPECTED_RESULTS: Each call returns a non-null handle. The static calls do not run the malloc-failed hook.
+PROCEDURE: >>>
+1. Create the four timers.
+2. Store the handles and the hook count under STD-TMR-002.
+<<<
+EVALUATION_CRITERIA: Pass when every handle is non-null and the static calls do not use the heap.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TMR-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TMR-003-01
+TITLE: Start a timer
+OBJECTIVE: Qualify LLR-TMR-003-01 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A one-shot timer of 5 ticks. One start before the scheduler starts and one start after.
+EXPECTED_RESULTS: Both calls return pdPASS when the command queue has room. The callback pin rises only after the scheduler is running, one period after the start takes effect.
+PROCEDURE: >>>
+1. Call xTimerStart before the scheduler starts, then start the scheduler. Capture the callback.
+2. Call xTimerStart from a task and capture the callback under STD-TMR-003-01.
+<<<
+EVALUATION_CRITERIA: Pass when both commands return pdPASS and each callback is one period after the start takes effect.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-TMR-003-01
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TMR-003-02
+TITLE: Stop a timer
+OBJECTIVE: Qualify LLR-TMR-003-02 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: An auto-reload timer that has been started, then xTimerStop before the next period.
+EXPECTED_RESULTS: xTimerStop returns pdPASS. The callback pin does not rise on the following period.
+PROCEDURE: >>>
+1. Start the timer.
+2. Stop it and capture two further periods under STD-TMR-003-02.
+<<<
+EVALUATION_CRITERIA: Pass when the stop returns pdPASS and no callback falls in those periods.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-TMR-003-02
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TMR-003-03
+TITLE: Reset a timer
+OBJECTIVE: Qualify LLR-TMR-003-03 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A one-shot timer of 10 ticks, reset 4 ticks after the start.
+EXPECTED_RESULTS: The callback pin rises 10 ticks after the reset, not 10 ticks after the original start.
+PROCEDURE: >>>
+1. Start the timer and raise stimulus.
+2. Reset it 4 ticks later.
+3. Store the capture under STD-TMR-003-03.
+<<<
+EVALUATION_CRITERIA: Pass when the callback is one period after the reset.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-TMR-003-03
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TMR-003-04
+TITLE: Change timer period
+OBJECTIVE: Qualify LLR-TMR-003-04 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: An auto-reload timer started at 4 ticks, then xTimerChangePeriod to 8 ticks.
+EXPECTED_RESULTS: The call returns pdPASS. Later callback spacing is 8 ticks.
+PROCEDURE: >>>
+1. Start the timer.
+2. Change the period and capture three callbacks under STD-TMR-003-04.
+<<<
+EVALUATION_CRITERIA: Pass when the later spacing is 8 ticks.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-TMR-003-04
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TMR-003-05
+TITLE: Delete a timer
+OBJECTIVE: Qualify LLR-TMR-003-05 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A running auto-reload timer.
+EXPECTED_RESULTS: xTimerDelete returns pdPASS. No further callback pin rises. The test does not use the handle again.
+PROCEDURE: >>>
+1. Delete the timer.
+2. Capture three old periods under STD-TMR-003-05.
+<<<
+EVALUATION_CRITERIA: Pass when the command returns pdPASS and the callback does not run again.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-TMR-003-05
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TMR-004
+TITLE: One-shot and auto-reload
+OBJECTIVE: Qualify SRS-TMR-004 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: An auto-reload timer and a one-shot timer with the same period, each started once.
+EXPECTED_RESULTS: The auto-reload callback repeats at the period. The one-shot callback occurs once.
+PROCEDURE: >>>
+1. Start both timers.
+2. Capture three periods under STD-TMR-004.
+<<<
+EVALUATION_CRITERIA: Pass when the auto-reload pin repeats and the one-shot pin has a single edge.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TMR-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TMR-005
+TITLE: Timer task priority
+OBJECTIVE: Qualify SRS-TMR-005 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A timer callback that calls uxTaskPriorityGet with a null handle.
+EXPECTED_RESULTS: The returned priority equals configTIMER_TASK_PRIORITY.
+PROCEDURE: >>>
+1. Run the callback.
+2. Store the priority under STD-TMR-005.
+<<<
+EVALUATION_CRITERIA: Pass when the value equals configTIMER_TASK_PRIORITY.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TMR-005
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TMR-006
+TITLE: Pended function
+OBJECTIVE: Qualify SRS-TMR-006 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: xTimerPendFunctionCall of a function that raises a pin and stores xTaskGetCurrentTaskHandle, with a known parameter.
+EXPECTED_RESULTS: The pin rises on the timer task, not on the caller. The parameter matches the value passed in.
+PROCEDURE: >>>
+1. Pend the function from a task.
+2. Compare handles and the parameter.
+3. Store the record and the capture under STD-TMR-006.
+<<<
+EVALUATION_CRITERIA: Pass when the function runs on the timer task with the given parameter.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TMR-006
+  ROLE: Qualifies
+

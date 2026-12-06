@@ -1,0 +1,234 @@
+[DOCUMENT]
+TITLE: Timing tests
+UID: DOC-STD-TIME
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify the Timing CSC with the logic analyzer. A bound stated only as does-not-grow uses the comparative rule in the Software Test Plan.
+<<<
+
+[TEST_CASE]
+UID: STD-TIME-001
+TITLE: Preemption
+OBJECTIVE: Qualify SRS-TIME-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: configUSE_PREEMPTION is 1. A low-priority task runs. A higher-priority task is blocked on a binary semaphore.
+EXPECTED_RESULTS: After the give, the higher-priority pin asserts and the low-priority pin drops before the low-priority task completes another loop.
+PROCEDURE: >>>
+1. Start the analyzer.
+2. Give the semaphore from the low-priority task and raise stimulus on that give.
+3. Store the capture under STD-TIME-001.
+<<<
+EVALUATION_CRITERIA: Pass when the higher-priority task runs after the stimulus and the low-priority task does not run again until the higher-priority task blocks.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TIME-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TIME-002
+TITLE: Cooperative switch
+OBJECTIVE: Qualify SRS-TIME-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: Alternate image with configUSE_PREEMPTION set to 0. A low-priority task spins. A higher-priority task is ready.
+EXPECTED_RESULTS: The higher-priority pin stays low until the low-priority task calls taskYIELD, then the higher-priority pin asserts.
+PROCEDURE: >>>
+1. Load the alternate image.
+2. Let the low-priority task spin across at least three ticks without a yield. Then call taskYIELD.
+3. Store the capture under STD-TIME-002.
+<<<
+EVALUATION_CRITERIA: Pass when no switch occurs before the yield and a switch occurs at the yield.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TIME-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TIME-003
+TITLE: Time slice
+OBJECTIVE: Qualify SRS-TIME-003 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: configUSE_PREEMPTION is 1 and configUSE_TIME_SLICING is 1. Two ready tasks of equal priority.
+EXPECTED_RESULTS: The two task pins alternate at successive tick edges.
+PROCEDURE: >>>
+1. Start both tasks and the analyzer.
+2. Capture at least four tick edges under STD-TIME-003.
+<<<
+EVALUATION_CRITERIA: Pass when the running task changes at each of those tick edges.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TIME-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TIME-004
+TITLE: No time slice
+OBJECTIVE: Qualify SRS-TIME-004 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: Alternate image with configUSE_TIME_SLICING set to 0. Two ready tasks of equal priority. Neither blocks or yields.
+EXPECTED_RESULTS: The running task pin stays high across at least three tick edges. The other pin stays low.
+PROCEDURE: >>>
+1. Load the alternate image.
+2. Capture three tick edges under STD-TIME-004.
+<<<
+EVALUATION_CRITERIA: Pass when the same task pin remains high across those ticks.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TIME-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TIME-005
+TITLE: Preemption latency against task count
+OBJECTIVE: Qualify SRS-TIME-005 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The stimulus is the give that readies one higher-priority task. Populations are 2 tasks and 32 tasks.
+EXPECTED_RESULTS: The latency is the time from stimulus to the higher-priority pin.
+PROCEDURE: >>>
+1. Run 100 trials with 2 tasks and 100 trials with 32 tasks.
+2. Record each latency in ticks from the capture.
+3. Store the captures and both maxima under STD-TIME-005.
+<<<
+EVALUATION_CRITERIA: Populations are 2 and 32 tasks. The maximum of 100 trials at the large population shall not exceed the maximum at the small population by more than one tick.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TIME-005
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TIME-006
+TITLE: Interrupt mask against object count
+OBJECTIVE: Qualify SRS-TIME-006 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A GPIO interrupt toggles a pin. The kernel service under test is a critical section taken while sending to a queue. The gap in the toggle is the mask interval.
+EXPECTED_RESULTS: The mask interval is that gap.
+PROCEDURE: >>>
+1. Measure 100 trials at each small population and 100 trials at each large population.
+2. The pairs are task count 2 and 32, timer count 2 and 32, queued items 2 and 32, and heap blocks 2 and 32.
+3. Store the four pairs of maxima under STD-TIME-006.
+<<<
+EVALUATION_CRITERIA: For each pair, The maximum of 100 trials at the large population shall not exceed the maximum at the small population by more than one tick.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TIME-006
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TIME-007
+TITLE: Tick processing against delayed tasks
+OBJECTIVE: Qualify SRS-TIME-007 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The measurement is the tick-hook to tick-hook interval minus the nominal tick period. Delayed tasks expire on the measured tick.
+EXPECTED_RESULTS: The remainder is the trial measurement.
+PROCEDURE: >>>
+1. Expire 2 delayed tasks on one tick. Record 100 remainders.
+2. Expire 32 delayed tasks on one tick. Record 100 remainders.
+3. Store both maxima under STD-TIME-007.
+<<<
+EVALUATION_CRITERIA: >>>
+Populations are 2 and 32 delayed tasks. The maximum of 100 trials at the large population shall not exceed the maximum at the small population by more than one tick.
+<<<
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TIME-007
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TIME-008
+TITLE: Priority inheritance
+OBJECTIVE: Qualify SRS-TIME-008 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A low-priority task holds a mutex. A medium-priority task is ready. A high-priority task then takes the same mutex.
+EXPECTED_RESULTS: >>>
+While the high-priority task waits, the low-priority pin asserts and the medium-priority pin stays low. After the low-priority task gives the mutex, the high-priority pin asserts.
+<<<
+PROCEDURE: >>>
+1. Take the mutex in the low-priority task.
+2. Ready the medium-priority task.
+3. Have the high-priority task take the mutex. Raise stimulus on that take.
+4. Give the mutex from the low-priority task.
+5. Store the capture under STD-TIME-008.
+<<<
+EVALUATION_CRITERIA: Pass when the holder runs ahead of the medium-priority task until the give, and the high-priority task runs after the give.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TIME-008
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TIME-009
+TITLE: Lower-priority work does not block a ready task
+OBJECTIVE: Qualify SRS-TIME-009 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A high-priority task is ready and does not call a blocking service. A low-priority task is also ready.
+EXPECTED_RESULTS: The high-priority pin stays high. The low-priority pin stays low.
+PROCEDURE: >>>
+1. Ready both tasks.
+2. Capture at least ten ticks under STD-TIME-009.
+<<<
+EVALUATION_CRITERIA: >>>
+Pass when the low-priority pin does not rise during that capture. A gap inside a kernel mask is scored by STD-TIME-006, not as blocking by the low-priority task.
+<<<
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TIME-009
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TIME-010
+TITLE: Service time against heap occupancy
+OBJECTIVE: Qualify SRS-TIME-010 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The measured service is xSemaphoreGive on a static binary semaphore. Heap blocks of equal size are allocated before the scheduler starts.
+EXPECTED_RESULTS: The give time is the stimulus-to-return interval around that call.
+PROCEDURE: >>>
+1. Allocate 2 heap blocks. Run 100 gives.
+2. Allocate 32 heap blocks. Run 100 gives.
+3. Store both maxima under STD-TIME-010.
+<<<
+EVALUATION_CRITERIA: >>>
+Populations are 2 and 32 heap blocks. The maximum of 100 trials at the large population shall not exceed the maximum at the small population by more than one tick.
+<<<
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TIME-010
+  ROLE: Qualifies
+

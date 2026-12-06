@@ -1,0 +1,172 @@
+[DOCUMENT]
+TITLE: OxideRTOS Software Test Description
+UID: DOC-STD
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+METADATA:
+  DID: DI-IPSC-81439
+  CSCI: OxideRTOS Kernel
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[[SECTION]]
+TITLE: Scope
+
+[[SECTION]]
+TITLE: Identification
+
+[TEXT]
+STATEMENT: >>>
+This Software Test Description (STD) specifies the test cases for the OxideRTOS Kernel Computer Software Configuration Item (CSCI). This description is written to the paragraph structure of DI-IPSC-81439 under MIL-STD-498. The test team runs these cases without the development team.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System overview
+
+[TEXT]
+STATEMENT: >>>
+The CSCI is the hard real-time kernel specified in the OxideRTOS Software Requirements Specification. The test environment is specified in the OxideRTOS Software Test Plan.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Document overview
+
+[TEXT]
+STATEMENT: >>>
+Section 3 states the preparations. Section 4 contains one included description for each group of test cases. Section 5 traces each test case to the requirement it qualifies. A test case is a procedure. It is not a product requirement.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Referenced documents
+
+[TEXT]
+STATEMENT: >>>
+MIL-STD-498, Software Development and Documentation, 5 December 1994.
+
+DI-IPSC-81439, Software Test Description, 5 December 1994.
+
+DI-IPSC-81438, Software Test Plan, 5 December 1994.
+
+OxideRTOS Software Test Plan, UID DOC-STP.
+
+OxideRTOS Software Requirements Specification, UID DOC-SRS.
+
+OxideRTOS Interface Requirements Specification, UID DOC-IRS.
+
+FreeRTOS Kernel V11.3.3, tag V11.3.3, commit 8959280, 30 October 2026. The API reference is used to score return values and ordering. It is not copied into this description.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Test preparations
+
+[[SECTION]]
+TITLE: Hardware preparation
+
+[TEXT]
+STATEMENT: >>>
+Connect a logic analyzer with at least four channels. Set the time base fine enough to separate one tick. Assign the channels in this order: stimulus, low-priority task, high-priority task, and tick. The tick edge is the tick hook of the test application, which is application code under SRS-KRN-006. Arm the analyzer before starting the scheduler.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Software preparation
+
+[TEXT]
+STATEMENT: >>>
+Load the qualified-configuration image from the Software Test Plan, together with the public headers and the test application. The test application uses only IF-API and GPIO. Set TEST_CASE_UID to the case under test and rebuild only the test application. Kernel source is not an input to the procedure. Load an alternate image only when the test case names a different FreeRTOSConfig.h value.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Other pre-test preparations
+
+[TEXT]
+STATEMENT: >>>
+The tester records the analyzer capture with the test-case UID in the file name. A case that does not use the analyzer records the return values, task states, and inspection notes under the same UID. Pass and fail follow the evaluation criteria of the case. Where a bound is stated only as "does not grow", apply the comparative rule in the Software Test Plan: the maximum of 100 trials at the large population shall not exceed the maximum at the small population by more than one tick.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Test descriptions
+
+[TEXT]
+STATEMENT: >>>
+The preparations in section 3 apply to every case. Each included description qualifies one group. A test case qualifies the lower-level requirement when one exists, and otherwise the CSCI or interface requirement. GPIO is the evidence where the pass rule is an order over time.
+<<<
+
+[DOCUMENT_FROM_FILE]
+FILE: std/states.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/timing.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/tasks.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/queues.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/semaphores.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/timers.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/events.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/buffers.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/notifications.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/kernel.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/adaptation.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/interface.sdoc
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Requirements traceability
+
+[DOCUMENT_FROM_FILE]
+FILE: std/traceability.sdoc
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Notes
+
+[TEXT]
+STATEMENT: >>>
+These requirements were decided at an in-person meeting on 6 December 2026 in Grand Rapids.
+
+A test case does not restate a product shall. The Parent relation with role Qualifies is the trace from the case to the requirement.
+<<<
+
+[[/SECTION]]

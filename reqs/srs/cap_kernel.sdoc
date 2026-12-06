@@ -1,0 +1,209 @@
+[DOCUMENT]
+TITLE: Kernel control
+UID: DOC-SRS-KERNEL
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+Kernel control covers critical sections, scheduler suspension, the idle task, the timer task, hooks, and the heap services. Interrupt-mask durations stay inside the bound in paragraph 3.2.1. Hooks run only when the matching FreeRTOSConfig.h macro enables them.
+<<<
+
+[REQUIREMENT]
+UID: SRS-KRN-001
+TITLE: Nested critical section
+STATEMENT: The OxideRTOS CSCI shall mask interrupts on taskENTER_CRITICAL and unmask them on the matching taskEXIT_CRITICAL, nesting so that interrupts stay masked until the outermost exit.
+RATIONALE: The reference critical section is nestable. The mask duration of each kernel use of this mechanism is bounded by paragraph 3.2.1. The interrupt-context forms taskENTER_CRITICAL_FROM_ISR and taskEXIT_CRITICAL_FROM_ISR follow the reference and paragraph 3.1.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-KRN-002
+TITLE: Interrupt enable macros
+STATEMENT: The OxideRTOS CSCI shall mask interrupts with taskDISABLE_INTERRUPTS and unmask them with taskENABLE_INTERRUPTS, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: These macros are the non-nesting interrupt mask of the reference. Kernel use of them remains inside the bound in paragraph 3.2.1.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-KRN-003
+TITLE: Suspend and resume all
+STATEMENT: The OxideRTOS CSCI shall suspend scheduling on vTaskSuspendAll without masking interrupts and resume scheduling on xTaskResumeAll, performing a pending context switch when a higher-priority task is ready.
+RATIONALE: Suspension and interrupt masking are different reference operations. xTaskResumeAll returns whether a switch was required, as the reference describes.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-KRN-004
+TITLE: Idle task
+STATEMENT: The OxideRTOS CSCI shall create an idle task when the scheduler starts and run that idle task only when no higher-priority application task is ready.
+RATIONALE: The idle task is required by the reference so the scheduler always has a task to run. When configSUPPORT_STATIC_ALLOCATION equals 1, idle-task memory is obtained through vApplicationGetIdleTaskMemory, as the reference describes.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-KRN-005
+TITLE: Timer task creation
+STATEMENT: When configUSE_TIMERS equals 1, the OxideRTOS CSCI shall create the timer service task when the scheduler starts.
+RATIONALE: The daemon is the task that runs timer callbacks under paragraph 3.2.5. When static allocation is enabled, its memory is obtained through vApplicationGetTimerTaskMemory, as the reference describes.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-KRN-006
+TITLE: Application hooks
+STATEMENT: When the matching FreeRTOSConfig.h macro enables it, the OxideRTOS CSCI shall call the stack-overflow hook, the idle hook, the tick hook, the malloc-failed hook, and the assertion hook under the conditions the FreeRTOS Kernel V11.3.3 reference gives for that hook.
+RATIONALE: Hooks are part of the reference configuration surface. A disabled hook is not called. Hook execution is application time and is not hidden inside an unbounded kernel interval.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: LLR-KRN-006-01
+TITLE: Stack-overflow hook
+STATEMENT: When configCHECK_FOR_STACK_OVERFLOW enables it, the OxideRTOS CSCI shall call the stack-overflow hook under the condition the FreeRTOS Kernel V11.3.3 reference gives for that hook.
+RATIONALE: The stack-overflow hook is one hook inside SRS-KRN-006.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-KRN-006
+
+[REQUIREMENT]
+UID: LLR-KRN-006-02
+TITLE: Idle hook
+STATEMENT: When configUSE_IDLE_HOOK enables it, the OxideRTOS CSCI shall call the idle hook from the idle task, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: The idle hook is one hook inside SRS-KRN-006.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-KRN-006
+
+[REQUIREMENT]
+UID: LLR-KRN-006-03
+TITLE: Tick hook
+STATEMENT: When configUSE_TICK_HOOK enables it, the OxideRTOS CSCI shall call the tick hook from tick processing, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: The tick hook is one hook inside SRS-KRN-006. The HIL tick channel is this hook.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-KRN-006
+
+[REQUIREMENT]
+UID: LLR-KRN-006-04
+TITLE: Malloc-failed hook
+STATEMENT: When configUSE_MALLOC_FAILED_HOOK enables it, the OxideRTOS CSCI shall call the malloc-failed hook when pvPortMalloc fails, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: The malloc-failed hook is one hook inside SRS-KRN-006.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-KRN-006
+
+[REQUIREMENT]
+UID: LLR-KRN-006-05
+TITLE: Assertion hook
+STATEMENT: When configASSERT is enabled, the OxideRTOS CSCI shall call the assertion hook for the failed checks the FreeRTOS Kernel V11.3.3 reference names.
+RATIONALE: The assertion hook is one hook inside SRS-KRN-006.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-KRN-006
+
+[REQUIREMENT]
+UID: SRS-KRN-007
+TITLE: Hooks outside kernel mask time
+STATEMENT: The OxideRTOS CSCI shall invoke an application hook outside any kernel interval that masks interrupts, except where the FreeRTOS Kernel V11.3.3 reference itself invokes that hook from a stated kernel context.
+RATIONALE: Application hook time must not become unbounded interrupt latency. Where the reference calls a hook from a known context, the CSCI uses that context and the bound in paragraph 3.2.1 still applies to the kernel's own mask interval.
+QUALIFICATION_METHOD: Analysis, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-KRN-008
+TITLE: Bounded heap services
+STATEMENT: The OxideRTOS CSCI shall allocate and release heap memory with pvPortMalloc and vPortFree, completing each call in a time that does not grow with the number of prior allocations.
+RATIONALE: The names and the success or failure result match the reference. The execution-time bound is the hard-real-time exception to an unbounded heap walk. The qualified configuration does not depend on these services after the scheduler starts.
+QUALIFICATION_METHOD: Analysis, Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001

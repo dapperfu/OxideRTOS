@@ -1,0 +1,172 @@
+[DOCUMENT]
+TITLE: State tests
+UID: DOC-STD-STATES
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify the state requirements. Each case is one procedure. A case is not a product requirement.
+<<<
+
+[TEST_CASE]
+UID: STD-STATE-001
+TITLE: Four operating states
+OBJECTIVE: Qualify SRS-STATE-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A static task, a call to vTaskSuspendAll, and a GPIO interrupt.
+EXPECTED_RESULTS: >>>
+xTaskGetSchedulerState is not-started before the scheduler starts, running after it starts, and suspended while vTaskSuspendAll is in force. A flag set only in the GPIO interrupt shows Interrupt Context.
+<<<
+PROCEDURE: >>>
+1. Before vTaskStartScheduler, record xTaskGetSchedulerState.
+2. Start the scheduler. In the task, record the state, then call vTaskSuspendAll and record it again, then xTaskResumeAll.
+3. Fire the GPIO interrupt and set a variable only in that interrupt.
+4. Store the three state values and the interrupt flag under STD-STATE-001.
+<<<
+EVALUATION_CRITERIA: Pass when the three scheduler reports differ and match not-started, running, and suspended, and the interrupt flag is set only from the interrupt.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-STATE-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-STATE-002
+TITLE: Scheduler start
+OBJECTIVE: Qualify SRS-STATE-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The qualified image provides the idle-task memory the static path requires. An alternate image omits that memory.
+EXPECTED_RESULTS: >>>
+On the qualified image, vTaskStartScheduler does not return and the task pin asserts. On the alternate image, vTaskStartScheduler returns on the failure the reference states for a missing idle task.
+<<<
+PROCEDURE: >>>
+1. Load the qualified image. Call vTaskStartScheduler. Confirm a task pin asserts and the call has not returned after 100 ticks.
+2. Load the alternate image that does not provide idle-task memory. Call vTaskStartScheduler and record the return.
+3. Store both records under STD-STATE-002.
+<<<
+EVALUATION_CRITERIA: Pass when the qualified image enters Task Context and does not return, and the alternate image returns on the reference failure.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-STATE-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-STATE-003
+TITLE: Blocking only in task context
+OBJECTIVE: Qualify SRS-STATE-003 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: An empty queue and configASSERT enabled. Timeout of 5 ticks.
+EXPECTED_RESULTS: From the task, xQueueReceive blocks for the timeout. From a GPIO interrupt, a blocking call runs the assertion hook and does not block.
+PROCEDURE: >>>
+1. From a task, call xQueueReceive on an empty queue with a 5-tick timeout. Capture the task pin.
+2. From a GPIO interrupt, call vTaskDelay. Record whether the assertion hook runs and whether the interrupt returns in under one tick.
+3. Store the capture under STD-STATE-003.
+<<<
+EVALUATION_CRITERIA: Pass when the task blocks for the timeout and the interrupt call asserts without blocking.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-STATE-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-STATE-004
+TITLE: FromISR services
+OBJECTIVE: Qualify SRS-STATE-004 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A binary semaphore and a higher-priority task blocked on it. A GPIO interrupt.
+EXPECTED_RESULTS: >>>
+xSemaphoreGiveFromISR does not block, returns in the interrupt, and sets the higher-priority-task-woken flag when it readies the higher-priority task. The higher-priority pin asserts after the interrupt. A non-FromISR give from the interrupt runs the assertion hook.
+<<<
+PROCEDURE: >>>
+1. Block the higher-priority task on a binary semaphore.
+2. From the GPIO interrupt, call xSemaphoreGiveFromISR and record the woken flag. Capture stimulus, both task pins, and the tick.
+3. Repeat with xSemaphoreGive from the interrupt and record the assertion hook.
+4. Store the capture under STD-STATE-004.
+<<<
+EVALUATION_CRITERIA: Pass when the FromISR give does not block, the woken flag is true, the higher-priority task runs after the interrupt, and the non-FromISR give asserts.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-STATE-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-STATE-005
+TITLE: No switch while suspended
+OBJECTIVE: Qualify SRS-STATE-005 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: vTaskSuspendAll held by the low-priority task. A higher-priority task blocked on a semaphore.
+EXPECTED_RESULTS: The higher-priority pin stays low from the give until xTaskResumeAll, then asserts.
+PROCEDURE: >>>
+1. Suspend the scheduler from the low-priority task.
+2. Give the semaphore that readies the higher-priority task. Raise stimulus at the give.
+3. Call xTaskResumeAll. Capture the pins under STD-STATE-005.
+<<<
+EVALUATION_CRITERIA: Pass when the higher-priority pin does not rise while the scheduler is suspended and rises after resume.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-STATE-005
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-STATE-006
+TITLE: Scheduler state query
+OBJECTIVE: Qualify SRS-STATE-006 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The same three points as STD-STATE-001.
+EXPECTED_RESULTS: xTaskGetSchedulerState reports the reference values for not started, running, and suspended.
+PROCEDURE: >>>
+1. Record xTaskGetSchedulerState before start, after start, and inside vTaskSuspendAll.
+2. Compare each value with the reference constant for that condition.
+3. Store the three values under STD-STATE-006.
+<<<
+EVALUATION_CRITERIA: Pass when each call returns the reference value for that condition.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-STATE-006
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-STATE-007
+TITLE: Blocking timeout
+OBJECTIVE: Qualify SRS-STATE-007 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: An empty queue. Timeout of 8 ticks.
+EXPECTED_RESULTS: xQueueReceive returns errQUEUE_EMPTY. The task pin is low for 8 ticks.
+PROCEDURE: >>>
+1. Call xQueueReceive on an empty queue with a timeout of 8.
+2. Capture the task pin against the tick channel.
+3. Store the return value and the capture under STD-STATE-007.
+<<<
+EVALUATION_CRITERIA: Pass when the return is errQUEUE_EMPTY and the low interval is 8 ticks.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-STATE-007
+  ROLE: Qualifies
+

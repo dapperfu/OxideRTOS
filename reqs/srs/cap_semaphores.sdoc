@@ -1,0 +1,210 @@
+[DOCUMENT]
+TITLE: Semaphores and mutexes
+UID: DOC-SRS-SEM
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+Semaphores and mutexes use the FreeRTOS Kernel V11.3.3 names. Mutex priority inheritance is required by paragraph 3.2.1. Take and give time out under the rule in paragraph 3.1. Static creation forms use caller-provided storage and are the qualified-configuration path.
+<<<
+
+[REQUIREMENT]
+UID: SRS-SEM-001
+TITLE: Semaphore and mutex creation
+STATEMENT: The OxideRTOS CSCI shall provide binary semaphores, counting semaphores, mutexes, and recursive mutexes under the names xSemaphoreCreateBinary, xSemaphoreCreateCounting, xSemaphoreCreateMutex, and xSemaphoreCreateRecursiveMutex, including the static-allocation forms of those names in the FreeRTOS Kernel V11.3.3 reference.
+RATIONALE: These are the application-facing creation names. A failed creation returns a null handle as the reference describes.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: LLR-SEM-001-01
+TITLE: Binary semaphore creation
+STATEMENT: The OxideRTOS CSCI shall create a binary semaphore with xSemaphoreCreateBinary.
+RATIONALE: Binary creation is one service inside SRS-SEM-001.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SEM-001
+
+[REQUIREMENT]
+UID: LLR-SEM-001-02
+TITLE: Static binary semaphore creation
+STATEMENT: The OxideRTOS CSCI shall create a binary semaphore with xSemaphoreCreateBinaryStatic from caller-provided storage.
+RATIONALE: The static binary form is one service inside SRS-SEM-001.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SEM-001
+
+[REQUIREMENT]
+UID: LLR-SEM-001-03
+TITLE: Counting semaphore creation
+STATEMENT: The OxideRTOS CSCI shall create a counting semaphore with xSemaphoreCreateCounting.
+RATIONALE: Counting creation is one service inside SRS-SEM-001.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SEM-001
+
+[REQUIREMENT]
+UID: LLR-SEM-001-04
+TITLE: Static counting semaphore creation
+STATEMENT: The OxideRTOS CSCI shall create a counting semaphore with xSemaphoreCreateCountingStatic from caller-provided storage.
+RATIONALE: The static counting form is one service inside SRS-SEM-001.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SEM-001
+
+[REQUIREMENT]
+UID: LLR-SEM-001-05
+TITLE: Mutex creation
+STATEMENT: The OxideRTOS CSCI shall create a mutex with xSemaphoreCreateMutex.
+RATIONALE: Mutex creation is one service inside SRS-SEM-001.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SEM-001
+
+[REQUIREMENT]
+UID: LLR-SEM-001-06
+TITLE: Static mutex creation
+STATEMENT: The OxideRTOS CSCI shall create a mutex with xSemaphoreCreateMutexStatic from caller-provided storage.
+RATIONALE: The static mutex form is one service inside SRS-SEM-001.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SEM-001
+
+[REQUIREMENT]
+UID: LLR-SEM-001-07
+TITLE: Recursive mutex creation
+STATEMENT: The OxideRTOS CSCI shall create a recursive mutex with xSemaphoreCreateRecursiveMutex.
+RATIONALE: Recursive-mutex creation is one service inside SRS-SEM-001.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SEM-001
+
+[REQUIREMENT]
+UID: LLR-SEM-001-08
+TITLE: Static recursive mutex creation
+STATEMENT: The OxideRTOS CSCI shall create a recursive mutex with xSemaphoreCreateRecursiveMutexStatic from caller-provided storage.
+RATIONALE: The static recursive-mutex form is one service inside SRS-SEM-001.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SEM-001
+
+[REQUIREMENT]
+UID: SRS-SEM-002
+TITLE: Initial binary semaphore
+STATEMENT: The OxideRTOS CSCI shall create a binary semaphore with xSemaphoreCreateBinary in the empty state, so that the first successful take waits for a give, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: The xSemaphoreCreateBinary form starts empty. Application code that takes the semaphore before any give must block or time out.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-SEM-003
+TITLE: Take and give
+STATEMENT: The OxideRTOS CSCI shall acquire a semaphore or mutex with xSemaphoreTake, blocking up to the supplied tick count, and release it with xSemaphoreGive.
+RATIONALE: Take and give are the common operations. A take that times out returns the failure result the reference names. A give of a binary semaphore that is already available follows the reference.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-SEM-004
+TITLE: Counting semaphore bounds
+STATEMENT: The OxideRTOS CSCI shall count gives of a counting semaphore up to the maximum given at creation and fail a give that would exceed that maximum, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: The maximum count is part of the creation contract. A take fails or blocks when the count is zero, under the timeout rule in paragraph 3.1.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-SEM-005
+TITLE: Mutex holder and interrupt give
+STATEMENT: The OxideRTOS CSCI shall accept a give of a mutex only from the task that holds it and not from an interrupt.
+RATIONALE: The reference restricts mutex give to the owner and excludes xSemaphoreGiveFromISR on a mutex. A binary or counting semaphore may be given from an interrupt under the FromISR rule in paragraph 3.1.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-SEM-006
+TITLE: Recursive mutex count
+STATEMENT: The OxideRTOS CSCI shall count nested takes of a recursive mutex by its owner and release that mutex only when the same number of recursive gives has been performed.
+RATIONALE: xSemaphoreTakeRecursive and xSemaphoreGiveRecursive implement the nesting count of the reference. A non-owner take does not succeed.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001

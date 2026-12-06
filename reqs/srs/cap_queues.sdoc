@@ -1,0 +1,253 @@
+[DOCUMENT]
+TITLE: Queue management
+UID: DOC-SRS-QUEUES
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+Queues copy items by value. Length and item size are fixed at creation. Send, receive, and peek follow the FreeRTOS Kernel V11.3.3 reference, including timeout results errQUEUE_FULL and errQUEUE_EMPTY. FromISR forms follow paragraph 3.1 and do not take a tick count.
+<<<
+
+[REQUIREMENT]
+UID: SRS-QUEUE-001
+TITLE: Queue creation
+STATEMENT: The OxideRTOS CSCI shall create a queue of fixed length and fixed item size with xQueueCreate and xQueueCreateStatic, returning a null handle when creation fails, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Length and item size determine copy behavior and capacity for the life of the queue. Static creation uses caller-provided storage.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-QUEUE-002
+TITLE: Copy semantics
+STATEMENT: The OxideRTOS CSCI shall store each queued item by copy, using the item size given when the queue was created.
+RATIONALE: The caller may reuse its buffer after a successful send. The queue stores a pointer only when the item itself is a pointer value.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-QUEUE-003
+TITLE: Send position
+STATEMENT: The OxideRTOS CSCI shall append an item for xQueueSend and xQueueSendToBack and place an item sent with xQueueSendToFront so that it is the next item received.
+RATIONALE: Default send order is first-in first-out. Send-to-front is the reference exception. xQueueSend is the same operation as xQueueSendToBack.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: LLR-QUEUE-003-01
+TITLE: Send to back
+STATEMENT: The OxideRTOS CSCI shall append an item for xQueueSend and xQueueSendToBack.
+RATIONALE: Send-to-back is one service inside SRS-QUEUE-003. xQueueSend is that same operation.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUEUE-003
+
+[REQUIREMENT]
+UID: LLR-QUEUE-003-02
+TITLE: Send to front
+STATEMENT: The OxideRTOS CSCI shall place an item sent with xQueueSendToFront so that it is the next item received.
+RATIONALE: Send-to-front is one service inside SRS-QUEUE-003.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUEUE-003
+
+[REQUIREMENT]
+UID: SRS-QUEUE-004
+TITLE: Overwrite
+STATEMENT: The OxideRTOS CSCI shall replace the single item of a length-one queue when xQueueOverwrite is called, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Overwrite is defined for a queue of length one. The reference constrains use on any longer queue, and the CSCI applies that constraint.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-QUEUE-005
+TITLE: Receive and peek
+STATEMENT: The OxideRTOS CSCI shall copy the oldest item to the caller, removing it on xQueueReceive and leaving it in place on xQueuePeek.
+RATIONALE: Peek leaves queue order unchanged. Receive advances the queue. Both wait on an empty queue according to the timeout rule in paragraph 3.1.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: LLR-QUEUE-005-01
+TITLE: Queue receive
+STATEMENT: The OxideRTOS CSCI shall copy the oldest item to the caller and remove it on xQueueReceive.
+RATIONALE: Receive is one service inside SRS-QUEUE-005.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUEUE-005
+
+[REQUIREMENT]
+UID: LLR-QUEUE-005-02
+TITLE: Queue peek
+STATEMENT: The OxideRTOS CSCI shall copy the oldest item to the caller and leave it in the queue on xQueuePeek.
+RATIONALE: Peek is one service inside SRS-QUEUE-005.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUEUE-005
+
+[REQUIREMENT]
+UID: SRS-QUEUE-006
+TITLE: Queue timeout results
+STATEMENT: The OxideRTOS CSCI shall return errQUEUE_FULL when a task send times out on a full queue and errQUEUE_EMPTY when a task receive or peek times out on an empty queue.
+RATIONALE: These are the reference failure codes. A successful call returns pdPASS. FromISR sends and receives do not wait and return the non-blocking result the reference defines.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-QUEUE-007
+TITLE: Queue counts
+STATEMENT: The OxideRTOS CSCI shall report the number of stored items from uxQueueMessagesWaiting and the number of free slots from uxQueueSpacesAvailable.
+RATIONALE: Application code uses these counts to avoid a blocking call. Interrupt-safe count queries follow the FromISR names and rules in the reference.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: LLR-QUEUE-007-01
+TITLE: Messages waiting
+STATEMENT: The OxideRTOS CSCI shall report the number of stored items from uxQueueMessagesWaiting.
+RATIONALE: The stored-item count is one service inside SRS-QUEUE-007.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUEUE-007
+
+[REQUIREMENT]
+UID: LLR-QUEUE-007-02
+TITLE: Spaces available
+STATEMENT: The OxideRTOS CSCI shall report the number of free slots from uxQueueSpacesAvailable.
+RATIONALE: The free-slot count is one service inside SRS-QUEUE-007.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUEUE-007
+
+[REQUIREMENT]
+UID: SRS-QUEUE-008
+TITLE: Queue reset and deletion
+STATEMENT: The OxideRTOS CSCI shall discard the items of a queue on xQueueReset and delete a queue on vQueueDelete, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Reset keeps the queue and drops its contents. Delete invalidates the handle. Tasks blocked on the queue are handled as the reference specifies for that operation.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: LLR-QUEUE-008-01
+TITLE: Queue reset
+STATEMENT: The OxideRTOS CSCI shall discard the items of a queue on xQueueReset, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Reset is one service inside SRS-QUEUE-008.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUEUE-008
+
+[REQUIREMENT]
+UID: LLR-QUEUE-008-02
+TITLE: Queue delete
+STATEMENT: The OxideRTOS CSCI shall delete a queue on vQueueDelete, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Delete is one service inside SRS-QUEUE-008.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUEUE-008
+
+[REQUIREMENT]
+UID: SRS-QUEUE-009
+TITLE: Queue sets
+STATEMENT: The OxideRTOS CSCI shall make a queue set readable from xQueueSelectFromSet when any member queue or semaphore contains data, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: A queue set waits on several queues or semaphores. The normative V11.3.3 behavior includes the requirement that the object passed as the set is a queue set.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001

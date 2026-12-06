@@ -1,0 +1,89 @@
+[GRAMMAR]
+ELEMENTS:
+- TAG: SECTION
+  PROPERTIES:
+    IS_COMPOSITE: True
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: LEVEL
+    TYPE: String
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: LEVEL
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: LEVEL
+    TYPE: String
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: QUALIFICATION_METHOD
+    TYPE: MultipleChoice(Test, Analysis, Demonstration, Inspection)
+    REQUIRED: True
+  - TITLE: CRITICALITY
+    TYPE: SingleChoice(High, Medium, Low)
+    REQUIRED: True
+  - TITLE: APPLICABLE_STATES
+    TYPE: MultipleChoice(BeforeSchedulerStart, TaskContext, SchedulerSuspended, InterruptContext, Any)
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Active)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+- TAG: TEST_CASE
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: OBJECTIVE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: PRECONDITIONS
+    TYPE: String
+    REQUIRED: True
+  - TITLE: INPUTS
+    TYPE: String
+    REQUIRED: True
+  - TITLE: EXPECTED_RESULTS
+    TYPE: String
+    REQUIRED: True
+  - TITLE: PROCEDURE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: EVALUATION_CRITERIA
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Active)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+    ROLE: Qualifies

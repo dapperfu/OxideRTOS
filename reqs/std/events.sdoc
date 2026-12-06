@@ -1,0 +1,128 @@
+[DOCUMENT]
+TITLE: Event tests
+UID: DOC-STD-EVENTS
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify the Event CSC. A blocked wait is shown on the analyzer. A case is not a product requirement.
+<<<
+
+[TEST_CASE]
+UID: STD-EVT-001
+TITLE: Event group creation
+OBJECTIVE: Qualify SRS-EVT-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: xEventGroupCreate on an alternate image, and xEventGroupCreateStatic from caller storage.
+EXPECTED_RESULTS: Both calls return a non-null handle when storage is available. The static call does not run the malloc-failed hook.
+PROCEDURE: >>>
+1. Create both groups.
+2. Store the handles and the hook count under STD-EVT-001.
+<<<
+EVALUATION_CRITERIA: Pass when both handles are non-null and the static call does not use the heap.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-EVT-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-EVT-002
+TITLE: Wait for event bits
+OBJECTIVE: Qualify SRS-EVT-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: One wait for all of two bits, one wait for any bit, one wait that clears on exit, and one wait with a timeout of 5 ticks.
+EXPECTED_RESULTS: >>>
+The all-bits wait blocks until both bits are set. The any-bit wait returns when one bit is set. After a clear-on-exit wait, those bits read back clear. The timeout returns the bits then set, and the pin is low for 5 ticks.
+<<<
+PROCEDURE: >>>
+1. Run the all-bits wait and set the bits from another task. Capture the pin.
+2. Run the any-bit wait and set one bit.
+3. Wait with clear-on-exit and read the bits back.
+4. Wait with a timeout of 5 and no set.
+5. Store the returns and the capture under STD-EVT-002.
+<<<
+EVALUATION_CRITERIA: Pass when each wait matches the condition, the clear, or the timeout above.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-EVT-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-EVT-003
+TITLE: Set and clear event bits
+OBJECTIVE: Qualify SRS-EVT-003 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A task blocked in xEventGroupWaitBits. xEventGroupSetBits, xEventGroupClearBits, and the FromISR set.
+EXPECTED_RESULTS: The set unblocks the waiter. The clear removes those bits. The FromISR set does not block and the waiter runs after the interrupt.
+PROCEDURE: >>>
+1. Set the bits the waiter needs. Capture the waiter pin.
+2. Clear those bits and read them back.
+3. From a GPIO interrupt, set the bits with the FromISR name. Capture stimulus and the waiter pin under STD-EVT-003.
+<<<
+EVALUATION_CRITERIA: Pass when the task set wakes the waiter, the clear is visible, and the interrupt set wakes the waiter after the interrupt returns.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-EVT-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-EVT-004
+TITLE: Event rendezvous
+OBJECTIVE: Qualify SRS-EVT-004 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: Two tasks and xEventGroupSync on the same bits. A second call made when those bits are already set.
+EXPECTED_RESULTS: Neither task finishes the first sync until both have called. The already-set call returns without the pin dropping.
+PROCEDURE: >>>
+1. Start one sync and confirm its pin stays low.
+2. Start the second sync and confirm both pins rise.
+3. Call sync again with the bits already set.
+4. Store the capture under STD-EVT-004.
+<<<
+EVALUATION_CRITERIA: Pass when the first pair waits for both callers and the already-set call does not block.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-EVT-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-EVT-005
+TITLE: Event bit width
+OBJECTIVE: Qualify SRS-EVT-005 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The qualified image, where configUSE_16_BIT_TICKS is 0. An alternate image where that macro is 1.
+EXPECTED_RESULTS: >>>
+The qualified image accepts bit 23 and does not treat bit 24 as an application bit. The alternate image accepts bit 7 and does not treat bit 8 as an application bit.
+<<<
+PROCEDURE: >>>
+1. On the qualified image, set and wait on bit 23. Attempt bit 24 and record the rejection or the assertion hook.
+2. Repeat on the alternate image for bit 7 and bit 8.
+3. Store both records under STD-EVT-005.
+<<<
+EVALUATION_CRITERIA: Pass when the width is 24 application bits with a 32-bit tick and 8 application bits with a 16-bit tick.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-EVT-005
+  ROLE: Qualifies
+

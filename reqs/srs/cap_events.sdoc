@@ -1,0 +1,91 @@
+[DOCUMENT]
+TITLE: Event groups
+UID: DOC-SRS-EVENTS
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+Event groups wait on bits. The usable bit count depends on configUSE_16_BIT_TICKS, as the FreeRTOS Kernel V11.3.3 reference defines. FromISR forms follow paragraph 3.1.
+<<<
+
+[REQUIREMENT]
+UID: SRS-EVT-001
+TITLE: Event group creation
+STATEMENT: The OxideRTOS CSCI shall create an event group with xEventGroupCreate and xEventGroupCreateStatic.
+RATIONALE: Static creation uses caller-provided storage and is the qualified-configuration path. A failed dynamic creation returns a null handle as the reference describes.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-EVT-002
+TITLE: Wait for bits
+STATEMENT: The OxideRTOS CSCI shall block xEventGroupWaitBits until the requested bits satisfy the any-bit or all-bits condition the caller selects, clearing those bits on exit when the caller requests clearing.
+RATIONALE: The wait condition, the clear-on-exit flag, and the timeout are the reference contract. A timeout returns the bits then current, as the reference describes, under the timeout rule in paragraph 3.1.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-EVT-003
+TITLE: Set and clear bits
+STATEMENT: The OxideRTOS CSCI shall set bits with xEventGroupSetBits and clear bits with xEventGroupClearBits, unblocking tasks whose wait condition is then met.
+RATIONALE: A set or clear changes the group and wakes waiters in the order and with the priority effect the reference describes. The FromISR names perform the same bit change without blocking.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-EVT-004
+TITLE: Event-group rendezvous
+STATEMENT: The OxideRTOS CSCI shall, in xEventGroupSync, set the calling task's bits and wait until every rendezvous bit is set, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Sync is the reference rendezvous. When the bits are already set, the call returns without an extra wait, as the reference describes.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-EVT-005
+TITLE: Event bit width
+STATEMENT: The OxideRTOS CSCI shall provide 8 application event bits when configUSE_16_BIT_TICKS equals 1 and 24 application event bits otherwise, reserving the remaining bits for kernel use as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Application masks that use bits outside that width do not match the reference. The control bits stay reserved.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001

@@ -1,0 +1,211 @@
+[DOCUMENT]
+TITLE: Notification tests
+UID: DOC-STD-NOTIFY
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify the Notification CSC. configUSE_TASK_NOTIFICATIONS is 1. A blocked wait is shown on the analyzer. A case is not a product requirement.
+<<<
+
+[TEST_CASE]
+UID: STD-NTF-001
+TITLE: Notification array length
+OBJECTIVE: Qualify SRS-NTF-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The qualified value of configTASK_NOTIFICATION_ARRAY_ENTRIES, called N.
+EXPECTED_RESULTS: xTaskNotifyIndexed succeeds for index 0 and for index N minus 1. Index N runs the assertion hook.
+PROCEDURE: >>>
+1. Notify index 0 and index N minus 1. Record the returns.
+2. Notify index N and record the assertion hook under STD-NTF-001.
+<<<
+EVALUATION_CRITERIA: Pass when the in-range indexes succeed and index N asserts.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-NTF-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-NTF-002-01
+TITLE: Notify with no action
+OBJECTIVE: Qualify LLR-NTF-002-01 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A notification value of 5. xTaskNotify with eNoAction.
+EXPECTED_RESULTS: The value remains 5. A following xTaskNotifyWait returns without blocking.
+PROCEDURE: >>>
+1. Notify with eNoAction.
+2. Read the value and wait once.
+3. Store the results under STD-NTF-002-01.
+<<<
+EVALUATION_CRITERIA: Pass when the value is unchanged and the wait finds a pending notification.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-NTF-002-01
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-NTF-002-02
+TITLE: Notify by setting bits
+OBJECTIVE: Qualify LLR-NTF-002-02 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A notification value of 0x1. xTaskNotify with eSetBits and the value 0x4.
+EXPECTED_RESULTS: The stored value becomes 0x5.
+PROCEDURE: >>>
+1. Notify with eSetBits.
+2. Wait and store the value under STD-NTF-002-02.
+<<<
+EVALUATION_CRITERIA: Pass when the waited value is 0x5.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-NTF-002-02
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-NTF-002-03
+TITLE: Notify by increment
+OBJECTIVE: Qualify LLR-NTF-002-03 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A notification value of 7. xTaskNotify with eIncrement.
+EXPECTED_RESULTS: The stored value becomes 8.
+PROCEDURE: >>>
+1. Notify with eIncrement.
+2. Wait and store the value under STD-NTF-002-03.
+<<<
+EVALUATION_CRITERIA: Pass when the waited value is 8.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-NTF-002-03
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-NTF-002-04
+TITLE: Notify by overwrite
+OBJECTIVE: Qualify LLR-NTF-002-04 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A notification already pending with value 1. xTaskNotify with eSetValueWithOverwrite and the value 9.
+EXPECTED_RESULTS: The call succeeds. The waited value is 9.
+PROCEDURE: >>>
+1. Pend a notification of 1.
+2. Overwrite with 9 and wait.
+3. Store the return and the value under STD-NTF-002-04.
+<<<
+EVALUATION_CRITERIA: Pass when the overwrite succeeds and the waiter reads 9.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-NTF-002-04
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-NTF-002-05
+TITLE: Notify without overwrite
+OBJECTIVE: Qualify LLR-NTF-002-05 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: One notify with no notification pending, then one with a notification already pending. The action is eSetValueWithoutOverwrite.
+EXPECTED_RESULTS: The first call returns pdPASS and stores the value. The second call returns pdFAIL and leaves the stored value unchanged.
+PROCEDURE: >>>
+1. Notify while clear. Record the return and the value.
+2. Notify again before a wait. Record the return and the value under STD-NTF-002-05.
+<<<
+EVALUATION_CRITERIA: Pass when the second call fails and the first value remains.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-NTF-002-05
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-NTF-003
+TITLE: Wait for notification
+OBJECTIVE: Qualify SRS-NTF-003 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: xTaskNotifyWait with entry bits and exit bits selected. One run that is notified and one run with a timeout of 6 ticks.
+EXPECTED_RESULTS: >>>
+The entry bits are clear before the block. The waiter pin rises when the notification arrives, and the exit bits are clear afterward. The timeout keeps the pin low for 6 ticks and returns the timeout result the reference names.
+<<<
+PROCEDURE: >>>
+1. Wait with entry and exit masks. Notify from another task. Capture the pin and read the value.
+2. Wait with a timeout of 6 and no notify.
+3. Store the capture and the values under STD-NTF-003.
+<<<
+EVALUATION_CRITERIA: Pass when the bit clears match the masks and the timeout lasts 6 ticks.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-NTF-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-NTF-004
+TITLE: Notification take
+OBJECTIVE: Qualify SRS-NTF-004 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: >>>
+ulTaskNotifyTake with the clear argument true, then with it false, each after a non-zero value is stored. A third take with a timeout of 4 ticks from a zero value.
+<<<
+EXPECTED_RESULTS: The true argument returns the value and leaves zero. The false argument decrements the value. The timeout returns zero after 4 ticks.
+PROCEDURE: >>>
+1. Store a value and take with clear true.
+2. Store a value and take with clear false.
+3. Take from zero with a timeout of 4 and capture the pin under STD-NTF-004.
+<<<
+EVALUATION_CRITERIA: Pass when the clear argument selects a clear or a decrement and the timeout returns zero.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-NTF-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-NTF-005
+TITLE: Clear notification state and value
+OBJECTIVE: Qualify SRS-NTF-005 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: >>>
+A pending notification, xTaskNotifyStateClear, a value with selected bits set, and ulTaskNotifyValueClear. Repeat both clears with the indexed names on index 1.
+<<<
+EXPECTED_RESULTS: >>>
+After the state clear, a wait blocks. The value clear returns the previous value and leaves the selected bits clear. Index 0 is unchanged by the index-1 clears.
+<<<
+PROCEDURE: >>>
+1. Clear the state and confirm the next wait blocks.
+2. Clear selected bits and record the returned value.
+3. Repeat on index 1 and read index 0.
+4. Store the record under STD-NTF-005.
+<<<
+EVALUATION_CRITERIA: Pass when each clear affects only the selected state, bits, or index.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-NTF-005
+  ROLE: Qualifies
+

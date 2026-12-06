@@ -1,0 +1,393 @@
+[DOCUMENT]
+TITLE: Task tests
+UID: DOC-STD-TASKS
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify the Task CSC. Delay cases use the analyzer. A case is not a product requirement.
+<<<
+
+[TEST_CASE]
+UID: STD-TASK-001
+TITLE: Task creation
+OBJECTIVE: Qualify SRS-TASK-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: >>>
+xTaskCreateStatic with a task function, name, stack depth in words, parameter, and priority. On an alternate image that allows dynamic allocation, the same arguments to xTaskCreate, including one run with the heap exhausted.
+<<<
+EXPECTED_RESULTS: >>>
+Static creation returns the success result and the task pin asserts. Dynamic creation returns the success result when the heap can hold the task and the allocation-failure result the reference names when it cannot.
+<<<
+PROCEDURE: >>>
+1. Create the task with xTaskCreateStatic and start the scheduler. Record the return and the task pin.
+2. On the alternate image, call xTaskCreate with heap available and again with the heap exhausted.
+3. Store the returns under STD-TASK-001.
+<<<
+EVALUATION_CRITERIA: Pass when the static call succeeds and the dynamic call returns the reference success or allocation-failure result for the heap state under test.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-002
+TITLE: Static task storage
+OBJECTIVE: Qualify SRS-TASK-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: Caller-provided stack and task control block, painted with a known byte before xTaskCreateStatic.
+EXPECTED_RESULTS: >>>
+The returned handle is the caller task control block. The task body can write a word in the provided stack, and the caller can read that word back. The malloc-failed hook does not run.
+<<<
+PROCEDURE: >>>
+1. Paint the stack and task control block.
+2. Create the task and have it write a known word into its stack.
+3. Read that word from the provided buffer and record the handle.
+4. Store the record under STD-TASK-002.
+<<<
+EVALUATION_CRITERIA: Pass when the handle is the provided task control block, the stack word matches, and the malloc-failed hook count stays zero.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-003
+TITLE: Priority at the ceiling
+OBJECTIVE: Qualify SRS-TASK-003 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A requested priority equal to configMAX_PRIORITIES. One image with configASSERT enabled and one with it disabled.
+EXPECTED_RESULTS: With configASSERT enabled, the assertion hook runs. With it disabled, the task runs at configMAX_PRIORITIES minus one.
+PROCEDURE: >>>
+1. Create the task at configMAX_PRIORITIES with configASSERT enabled. Record the assertion hook.
+2. Repeat with configASSERT disabled. Record uxTaskPriorityGet of that task.
+3. Store both records under STD-TASK-003.
+<<<
+EVALUATION_CRITERIA: Pass when the enabled image asserts and the disabled image reports configMAX_PRIORITIES minus one.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-004
+TITLE: Task deletion
+OBJECTIVE: Qualify SRS-TASK-004 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A task created with xTaskCreateStatic, and a second run that calls vTaskDelete with a null handle.
+EXPECTED_RESULTS: >>>
+After vTaskDelete of the named task, that task no longer runs and eTaskGetState reports eDeleted or the task is absent. vTaskDelete of a null handle does not return to the caller.
+<<<
+PROCEDURE: >>>
+1. Delete the named task from another task. Record eTaskGetState and whether its pin asserts again.
+2. From a task, call vTaskDelete with a null handle. Record that its pin stops and the call does not return.
+3. Store the record under STD-TASK-004.
+<<<
+EVALUATION_CRITERIA: Pass when the named task leaves the scheduler and the null-handle call deletes the caller.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-005
+TITLE: vTaskDelay accuracy
+OBJECTIVE: Qualify SRS-TASK-005 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: vTaskDelay of 10 ticks, then vTaskDelay of 0 with an equal-priority task ready.
+EXPECTED_RESULTS: The task pin is low for 10 ticks on the first call. The zero delay switches to the equal-priority task and then returns.
+PROCEDURE: >>>
+1. Raise the task pin, call vTaskDelay(10), and raise the pin again on return. Capture the tick channel.
+2. Ready an equal-priority task and call vTaskDelay(0). Capture both task pins.
+3. Store the captures under STD-TASK-005.
+<<<
+EVALUATION_CRITERIA: Pass when the blocked interval is 10 ticks and the zero delay runs the equal-priority task before returning.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-005
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-006
+TITLE: xTaskDelayUntil accuracy
+OBJECTIVE: Qualify SRS-TASK-006 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: >>>
+A period of 10 ticks. A second call whose previous wake time plus the period is already past. An alternate image with configUSE_16_BIT_TICKS set to 1, started when the tick count is within 5 counts of its maximum.
+<<<
+EXPECTED_RESULTS: Wake pins are 10 ticks apart. The already-past call does not block and updates the previous wake time. Across tick overflow the wake spacing stays 10 ticks.
+PROCEDURE: >>>
+1. Call xTaskDelayUntil for three periods. Capture the wake pin under STD-TASK-006.
+2. Set the previous wake time so the next wake is already past. Record that the pin does not drop and that the previous wake time changes.
+3. On the 16-bit image, delay until the tick count is near its maximum, then cross the overflow with xTaskDelayUntil. Capture the spacing.
+<<<
+EVALUATION_CRITERIA: Pass when each wake spacing is the period, the already-past call does not block, and the overflow run keeps that spacing.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-006
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-007
+TITLE: Suspend and resume
+OBJECTIVE: Qualify SRS-TASK-007 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: vTaskSuspend of a task, vTaskResume of that task, xTaskResumeFromISR from a GPIO interrupt, and vTaskSuspend with a null handle.
+EXPECTED_RESULTS: >>>
+The suspended task pin stays low and eTaskGetState is eSuspended until resume. The interrupt resume sets the woken flag when the resumed task has higher priority. A null handle suspends the caller until another task resumes it.
+<<<
+PROCEDURE: >>>
+1. Suspend the low-priority task. Record its state and pin for longer than a delay of 10 ticks.
+2. Resume it with vTaskResume and record the pin.
+3. Suspend a higher-priority task and resume it with xTaskResumeFromISR. Record the woken flag and the pin order.
+4. Suspend the caller with a null handle and resume it from another task.
+5. Store the records under STD-TASK-007.
+<<<
+EVALUATION_CRITERIA: Pass when the task stays ineligible until the matching resume and both resume paths run it again.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-007
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-008-01
+TITLE: Set task priority
+OBJECTIVE: Qualify LLR-TASK-008-01 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: vTaskPrioritySet of a ready task to a priority above the running task, and vTaskPrioritySet with a null handle.
+EXPECTED_RESULTS: The raised task pin asserts after the set. The null-handle call changes the caller, shown by a switch when the new priority requires one.
+PROCEDURE: >>>
+1. From the low-priority task, raise a medium task above the low task. Capture the pins.
+2. Call vTaskPrioritySet with a null handle to raise the caller above the running task.
+3. Store the capture under STD-TASK-008-01.
+<<<
+EVALUATION_CRITERIA: Pass when each set takes effect on the named task, and a null handle means the caller.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-TASK-008-01
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-008-02
+TITLE: Get task priority
+OBJECTIVE: Qualify LLR-TASK-008-02 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A task created at priority 3.
+EXPECTED_RESULTS: uxTaskPriorityGet of that handle returns 3. uxTaskPriorityGet of a null handle returns the caller priority.
+PROCEDURE: >>>
+1. Create the task at priority 3.
+2. Record both queries under STD-TASK-008-02.
+<<<
+EVALUATION_CRITERIA: Pass when the handle query returns 3 and the null query returns the caller priority.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-TASK-008-02
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-009
+TITLE: Yield
+OBJECTIVE: Qualify SRS-TASK-009 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: Two ready tasks of equal priority, then one ready task of that priority.
+EXPECTED_RESULTS: taskYIELD switches to the other equal-priority task. With no such task, the caller continues.
+PROCEDURE: >>>
+1. Call taskYIELD with the other task ready. Capture both pins.
+2. Block the other task and call taskYIELD again.
+3. Store the capture under STD-TASK-009.
+<<<
+EVALUATION_CRITERIA: Pass when the first call switches and the second call does not.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-009
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-010
+TITLE: Task state values
+OBJECTIVE: Qualify SRS-TASK-010 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: One running task, one ready lower-priority task, one task in vTaskDelay, one suspended task, and one deleted task.
+EXPECTED_RESULTS: eTaskGetState returns eRunning, eReady, eBlocked, eSuspended, and eDeleted for those five tasks.
+PROCEDURE: >>>
+1. Put one task into each condition.
+2. Record eTaskGetState for each under STD-TASK-010.
+<<<
+EVALUATION_CRITERIA: Pass when the five reference values appear on the matching conditions.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-010
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-011-01
+TITLE: Stack high-water mark
+OBJECTIVE: Qualify LLR-TASK-011-01 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A task with a known stack depth that has called a function.
+EXPECTED_RESULTS: uxTaskGetStackHighWaterMark returns a value greater than zero and less than the stack depth.
+PROCEDURE: >>>
+1. Run the task.
+2. Record uxTaskGetStackHighWaterMark under STD-TASK-011-01.
+<<<
+EVALUATION_CRITERIA: Pass when the value is inside that range.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-TASK-011-01
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-011-02
+TITLE: Task name query
+OBJECTIVE: Qualify LLR-TASK-011-02 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A task created with the name arm.
+EXPECTED_RESULTS: pcTaskGetName of that handle returns arm. pcTaskGetName of a null handle returns the caller name.
+PROCEDURE: 1. Record both queries under STD-TASK-011-02.
+EVALUATION_CRITERIA: Pass when both names match the tasks that were queried.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-TASK-011-02
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-011-03
+TITLE: Current task handle
+OBJECTIVE: Qualify LLR-TASK-011-03 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The handle written by xTaskCreateStatic.
+EXPECTED_RESULTS: xTaskGetCurrentTaskHandle, called from that task, returns the same handle.
+PROCEDURE: 1. Compare the two handles and store the result under STD-TASK-011-03.
+EVALUATION_CRITERIA: Pass when the handles are equal.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-TASK-011-03
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-011-04
+TITLE: Task handle by name
+OBJECTIVE: Qualify LLR-TASK-011-04 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A task named arm, and the name missing.
+EXPECTED_RESULTS: xTaskGetHandle of arm returns that task. xTaskGetHandle of missing returns a null handle.
+PROCEDURE: 1. Record both queries under STD-TASK-011-04.
+EVALUATION_CRITERIA: Pass when the existing name returns its handle and the missing name returns null.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-TASK-011-04
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-011-05
+TITLE: Task count
+OBJECTIVE: Qualify LLR-TASK-011-05 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The tasks already created, then one additional task.
+EXPECTED_RESULTS: uxTaskGetNumberOfTasks increases by one after the additional creation and includes the idle task.
+PROCEDURE: 1. Record the count, create one task, and record the count again under STD-TASK-011-05.
+EVALUATION_CRITERIA: Pass when the count increases by one.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-TASK-011-05
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-012
+TITLE: Abort delay
+OBJECTIVE: Qualify SRS-TASK-012 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A task blocked in vTaskDelay for 50 ticks, and a task that is not blocked.
+EXPECTED_RESULTS: xTaskAbortDelay of the blocked task returns pdPASS and that task pin rises before 50 ticks. xTaskAbortDelay of the task that is not blocked returns pdFAIL.
+PROCEDURE: >>>
+1. Start the delay and the analyzer.
+2. Abort the delayed task. Record the return and the pin.
+3. Abort a running task. Record the return under STD-TASK-012.
+<<<
+EVALUATION_CRITERIA: Pass when the blocked task wakes early with pdPASS and the other call returns pdFAIL.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-012
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TASK-013
+TITLE: Tick count
+OBJECTIVE: Qualify SRS-TASK-013 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: xTaskGetTickCount in a task, and xTaskGetTickCountFromISR in a GPIO interrupt.
+EXPECTED_RESULTS: >>>
+The task-context count increases by the number of tick edges in the capture. The interrupt count equals the task count taken on either side of that interrupt, or one greater if a tick edge falls inside the interrupt.
+<<<
+PROCEDURE: >>>
+1. Read xTaskGetTickCount, capture 10 tick edges, and read it again.
+2. From the GPIO interrupt, read xTaskGetTickCountFromISR.
+3. Store the values and the capture under STD-TASK-013.
+<<<
+EVALUATION_CRITERIA: Pass when the task-context delta matches the tick edges and the interrupt read matches the surrounding task-context reads.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-013
+  ROLE: Qualifies
+

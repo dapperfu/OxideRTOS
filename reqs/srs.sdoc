@@ -1,0 +1,215 @@
+[DOCUMENT]
+TITLE: OxideRTOS Software Requirements Specification
+UID: DOC-SRS
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+METADATA:
+  DID: DI-IPSC-81433
+  CSCI: OxideRTOS Kernel
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[[SECTION]]
+TITLE: Scope
+
+[[SECTION]]
+TITLE: Identification
+
+[TEXT]
+STATEMENT: >>>
+This Software Requirements Specification (SRS) specifies the requirements for the OxideRTOS Kernel Computer Software Configuration Item (CSCI). The CSCI is the software of the OxideRTOS system. This specification is written to the paragraph structure of DI-IPSC-81433 under MIL-STD-498.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System overview
+
+[TEXT]
+STATEMENT: >>>
+The system overview is stated in the OxideRTOS System/Subsystem Specification. The CSCI is a hard real-time kernel. Application code calls it by the FreeRTOS Kernel V11.3.3 names. Functional results follow that reference, and kernel-service execution time is bounded where that reference permits unbounded work.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Document overview
+
+[TEXT]
+STATEMENT: >>>
+Section 3 specifies the CSCI requirements, including states, capabilities, adaptation, safety, environment, resources, quality factors, design constraints, and precedence. Section 4 specifies qualification methods. Section 5 specifies traceability to the system requirements. The external interface is specified in the OxideRTOS Interface Requirements Specification and allocated here in paragraph 3.3.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Referenced documents
+
+[TEXT]
+STATEMENT: >>>
+MIL-STD-498, Software Development and Documentation, 5 December 1994.
+
+DI-IPSC-81433, Software Requirements Specification, 5 December 1994.
+
+DI-IPSC-81431, System/Subsystem Specification, 5 December 1994.
+
+DI-IPSC-81434, Interface Requirements Specification, 5 December 1994.
+
+FreeRTOS Kernel V11.3.3, tag V11.3.3, repository FreeRTOS/FreeRTOS-Kernel, commit 8959280, 30 October 2026, and the API reference published for that kernel. This reference is normative for functional behavior. It is not normative for execution-time bounds. This specification paraphrases that reference and does not reproduce the FreeRTOS manual.
+
+OxideRTOS System/Subsystem Specification, UID DOC-SSS.
+
+OxideRTOS Interface Requirements Specification, UID DOC-IRS.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Requirements
+
+[TEXT]
+STATEMENT: >>>
+This section specifies the CSCI requirements that are conditions of acceptance. Each requirement has a project-unique identifier, a qualification method, and a Parent relation to one or more of SSS-HRT-001, SSS-NAME-001, and SSS-BEH-001. Characteristics left to design are not specified here.
+<<<
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/states.sdoc
+
+[[SECTION]]
+TITLE: CSCI capability requirements
+
+[TEXT]
+STATEMENT: >>>
+Each capability below is a group of related requirements. The capability requirements specify behavior, timing bounds, capacities, and behavior at timeout. FromISR legality and blocking timeouts stated once in paragraph 3.1 apply to every capability.
+<<<
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/cap_timing.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/cap_tasks.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/cap_queues.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/cap_semaphores.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/cap_timers.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/cap_events.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/cap_buffers.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/cap_notifications.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/cap_kernel.sdoc
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: CSCI external interface requirements
+
+[TEXT]
+STATEMENT: >>>
+The external interface of the CSCI is IF-API, specified in the OxideRTOS Interface Requirements Specification. This paragraph allocates that interface to the CSCI.
+<<<
+
+[REQUIREMENT]
+UID: SRS-IF-001
+TITLE: Allocated kernel interface
+STATEMENT: The OxideRTOS CSCI shall provide the external interface specified by the OxideRTOS Interface Requirements Specification.
+RATIONALE: Application code, including C source written to FreeRTOS Kernel V11.3.3, meets the kernel only through IF-API. Header names and conformance are specified in that interface specification.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: CSCI internal interface requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements. Internal interfaces among kernel components are left to design.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: CSCI internal data requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements. Task control blocks, ready lists, and heap layout are left to design, provided the observable behavior in this specification is met.
+<<<
+
+[[/SECTION]]
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/adaptation_and_constraints.sdoc
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Qualification provisions
+
+[TEXT]
+STATEMENT: >>>
+Qualification uses the method recorded on each requirement.
+
+Test executes the service and compares the observed return value, task state, ordering, timeout, and interrupt-service restriction with the required behavior.
+
+Demonstration runs a higher-priority task and a lower-priority task so that preemption, or mutex priority inheritance, is observable.
+
+Analysis establishes a worst-case execution time for each kernel service in the qualified configuration and shows that the time does not grow with the number of tasks, the number of delayed tasks, the number of timers, queue occupancy, or heap occupancy. Analysis also shows the memory ceiling of the qualified configuration.
+
+Inspection compares application-facing identifiers, header file names, C linkage, the Rust implementation, and qualified-configuration macro values with this specification and with FreeRTOS Kernel V11.3.3.
+
+A requirement may name more than one method. Each named method is applied.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Requirements traceability
+
+[TEXT]
+STATEMENT: >>>
+Each CSCI requirement in this specification traces, by a Parent relation, to one or more of the system requirements SSS-HRT-001, SSS-NAME-001, and SSS-BEH-001. Those three requirements are specified in the OxideRTOS System/Subsystem Specification. A lower-level requirement traces to the CSCI requirement it decomposes, and that CSCI requirement traces to SSS-HRT-001, SSS-NAME-001, or SSS-BEH-001. The Parent relations are the requirements traceability matrix. No CSCI requirement is accepted without such a parent.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Notes
+
+[TEXT]
+STATEMENT: >>>
+Paragraph 3.6 is the included adaptation document. Paragraphs 3.7 through 3.18 are inside that inclusion and carry their MIL-STD-498 paragraph numbers.
+
+Hard real-time means the fixed-priority behavior and the bounds in paragraph 3.2.1. It does not mean earliest-deadline-first scheduling.
+
+Symbol names and behavioral obligations are requirements. The text of the FreeRTOS manual is not copied into this specification.
+
+These requirements were decided at an in-person meeting on 6 December 2026 in Grand Rapids.
+<<<
+
+[[/SECTION]]

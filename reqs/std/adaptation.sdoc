@@ -1,0 +1,349 @@
+[DOCUMENT]
+TITLE: Adaptation tests
+UID: DOC-STD-ADAPT
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify adaptation, constraints, and design requirements. Inspection uses the headers, the qualified FreeRTOSConfig.h, or the source tree named in the case. A case is not a product requirement.
+<<<
+
+[TEST_CASE]
+UID: STD-ADP-001
+TITLE: FreeRTOSConfig.h names
+OBJECTIVE: Qualify SRS-ADP-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: >>>
+A C file that includes the public headers and names configTICK_RATE_HZ, configMAX_PRIORITIES, configMINIMAL_STACK_SIZE, configTOTAL_HEAP_SIZE, configUSE_PREEMPTION, configUSE_TIME_SLICING, configUSE_MUTEXES, configSUPPORT_STATIC_ALLOCATION, configSUPPORT_DYNAMIC_ALLOCATION, configUSE_TIMERS, configTIMER_TASK_PRIORITY, configUSE_TASK_NOTIFICATIONS, configTASK_NOTIFICATION_ARRAY_ENTRIES, configUSE_16_BIT_TICKS, configNUMBER_OF_CORES, and the INCLUDE_ macros used by the qualified image.
+<<<
+EXPECTED_RESULTS: The C file compiles. Each name is the FreeRTOS configuration name.
+PROCEDURE: >>>
+1. Compile the C file against the delivered headers.
+2. Store the build record under STD-ADP-001.
+<<<
+EVALUATION_CRITERIA: Pass when every listed name is accepted from FreeRTOSConfig.h.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-ADP-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-ADP-002
+TITLE: Qualified core count
+OBJECTIVE: Qualify SRS-ADP-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The qualified FreeRTOSConfig.h.
+EXPECTED_RESULTS: configNUMBER_OF_CORES is 1.
+PROCEDURE: 1. Read the macro and store the value under STD-ADP-002.
+EVALUATION_CRITERIA: Pass when the value is 1.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-ADP-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-ADP-003
+TITLE: Qualified preemption
+OBJECTIVE: Qualify SRS-ADP-003 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The qualified FreeRTOSConfig.h.
+EXPECTED_RESULTS: configUSE_PREEMPTION is 1.
+PROCEDURE: 1. Read the macro and store the value under STD-ADP-003.
+EVALUATION_CRITERIA: Pass when the value is 1.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-ADP-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-ADP-004
+TITLE: Qualified static allocation
+OBJECTIVE: Qualify SRS-ADP-004 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The qualified FreeRTOSConfig.h.
+EXPECTED_RESULTS: configSUPPORT_STATIC_ALLOCATION is 1.
+PROCEDURE: 1. Read the macro and store the value under STD-ADP-004.
+EVALUATION_CRITERIA: Pass when the value is 1.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-ADP-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-ADP-005
+TITLE: Qualified mutexes
+OBJECTIVE: Qualify SRS-ADP-005 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The qualified FreeRTOSConfig.h.
+EXPECTED_RESULTS: configUSE_MUTEXES is 1.
+PROCEDURE: 1. Read the macro and store the value under STD-ADP-005.
+EVALUATION_CRITERIA: Pass when the value is 1.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-ADP-005
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-ADP-006
+TITLE: No heap use after the scheduler starts
+OBJECTIVE: Qualify SRS-ADP-006 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: >>>
+The qualified image. The test application uses only static creation after the scheduler starts. The malloc-failed hook counts pvPortMalloc failures, and a test counter in the hook counts every failed call. The application also records a counter the hook can see.
+<<<
+EXPECTED_RESULTS: Kernel services used by the test application succeed, and the hook does not run after the scheduler starts.
+PROCEDURE: >>>
+1. Start the scheduler and exercise static task, queue, semaphore, timer, event, buffer, and notification calls.
+2. Record the malloc-failed hook count under STD-ADP-006.
+<<<
+EVALUATION_CRITERIA: Pass when the hook count after scheduler start stays zero and the static calls succeed.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-ADP-006
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-SAF-001
+TITLE: Bounded priority inversion
+OBJECTIVE: Qualify SRS-SAF-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A low-priority task holds a mutex. A medium-priority task is ready. A high-priority task takes that mutex.
+EXPECTED_RESULTS: While the high-priority task waits, the low-priority pin asserts and the medium-priority pin stays low. The high-priority pin asserts after the give.
+PROCEDURE: >>>
+1. Take the mutex in the low-priority task and ready the medium-priority task.
+2. Have the high-priority task take the mutex. Raise stimulus.
+3. Give the mutex and store the capture under STD-SAF-001.
+<<<
+EVALUATION_CRITERIA: Pass when the medium-priority task does not run during the wait and the high-priority task runs after the give.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-SAF-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-ENV-001
+TITLE: No host operating system
+OBJECTIVE: Qualify SRS-ENV-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The qualified image and the target reset path.
+EXPECTED_RESULTS: The first task pin asserts after reset. The boot record shows no host operating system.
+PROCEDURE: >>>
+1. Reset the target into the image.
+2. Record the boot path and the task pin under STD-ENV-001.
+<<<
+EVALUATION_CRITERIA: Pass when the image runs from reset and the boot record names no host operating system.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-ENV-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-ENV-002
+TITLE: Tick period
+OBJECTIVE: Qualify SRS-ENV-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The tick hook and the value of configTICK_RATE_HZ.
+EXPECTED_RESULTS: Ten tick-hook intervals match the period of that macro.
+PROCEDURE: >>>
+1. Capture ten tick edges.
+2. Store the intervals and the macro value under STD-ENV-002.
+<<<
+EVALUATION_CRITERIA: Pass when each interval is one period of configTICK_RATE_HZ.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-ENV-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-RES-001
+TITLE: Static memory ceiling
+OBJECTIVE: Qualify SRS-RES-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The link map of the qualified image before and after one added static task of a known stack size.
+EXPECTED_RESULTS: The increase is that stack plus the task control block the application provided. No other kernel allocation appears.
+PROCEDURE: 1. Record both link maps under STD-RES-001.
+EVALUATION_CRITERIA: Pass when the difference is the added stack and task control block.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-RES-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-RES-002
+TITLE: What consumes processor time
+OBJECTIVE: Qualify SRS-RES-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The idle hook, one ready task, the tick hook, and no other application hook.
+EXPECTED_RESULTS: The analyzer shows only the ready-task pin, the tick pin, and, when no task is ready, the idle-hook pin.
+PROCEDURE: >>>
+1. Capture a run with a spinning task and a run with every application task blocked.
+2. Store the captures under STD-RES-002.
+<<<
+EVALUATION_CRITERIA: Pass when no other pin activity is present.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-RES-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-RES-003
+TITLE: Linked library
+OBJECTIVE: Qualify SRS-RES-003 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The test application link line and the target boot record.
+EXPECTED_RESULTS: The application links the CSCI and the image runs with no general-purpose operating system.
+PROCEDURE: >>>
+1. Link the test application to the delivered CSCI objects.
+2. Boot the image and store the link line and the boot record under STD-RES-003.
+<<<
+EVALUATION_CRITERIA: Pass when the link succeeds and the boot record names no general-purpose operating system.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-RES-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-QUA-001
+TITLE: No heap search on the qualified path
+OBJECTIVE: Qualify SRS-QUA-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The captures and maxima from STD-TIME-010.
+EXPECTED_RESULTS: The static-object service measured there does not grow with heap occupancy by more than one tick.
+PROCEDURE: >>>
+1. Review the STD-TIME-010 record.
+2. Store the review under STD-QUA-001.
+<<<
+EVALUATION_CRITERIA: Pass when STD-TIME-010 passed the comparative rule.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-QUA-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-DES-001
+TITLE: Rust implementation
+OBJECTIVE: Qualify SRS-DES-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The CSCI source tree.
+EXPECTED_RESULTS: The kernel services are implemented in Rust source files.
+PROCEDURE: >>>
+1. List the kernel source files and their suffixes.
+2. Store the list under STD-DES-001.
+<<<
+EVALUATION_CRITERIA: Pass when the kernel implementation is Rust source.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-DES-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-DES-002
+TITLE: C linkage
+OBJECTIVE: Qualify SRS-DES-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: >>>
+A C file that calls vTaskDelay, xTaskCreateStatic, xQueueReceive, xSemaphoreTake, xTimerStart, xEventGroupWaitBits, xStreamBufferSend, and xTaskNotify with the V11.3.3 signatures.
+<<<
+EXPECTED_RESULTS: The file compiles and links. The link map shows those symbols with C linkage.
+PROCEDURE: >>>
+1. Compile and link the C file against the delivered headers and the CSCI.
+2. Store the link map under STD-DES-002.
+<<<
+EVALUATION_CRITERIA: Pass when the unmangled FreeRTOS names resolve.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-DES-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PREC-001
+TITLE: Timing bound where the reference is unbounded
+OBJECTIVE: Qualify SRS-PREC-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The maxima from STD-TIME-005, STD-TIME-006, STD-TIME-007, STD-TIME-010, and STD-KRN-008.
+EXPECTED_RESULTS: Each of those records meets the comparative rule.
+PROCEDURE: >>>
+1. Review the five records.
+2. Store the review under STD-PREC-001.
+<<<
+EVALUATION_CRITERIA: Pass when each named case passed.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PREC-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-IF-001
+TITLE: Allocated kernel interface
+OBJECTIVE: Qualify SRS-IF-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The test application source and the pass records of STD-API-001 and STD-API-003.
+EXPECTED_RESULTS: The application includes only the interface headers and those two cases passed.
+PROCEDURE: >>>
+1. Inspect the includes of the test application.
+2. Attach the two pass records under STD-IF-001.
+<<<
+EVALUATION_CRITERIA: Pass when the application uses only that interface and both attached cases passed.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-IF-001
+  ROLE: Qualifies
+

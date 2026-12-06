@@ -1,0 +1,166 @@
+[DOCUMENT]
+TITLE: OxideRTOS Software Test Plan
+UID: DOC-STP
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+METADATA:
+  DID: DI-IPSC-81438
+  CSCI: OxideRTOS Kernel
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[[SECTION]]
+TITLE: Scope
+
+[[SECTION]]
+TITLE: Identification
+
+[TEXT]
+STATEMENT: >>>
+This Software Test Plan (STP) identifies the test environment for the OxideRTOS Kernel Computer Software Configuration Item (CSCI). This plan is written to the paragraph structure of DI-IPSC-81438 under MIL-STD-498. The test team uses this plan and the Software Test Description to qualify the CSCI without the development team.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System overview
+
+[TEXT]
+STATEMENT: >>>
+The CSCI is a hard real-time kernel. Application code calls it by the FreeRTOS Kernel V11.3.3 names. Functional results follow that reference. Kernel-service execution time is bounded where that reference permits unbounded work. The system overview is stated in the OxideRTOS System/Subsystem Specification.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Document overview
+
+[TEXT]
+STATEMENT: >>>
+Section 1 states the scope. Section 2 lists the referenced documents. Section 3 states the software and hardware the test team wires and loads. The individual test cases are in the OxideRTOS Software Test Description. A test case is a procedure. It is not a product requirement.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Relationship to other plans
+
+[TEXT]
+STATEMENT: >>>
+This plan is the test environment for the requirements in the OxideRTOS Software Requirements Specification and the OxideRTOS Interface Requirements Specification. Those specifications trace to the OxideRTOS System/Subsystem Specification. The Software Test Description implements this plan. No other test plan is required for this qualification.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Referenced documents
+
+[TEXT]
+STATEMENT: >>>
+MIL-STD-498, Software Development and Documentation, 5 December 1994.
+
+DI-IPSC-81438, Software Test Plan, 5 December 1994.
+
+DI-IPSC-81439, Software Test Description, 5 December 1994.
+
+DI-IPSC-81433, Software Requirements Specification, 5 December 1994.
+
+DI-IPSC-81434, Interface Requirements Specification, 5 December 1994.
+
+DI-IPSC-81431, System/Subsystem Specification, 5 December 1994.
+
+FreeRTOS Kernel V11.3.3, tag V11.3.3, repository FreeRTOS/FreeRTOS-Kernel, commit 8959280, 30 October 2026, and the API reference published for that kernel. The reference is used to score return values, ordering, and interrupt-service restrictions. It is not used to score execution time. The test record does not copy the FreeRTOS manual.
+
+OxideRTOS System/Subsystem Specification, UID DOC-SSS.
+
+OxideRTOS Software Requirements Specification, UID DOC-SRS.
+
+OxideRTOS Interface Requirements Specification, UID DOC-IRS.
+
+OxideRTOS Software Test Description, UID DOC-STD.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Software test environment
+
+[[SECTION]]
+TITLE: Software items
+
+[TEXT]
+STATEMENT: >>>
+The test team loads a qualified-configuration image. In that image FreeRTOSConfig.h sets configNUMBER_OF_CORES to 1, configUSE_PREEMPTION to 1, configSUPPORT_STATIC_ALLOCATION to 1, configUSE_MUTEXES to 1, and configUSE_TICK_HOOK to 1. After the scheduler starts, the qualified image does not depend on dynamic allocation.
+
+The public headers delivered with the image are FreeRTOS.h, task.h, queue.h, semphr.h, timers.h, event_groups.h, stream_buffer.h, message_buffer.h, and FreeRTOSConfig.h.
+
+The test application calls only IF-API and GPIO. It is rebuilt for one test-case UID at a time by setting TEST_CASE_UID to that UID. Kernel source is not an input to a test procedure.
+
+A test case that names a different FreeRTOSConfig.h value uses an alternate image. Only the macro that case names is different. The rest of the qualified configuration stays as stated above.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Hardware and firmware items
+
+[TEXT]
+STATEMENT: >>>
+The target runs the image with no host operating system. It provides a periodic tick at configTICK_RATE_HZ and at least four GPIO pins that a logic analyzer can see.
+
+The logic analyzer has at least four channels. Its time base is fine enough to separate one tick. The channels are stimulus, low-priority task, high-priority task, and tick. The tick edge is produced by the tick hook. That hook is application code under SRS-KRN-006. The test application raises a task pin while that task is in its body and lowers the pin before a blocking call.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Other materials
+
+[TEXT]
+STATEMENT: >>>
+The tester scores functional results against the FreeRTOS Kernel V11.3.3 API reference named in section 2. Inspection cases that name source use the CSCI source tree. No other fixture is required.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Installation, testing, and control
+
+[TEXT]
+STATEMENT: >>>
+The tester loads the image for the test-case UID, arms the analyzer, runs that case, and stores the capture or the inspection record with the test-case UID in the file name. Pass and fail follow the evaluation criteria of that case.
+
+Where the Software Requirements Specification states a bound only as "does not grow", the result is comparative. The maximum of 100 trials at the large population shall not exceed the maximum at the small population by more than one tick. Populations are 2 and 32 for task count, delayed-task count, timer count, and queued items, as the parent requirement names them. This plan does not add a microsecond budget.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Tests to be performed
+
+[TEXT]
+STATEMENT: >>>
+The Software Test Description contains one test case for each lower-level requirement, and one test case for each CSCI or interface requirement that was not decomposed into lower-level requirements. Timing cases use the analyzer for preemption, time slice, preemption latency against task count, interrupt-mask time against object count, tick processing against delayed-task count, priority inheritance, and delay accuracy of vTaskDelay and xTaskDelayUntil. Functional cases for queues, semaphores, timers, events, buffers, notifications, and kernel control drive the public API and score return values, ordering, and task state. GPIO is used where ordering over time is the evidence. Inspection cases cover names, headers, C linkage, Rust sources, and the qualified FreeRTOSConfig.h values.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Notes
+
+[TEXT]
+STATEMENT: >>>
+These requirements were decided at an in-person meeting on 6 December 2026 in Grand Rapids.
+
+The test cases do not add product obligations. A parent requirement that was decomposed is qualified by the test cases of its lower-level requirements.
+<<<
+
+[[/SECTION]]

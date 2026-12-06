@@ -1,0 +1,265 @@
+[DOCUMENT]
+TITLE: Kernel tests
+UID: DOC-STD-KERNEL
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify the Kernel CSC. The tick, idle, and mask intervals are shown on the analyzer. A case is not a product requirement.
+<<<
+
+[TEST_CASE]
+UID: STD-KRN-001
+TITLE: Nested critical section
+OBJECTIVE: Qualify SRS-KRN-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A toggling GPIO interrupt. Two nested taskENTER_CRITICAL calls and the matching taskEXIT_CRITICAL calls.
+EXPECTED_RESULTS: The toggle stops at the first enter. It stays stopped after the inner exit. It resumes after the outer exit.
+PROCEDURE: >>>
+1. Enter once and capture the toggle gap.
+2. Enter a second time, exit once, and confirm the toggle is still stopped.
+3. Exit the outer call and confirm the toggle resumes.
+4. Store the capture under STD-KRN-001.
+<<<
+EVALUATION_CRITERIA: Pass when interrupts stay masked until the outermost exit.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-KRN-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-KRN-002
+TITLE: Interrupt enable macros
+OBJECTIVE: Qualify SRS-KRN-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A toggling GPIO interrupt.
+EXPECTED_RESULTS: taskDISABLE_INTERRUPTS stops the toggle. taskENABLE_INTERRUPTS resumes it.
+PROCEDURE: >>>
+1. Disable interrupts and capture the gap.
+2. Enable interrupts and confirm the toggle resumes.
+3. Store the capture under STD-KRN-002.
+<<<
+EVALUATION_CRITERIA: Pass when the gap matches the disabled interval.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-KRN-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-KRN-003
+TITLE: Suspend and resume scheduling
+OBJECTIVE: Qualify SRS-KRN-003 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: vTaskSuspendAll while a higher-priority task becomes ready. The tick hook remains enabled.
+EXPECTED_RESULTS: >>>
+The tick pin continues during the suspend. The higher-priority pin stays low until xTaskResumeAll, then asserts. xTaskResumeAll returns pdTRUE when it switches to that task.
+<<<
+PROCEDURE: >>>
+1. Suspend scheduling.
+2. Ready the higher-priority task. Capture the tick pin and the task pin.
+3. Resume and record the return under STD-KRN-003.
+<<<
+EVALUATION_CRITERIA: Pass when ticks continue, the switch waits for resume, and the return is pdTRUE.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-KRN-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-KRN-004
+TITLE: Idle task
+OBJECTIVE: Qualify SRS-KRN-004 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: configUSE_IDLE_HOOK is 1. One run with no application task ready and one run with a higher-priority task spinning.
+EXPECTED_RESULTS: The idle-hook pin toggles only in the first run. In the second run the task pin stays high and the idle-hook pin stays low.
+PROCEDURE: >>>
+1. Block every application task and capture the idle hook.
+2. Ready a higher-priority task and capture again under STD-KRN-004.
+<<<
+EVALUATION_CRITERIA: Pass when the idle hook runs only while no higher-priority task is ready.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-KRN-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-KRN-005
+TITLE: Timer task is created
+OBJECTIVE: Qualify SRS-KRN-005 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: configUSE_TIMERS is 1. A timer callback that stores its current task handle.
+EXPECTED_RESULTS: After the scheduler starts, the callback runs and its handle is a task that did not exist as an application task before the start.
+PROCEDURE: >>>
+1. Start the scheduler and the timer.
+2. Record the callback handle and uxTaskGetNumberOfTasks under STD-KRN-005.
+<<<
+EVALUATION_CRITERIA: Pass when the callback runs on the timer service task created at scheduler start.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-KRN-005
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-KRN-006-01
+TITLE: Stack-overflow hook
+OBJECTIVE: Qualify LLR-KRN-006-01 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: configCHECK_FOR_STACK_OVERFLOW set to 1. A task that writes past its stack.
+EXPECTED_RESULTS: The stack-overflow hook runs and raises its pin.
+PROCEDURE: >>>
+1. Overflow the stack.
+2. Store the hook record under STD-KRN-006-01.
+<<<
+EVALUATION_CRITERIA: Pass when the hook runs after the overflow and does not run before it.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-KRN-006-01
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-KRN-006-02
+TITLE: Idle hook
+OBJECTIVE: Qualify LLR-KRN-006-02 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: configUSE_IDLE_HOOK is 1 and no application task is ready.
+EXPECTED_RESULTS: The idle-hook pin toggles.
+PROCEDURE: >>>
+1. Block application tasks.
+2. Capture the idle-hook pin under STD-KRN-006-02.
+<<<
+EVALUATION_CRITERIA: Pass when the hook runs from the idle task.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-KRN-006-02
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-KRN-006-03
+TITLE: Tick hook
+OBJECTIVE: Qualify LLR-KRN-006-03 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: configUSE_TICK_HOOK is 1.
+EXPECTED_RESULTS: The tick-hook pin period matches configTICK_RATE_HZ.
+PROCEDURE: 1. Capture ten tick-hook edges under STD-KRN-006-03.
+EVALUATION_CRITERIA: Pass when the spacing is one tick.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-KRN-006-03
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-KRN-006-04
+TITLE: Malloc-failed hook
+OBJECTIVE: Qualify LLR-KRN-006-04 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: configUSE_MALLOC_FAILED_HOOK is 1.
+EXPECTED_RESULTS: After pvPortMalloc has exhausted the heap, the next pvPortMalloc runs the malloc-failed hook.
+PROCEDURE: >>>
+1. Allocate until pvPortMalloc returns null.
+2. Record the hook under STD-KRN-006-04.
+<<<
+EVALUATION_CRITERIA: Pass when the hook runs on the failing allocation and not on an earlier success.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-KRN-006-04
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-KRN-006-05
+TITLE: Assertion hook
+OBJECTIVE: Qualify LLR-KRN-006-05 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: configASSERT enabled. A task priority equal to configMAX_PRIORITIES.
+EXPECTED_RESULTS: The assertion hook runs for that failed check.
+PROCEDURE: >>>
+1. Create the task at that priority.
+2. Store the hook record under STD-KRN-006-05.
+<<<
+EVALUATION_CRITERIA: Pass when the hook runs for the failed check.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-KRN-006-05
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-KRN-007
+TITLE: Hooks outside a mask interval
+OBJECTIVE: Qualify SRS-KRN-007 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The capture from a nested critical section, with the idle hook and the malloc-failed hook instrumented to raise pins. The tick hook is labeled separately.
+EXPECTED_RESULTS: >>>
+The idle-hook pin and the malloc-failed hook pin do not rise inside the mask gap. The tick hook is recorded as the reference exception when it runs from tick processing.
+<<<
+PROCEDURE: >>>
+1. Enter a critical section long enough to span a point where the idle hook would otherwise run.
+2. Capture the hook pins under STD-KRN-007.
+3. Note on the capture whether the tick hook ran from tick processing.
+<<<
+EVALUATION_CRITERIA: Pass when the idle and malloc-failed hooks stay outside the mask gap.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-KRN-007
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-KRN-008
+TITLE: Heap service time
+OBJECTIVE: Qualify SRS-KRN-008 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: pvPortMalloc and vPortFree of one block, with 2 blocks already outstanding and with 32 blocks already outstanding.
+EXPECTED_RESULTS: Each call returns the reference success or null result for the heap state. The call time is the stimulus-to-return interval.
+PROCEDURE: >>>
+1. Run 100 allocate-and-free pairs at 2 outstanding blocks and 100 pairs at 32.
+2. Store both maxima and the return values under STD-KRN-008.
+<<<
+EVALUATION_CRITERIA: >>>
+Populations are 2 and 32 prior blocks. The maximum of 100 trials at the large population shall not exceed the maximum at the small population by more than one tick.
+<<<
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-KRN-008
+  ROLE: Qualifies
+

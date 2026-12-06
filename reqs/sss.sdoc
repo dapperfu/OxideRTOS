@@ -1,0 +1,584 @@
+[DOCUMENT]
+TITLE: OxideRTOS System/Subsystem Specification
+UID: DOC-SSS
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+METADATA:
+  DID: DI-IPSC-81431
+  SYSTEM: OxideRTOS
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[[SECTION]]
+TITLE: Scope
+
+[[SECTION]]
+TITLE: Identification
+
+[TEXT]
+STATEMENT: >>>
+This System/Subsystem Specification (SSS) specifies the system requirements for OxideRTOS. OxideRTOS is one system. Its software is one Computer Software Configuration Item (CSCI), the OxideRTOS Kernel CSCI. This specification is written to the paragraph structure of DI-IPSC-81431 under MIL-STD-498.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System overview
+
+[TEXT]
+STATEMENT: >>>
+OxideRTOS is a hard real-time operating system. Application tasks call it through the FreeRTOS Kernel V11.3.3 names. Functional results of those calls follow that kernel's API reference. Execution time of kernel services is bounded where that reference permits unbounded work. The qualified configuration is a single core, uses fixed-priority preemptive scheduling, creates kernel objects with static allocation, and uses priority-inheritance mutexes.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Document overview
+
+[TEXT]
+STATEMENT: >>>
+Section 3 states the system requirements. Section 4 states how those requirements are qualified. Section 5 states traceability. The OxideRTOS Software Requirements Specification allocates these system requirements to the CSCI. The OxideRTOS Interface Requirements Specification specifies the kernel application programming interface.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Referenced documents
+
+[TEXT]
+STATEMENT: >>>
+The following documents are referenced. Where a later paragraph of this specification makes a FreeRTOS description normative for functional behavior, FreeRTOS Kernel V11.3.3 is that description. This specification paraphrases that description. It does not reproduce the FreeRTOS manual.
+
+MIL-STD-498, Software Development and Documentation, 5 December 1994.
+
+DI-IPSC-81431, System/Subsystem Specification, 5 December 1994.
+
+DI-IPSC-81433, Software Requirements Specification, 5 December 1994.
+
+DI-IPSC-81434, Interface Requirements Specification, 5 December 1994.
+
+FreeRTOS Kernel V11.3.3, tag V11.3.3, repository FreeRTOS/FreeRTOS-Kernel, commit 8959280, 30 October 2026, and the API reference published for that kernel. This reference is normative for functional behavior of kernel services. It is not normative for execution-time bounds.
+
+OxideRTOS Software Requirements Specification, UID DOC-SRS.
+
+OxideRTOS Interface Requirements Specification, UID DOC-IRS.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Requirements
+
+[TEXT]
+STATEMENT: >>>
+This section specifies the system requirements. Each requirement has a project-unique identifier. A requirement is stated so that an objective qualification method can be applied. Co-routines, symmetric-multiprocessing affinity, FreeRTOS+TCP, FreeRTOS+FAT, and the FreeRTOS command-line interface are not allocated to OxideRTOS.
+<<<
+
+[[SECTION]]
+TITLE: Required states and modes
+
+[TEXT]
+STATEMENT: >>>
+OxideRTOS is described in states. No separate modes are required. The states are Before Scheduler Start, Task Context, Scheduler Suspended, and Interrupt Context. Before Scheduler Start is the state from program entry until the scheduler starts. Task Context is the state in which a task body runs while the scheduler is running and not suspended. Scheduler Suspended is the state after the scheduler has been suspended and before it is resumed. Interrupt Context is the state in which an interrupt service routine runs.
+<<<
+
+[REQUIREMENT]
+UID: SSS-STATE-001
+TITLE: Operating states
+STATEMENT: OxideRTOS shall distinguish the states Before Scheduler Start, Task Context, Scheduler Suspended, and Interrupt Context.
+RATIONALE: Kernel services are legal in different states. Qualification has to observe the state in which a service is called.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SSS-STATE-002
+TITLE: Blocking calls in task context
+STATEMENT: OxideRTOS shall accept a blocking kernel service only from Task Context.
+RATIONALE: A blocking call from an interrupt or from a suspended scheduler would break the timing model of the FreeRTOS reference and the hard-real-time bound.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SSS-STATE-003
+TITLE: Interrupt-service calls
+STATEMENT: OxideRTOS shall accept a kernel service whose FreeRTOS name ends in FromISR only from Interrupt Context.
+RATIONALE: The FromISR entry points are the interrupt-safe form of the reference API. They do not block.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SSS-STATE-004
+TITLE: Scheduler suspension
+STATEMENT: OxideRTOS shall not perform a task context switch while the scheduler is suspended.
+RATIONALE: vTaskSuspendAll and xTaskResumeAll define a window in which the ready set may change and the switch occurs only when the scheduler is resumed.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: SchedulerSuspended
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System capability requirements
+
+[TEXT]
+STATEMENT: >>>
+The system capabilities are hard real-time operation, explicit FreeRTOS names, and functional behavior matching FreeRTOS Kernel V11.3.3. These three requirements are the top-level requirements. Every other requirement in the OxideRTOS specifications traces to one or more of them.
+<<<
+
+[[SECTION]]
+TITLE: Hard real-time operation
+
+[REQUIREMENT]
+UID: SSS-HRT-001
+TITLE: Hard real-time operating system
+STATEMENT: OxideRTOS shall be a hard real-time operating system.
+RATIONALE: Application tasks use the operating system as the timing authority. A task set that is schedulable under fixed-priority analysis meets its deadlines because kernel interference is bounded. The bound does not grow with the number of tasks, the number of delayed tasks, or heap occupancy. OxideRTOS uses fixed-priority scheduling. It does not implement earliest-deadline-first scheduling.
+QUALIFICATION_METHOD: Analysis, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: FreeRTOS names
+
+[REQUIREMENT]
+UID: SSS-NAME-001
+TITLE: Explicit FreeRTOS names
+STATEMENT: OxideRTOS shall identify every application-facing kernel function, type, macro, and configuration symbol by the name assigned in the FreeRTOS Kernel V11.3.3 reference, including vTaskDelay.
+RATIONALE: Existing FreeRTOS application source and the published API reference stay applicable without renamed symbols or a translation layer.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Functional behavior
+
+[REQUIREMENT]
+UID: SSS-BEH-001
+TITLE: FreeRTOS functional behavior
+STATEMENT: Each OxideRTOS kernel function shall match the FreeRTOS Kernel V11.3.3 API reference for return values, task-state changes, blocking and timeout results, ordering, and interrupt-service restrictions, with execution time bounded where that reference permits unbounded execution.
+RATIONALE: The published API reference is the authority for functional behavior. Hard real-time operation requires a bound on execution time where that reference is silent or permits unbounded work. The precedence rule in paragraph 3.18 states which obligation wins.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System external interface requirements
+
+[TEXT]
+STATEMENT: >>>
+OxideRTOS has one external interface, the kernel application programming interface identified as IF-API in the OxideRTOS Interface Requirements Specification. The other end of IF-API is application code. Application hook functions that FreeRTOSConfig.h enables are part of that interface.
+<<<
+
+[REQUIREMENT]
+UID: SSS-IF-001
+TITLE: Kernel application programming interface
+STATEMENT: OxideRTOS shall provide the kernel application programming interface specified by the OxideRTOS Interface Requirements Specification.
+RATIONALE: The system boundary that application code calls is IF-API. Naming and functional behavior of that interface are allocated in the interface specification.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System internal interface requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements. OxideRTOS is a single CSCI, so no interface between CSCIs is required.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System internal data requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements. Internal data structures of the kernel are left to design, provided the observable behavior in this specification is met.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Adaptation requirements
+
+[TEXT]
+STATEMENT: >>>
+Adaptation parameters use the FreeRTOSConfig.h names of FreeRTOS Kernel V11.3.3. The qualified configuration is the configuration against which the hard-real-time claim is qualified. Dynamic creation and heap services remain part of the interface.
+<<<
+
+[REQUIREMENT]
+UID: SSS-QUAL-001
+TITLE: Single core
+STATEMENT: The qualified configuration of OxideRTOS shall execute on one core.
+RATIONALE: The hard-real-time claim is made for uniprocessor fixed-priority scheduling. Symmetric multiprocessing is not allocated.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SSS-QUAL-002
+TITLE: Preemptive qualified configuration
+STATEMENT: The qualified configuration of OxideRTOS shall use fixed-priority preemptive scheduling.
+RATIONALE: Preemption is required for a higher-priority task to run when it becomes ready. Cooperative scheduling remains available only outside the qualified configuration, and only as the FreeRTOS reference describes it.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SSS-QUAL-003
+TITLE: Static allocation in the qualified configuration
+STATEMENT: The qualified configuration of OxideRTOS shall create kernel objects with the static-allocation services of the FreeRTOS Kernel V11.3.3 reference.
+RATIONALE: Qualification of the hard-real-time claim does not depend on the heap after the application has created its objects. Static creation uses caller-provided storage.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SSS-QUAL-004
+TITLE: Priority-inheritance mutexes
+STATEMENT: The qualified configuration of OxideRTOS shall provide mutexes that use priority inheritance.
+RATIONALE: Priority inheritance bounds the time a lower-priority holder can delay a higher-priority waiter. Binary semaphores are not the mutual-exclusion object of the qualified configuration.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SSS-QUAL-005
+TITLE: Dynamic services remain available
+STATEMENT: OxideRTOS shall provide the dynamic task, queue, semaphore, timer, event-group, stream-buffer, and heap services named by the FreeRTOS Kernel V11.3.3 reference.
+RATIONALE: Functional compatibility includes the dynamic entry points. The qualified configuration does not use them to establish the hard-real-time claim.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SSS-QUAL-006
+TITLE: Bounded dynamic services
+STATEMENT: OxideRTOS shall complete each dynamic-allocation kernel service in a time that does not grow with the number of prior allocations.
+RATIONALE: Hard-real-time timing wins where the FreeRTOS reference permits an unbounded heap walk. The service still returns the success or failure result the reference defines.
+QUALIFICATION_METHOD: Analysis
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Safety requirements
+
+[TEXT]
+STATEMENT: >>>
+The safety-related property of OxideRTOS is bounded interference with application tasks. Detailed scheduling bounds are allocated to the Software Requirements Specification. This paragraph states the system safety obligation.
+<<<
+
+[REQUIREMENT]
+UID: SSS-SAF-001
+TITLE: Bounded kernel interference
+STATEMENT: OxideRTOS shall not delay a ready task of higher priority by a kernel interval whose duration grows with the number of tasks, the number of delayed tasks, the number of timers, the number of queued items, or heap occupancy.
+RATIONALE: Unbounded kernel interference would make a fixed-priority schedulability result false. Mutex priority inheritance is the allowed bound on inversion caused by a held mutex.
+QUALIFICATION_METHOD: Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Security and privacy requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements. OxideRTOS has no network interface and stores no user privacy data.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System environment requirements
+
+[REQUIREMENT]
+UID: SSS-ENV-001
+TITLE: Execution environment
+STATEMENT: OxideRTOS shall execute on a processor that provides a maskable interrupt controller and a periodic tick source.
+RATIONALE: Preemption, critical sections, and tick delays require those hardware capabilities. The tick period is the adaptation parameter configTICK_RATE_HZ. No particular board is required.
+QUALIFICATION_METHOD: Inspection, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Computer resource requirements
+
+[[SECTION]]
+TITLE: Computer hardware requirements
+
+[TEXT]
+STATEMENT: >>>
+Hardware requirements are stated in paragraph 3.9. This paragraph contains no additional requirements.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Computer hardware resource utilization requirements
+
+[REQUIREMENT]
+UID: SSS-RES-001
+TITLE: Bounded kernel memory
+STATEMENT: OxideRTOS shall bound kernel memory by the adaptation parameters and by the kernel objects the application creates, without growing that memory by a search structure whose size follows heap fragmentation.
+RATIONALE: A hard-real-time configuration has a known memory ceiling. Static objects occupy the storage the application provides. The heap, when used, remains time-bounded under SSS-QUAL-006.
+QUALIFICATION_METHOD: Analysis
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Computer software requirements
+
+[TEXT]
+STATEMENT: >>>
+OxideRTOS does not require a host operating system. Software construction constraints are allocated to the Software Requirements Specification, paragraph 3.12. This paragraph contains no additional requirements.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Computer communications requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System quality factors
+
+[TEXT]
+STATEMENT: >>>
+The quality factors that are conditions of acceptance are timing determinism, functional agreement with FreeRTOS Kernel V11.3.3, and stable public names. Those factors are specified in paragraphs 3.2 and 3.18. This paragraph contains no additional requirements.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Design and construction constraints
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements. The implementation language and the C calling convention are allocated to the Software Requirements Specification, paragraph 3.12.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Personnel-related requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Training-related requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Logistics-related requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Other requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements. The capabilities named in the introduction to section 3 as not allocated remain outside OxideRTOS.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Packaging requirements
+
+[TEXT]
+STATEMENT: >>>
+This paragraph contains no requirements.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Precedence and criticality of requirements
+
+[TEXT]
+STATEMENT: >>>
+Criticality is recorded on each requirement. High criticality means the requirement is a condition of accepting the kernel. Medium criticality means the requirement qualifies a query, a hook, or a resource bound that does not by itself schedule tasks. The precedence below resolves conflicts among the top-level requirements.
+<<<
+
+[REQUIREMENT]
+UID: SSS-PREC-001
+TITLE: Precedence of timing over unbounded reference behavior
+STATEMENT: Where the FreeRTOS Kernel V11.3.3 reference permits unbounded execution time, OxideRTOS shall satisfy the hard-real-time timing bound instead of that unbounded behavior.
+RATIONALE: Functional results, ordering, blocking rules, interrupt-service restrictions, and symbol names stay as SSS-BEH-001 and SSS-NAME-001 require. Only execution time is overridden, and only where the reference allows that time to be unbounded. This specification and the V11.3.3 API reference take precedence over informal examples.
+QUALIFICATION_METHOD: Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Qualification provisions
+
+[TEXT]
+STATEMENT: >>>
+Qualification uses the method recorded on each requirement.
+
+Test executes the service on the qualified configuration, or on the configuration the requirement names, and compares the observed return value, task state, ordering, and timeout with the required behavior.
+
+Demonstration operates a higher-priority task and a lower-priority task so that preemption and priority inheritance are observable.
+
+Analysis establishes the worst-case execution time of each kernel service in the qualified configuration and shows that the time does not grow with task count, delayed-task count, timer count, queue occupancy, or heap occupancy.
+
+Inspection compares application-facing identifiers, header names, and qualified-configuration macro values with FreeRTOS Kernel V11.3.3 and with this specification.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Requirements traceability
+
+[TEXT]
+STATEMENT: >>>
+SSS-HRT-001, SSS-NAME-001, and SSS-BEH-001 are the top-level requirements and have no parent. Every other requirement in this specification traces to one or more of those three by a Parent relation. Requirements in the Software Requirements Specification and the Interface Requirements Specification trace to those same three. The Parent relations are the requirements traceability matrix.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Notes
+
+[TEXT]
+STATEMENT: >>>
+The phrase hard real-time in this specification means fixed-priority preemptive scheduling with bounded kernel interference, as SSS-HRT-001 states. It does not mean deadline-monotonic or earliest-deadline-first scheduling.
+
+FreeRTOS Kernel V11.3.3 is identified by tag V11.3.3 and commit 8959280. A later FreeRTOS release is not a substitute for that reference unless this specification is revised.
+
+Symbol names are requirements. The text of the FreeRTOS manual is not copied into this specification.
+
+These requirements were decided at an in-person meeting on 6 December 2026 in Grand Rapids.
+<<<
+
+[[/SECTION]]

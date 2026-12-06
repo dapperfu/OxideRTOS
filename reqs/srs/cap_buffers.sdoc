@@ -1,0 +1,102 @@
+[DOCUMENT]
+TITLE: Stream buffers and message buffers
+UID: DOC-SRS-BUFFERS
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+Stream buffers carry bytes. Message buffers carry discrete messages. Both are single-writer and single-reader objects in the FreeRTOS Kernel V11.3.3 reference. FromISR forms follow paragraph 3.1. Static creation uses caller-provided storage.
+<<<
+
+[REQUIREMENT]
+UID: SRS-BUF-001
+TITLE: Stream buffer creation
+STATEMENT: The OxideRTOS CSCI shall create a stream buffer of the given byte capacity and trigger level with xStreamBufferCreate and xStreamBufferCreateStatic.
+RATIONALE: Capacity and trigger level are fixed by creation, as the reference describes. A failed dynamic creation returns a null handle.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-BUF-002
+TITLE: Stream send and receive
+STATEMENT: The OxideRTOS CSCI shall copy bytes into a stream buffer with xStreamBufferSend and copy those bytes out in the same order with xStreamBufferReceive, blocking a task send or receive up to the supplied tick count when the buffer cannot complete the transfer.
+RATIONALE: A stream buffer is a byte FIFO. A partial transfer returns the count the reference defines when the timeout expires before the full request is moved.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-BUF-003
+TITLE: Stream trigger level
+STATEMENT: The OxideRTOS CSCI shall unblock a stream-buffer reader when the stored byte count reaches the trigger level, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: The trigger level avoids waking a reader for every byte. A send that the reference treats as completing a writer-side wait also completes as the reference describes.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-BUF-004
+TITLE: Message buffers
+STATEMENT: The OxideRTOS CSCI shall transfer discrete messages, each with its length, through xMessageBufferCreate and the message-buffer send and receive services, rather than as an unstructured byte stream.
+RATIONALE: A message buffer preserves message boundaries. Send and receive block and time out as the reference describes for those services. Static creation uses caller-provided storage.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-BUF-005
+TITLE: Single writer and single reader
+STATEMENT: The OxideRTOS CSCI shall implement each stream buffer and each message buffer for one writer and one reader, as the FreeRTOS Kernel V11.3.3 reference requires.
+RATIONALE: The reference does not define concurrent writers or concurrent readers on these objects. The CSCI does not add a multi-party protocol.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-BUF-006
+TITLE: Buffer completion notification
+STATEMENT: The OxideRTOS CSCI shall complete a send or receive wait on a stream buffer or message buffer when the counterpart operation makes the waited space or data available, including the send-complete and receive-complete behavior the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Completion notifications are how an interrupt writer wakes a task reader, and the reverse. FromISR calls do not block.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001

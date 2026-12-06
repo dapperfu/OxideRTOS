@@ -1,0 +1,171 @@
+[DOCUMENT]
+TITLE: Software timers
+UID: DOC-SRS-TIMERS
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+Software timers are present when configUSE_TIMERS equals 1. Commands travel on the timer command queue to the timer service task. Callbacks do not run in the tick interrupt. That split keeps tick processing inside the bound in paragraph 3.2.1.
+<<<
+
+[REQUIREMENT]
+UID: SRS-TMR-001
+TITLE: Timer service task
+STATEMENT: When configUSE_TIMERS equals 1, the OxideRTOS CSCI shall run timer callbacks in the timer service task and not in the task or interrupt that issued the timer command.
+RATIONALE: The reference executes timer callbacks in the daemon task. Running them in the tick interrupt would make tick processing depend on application callback time.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-TMR-002
+TITLE: Timer creation
+STATEMENT: The OxideRTOS CSCI shall create a one-shot or auto-reload timer with xTimerCreate and xTimerCreateStatic, as selected by the auto-reload argument in the FreeRTOS Kernel V11.3.3 reference.
+RATIONALE: Static creation uses caller-provided storage. A failed creation returns a null handle as the reference describes.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-TMR-003
+TITLE: Timer commands
+STATEMENT: The OxideRTOS CSCI shall enqueue xTimerStart, xTimerStop, xTimerReset, xTimerChangePeriod, and xTimerDelete to the timer service task, returning the command-queue result the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: These commands are asynchronous. A command issued before the scheduler starts takes effect when the scheduler starts, as the reference describes. FromISR command names follow paragraph 3.1.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: LLR-TMR-003-01
+TITLE: Timer start
+STATEMENT: The OxideRTOS CSCI shall enqueue xTimerStart to the timer service task and return the command-queue result the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Start is one command inside SRS-TMR-003.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TMR-003
+
+[REQUIREMENT]
+UID: LLR-TMR-003-02
+TITLE: Timer stop
+STATEMENT: The OxideRTOS CSCI shall enqueue xTimerStop to the timer service task and return the command-queue result the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Stop is one command inside SRS-TMR-003.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TMR-003
+
+[REQUIREMENT]
+UID: LLR-TMR-003-03
+TITLE: Timer reset
+STATEMENT: The OxideRTOS CSCI shall enqueue xTimerReset to the timer service task and return the command-queue result the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Reset is one command inside SRS-TMR-003.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TMR-003
+
+[REQUIREMENT]
+UID: LLR-TMR-003-04
+TITLE: Timer change period
+STATEMENT: The OxideRTOS CSCI shall enqueue xTimerChangePeriod to the timer service task and return the command-queue result the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Change-period is one command inside SRS-TMR-003.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TMR-003
+
+[REQUIREMENT]
+UID: LLR-TMR-003-05
+TITLE: Timer delete
+STATEMENT: The OxideRTOS CSCI shall enqueue xTimerDelete to the timer service task and return the command-queue result the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Delete is one command inside SRS-TMR-003.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TMR-003
+
+[REQUIREMENT]
+UID: SRS-TMR-004
+TITLE: One-shot and auto-reload
+STATEMENT: The OxideRTOS CSCI shall restart an auto-reload timer for the same period after its callback and leave a one-shot timer stopped after its callback.
+RATIONALE: The auto-reload flag selects the reference behavior. The period used is the timer period in force when the timer expires.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-TMR-005
+TITLE: Timer task priority
+STATEMENT: The OxideRTOS CSCI shall run the timer service task at the priority configTIMER_TASK_PRIORITY.
+RATIONALE: Callback latency relative to application tasks is determined by this priority. The qualified configuration chooses a priority that the application schedulability analysis includes.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-TMR-006
+TITLE: Pended function call
+STATEMENT: The OxideRTOS CSCI shall run the function given to xTimerPendFunctionCall in the timer service task, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Pended functions share the timer daemon with callbacks. The FromISR form follows paragraph 3.1 and does not block.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001

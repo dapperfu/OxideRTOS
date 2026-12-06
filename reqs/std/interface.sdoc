@@ -1,0 +1,461 @@
+[DOCUMENT]
+TITLE: Interface tests
+UID: DOC-STD-IFACE
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify the interface requirements. SRS-IF-001 is qualified with the adaptation cases. Inspection compares delivered headers with the FreeRTOS names. A case is not a product requirement.
+<<<
+
+[TEST_CASE]
+UID: STD-API-001
+TITLE: Single external interface
+OBJECTIVE: Qualify IRS-API-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The test application source.
+EXPECTED_RESULTS: The application reaches the kernel only through IF-API.
+PROCEDURE: >>>
+1. Inspect the includes and calls of the test application.
+2. Store the list under STD-API-001.
+<<<
+EVALUATION_CRITERIA: Pass when every kernel call is an IF-API symbol from the delivered headers.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-002
+TITLE: Interface precedence
+OBJECTIVE: Qualify IRS-API-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The pass record of STD-PREC-001.
+EXPECTED_RESULTS: The public functions covered by the comparative timing cases meet the hard-real-time bound.
+PROCEDURE: >>>
+1. Review STD-PREC-001.
+2. Store the review under STD-API-002.
+<<<
+EVALUATION_CRITERIA: Pass when STD-PREC-001 passed.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-003
+TITLE: Public headers
+OBJECTIVE: Qualify IRS-API-003 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The nine header names FreeRTOS.h, task.h, queue.h, semphr.h, timers.h, event_groups.h, stream_buffer.h, message_buffer.h, and FreeRTOSConfig.h.
+EXPECTED_RESULTS: Each header is present and can be included from a C file.
+PROCEDURE: >>>
+1. Include each header from a C file and compile it.
+2. Store the file list and the build record under STD-API-003.
+<<<
+EVALUATION_CRITERIA: Pass when all nine headers compile into the test application.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-004
+TITLE: FreeRTOS symbol names
+OBJECTIVE: Qualify IRS-API-004 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: >>>
+The delivered headers and the FreeRTOS Kernel V11.3.3 headers built with the same FreeRTOSConfig.h settings. The comparison includes vTaskDelay, xTaskCreate, xQueueReceive, xSemaphoreTake, xTimerStart, xEventGroupWaitBits, xStreamBufferSend, and xTaskNotify.
+<<<
+EXPECTED_RESULTS: >>>
+Each public identifier the V11.3.3 headers publish for those settings is present under the same name. An identifier the V11.3.3 headers omit for those settings is not required.
+<<<
+PROCEDURE: >>>
+1. List the public identifiers in both header sets.
+2. Store the comparison under STD-API-004.
+<<<
+EVALUATION_CRITERIA: Pass when the delivered names cover the V11.3.3 names for this configuration, including the eight named functions.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-01
+TITLE: BaseType_t
+OBJECTIVE: Qualify LLR-API-005-01 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for BaseType_t.
+EXPECTED_RESULTS: BaseType_t is defined and is the signed integer type used for status and Boolean results.
+PROCEDURE: >>>
+1. Find the definition of BaseType_t in the delivered headers.
+2. Record the definition under STD-API-005-01.
+<<<
+EVALUATION_CRITERIA: Pass when BaseType_t is present and matches the role of the signed integer type used for status and Boolean results.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-01
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-02
+TITLE: UBaseType_t
+OBJECTIVE: Qualify LLR-API-005-02 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for UBaseType_t.
+EXPECTED_RESULTS: UBaseType_t is defined and is the unsigned integer type used for counts and priorities.
+PROCEDURE: >>>
+1. Find the definition of UBaseType_t in the delivered headers.
+2. Record the definition under STD-API-005-02.
+<<<
+EVALUATION_CRITERIA: Pass when UBaseType_t is present and matches the role of the unsigned integer type used for counts and priorities.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-02
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-03
+TITLE: TickType_t
+OBJECTIVE: Qualify LLR-API-005-03 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for TickType_t.
+EXPECTED_RESULTS: TickType_t is defined and is the unsigned tick count, with the width selected by configUSE_16_BIT_TICKS.
+PROCEDURE: >>>
+1. Find the definition of TickType_t in the delivered headers.
+2. Record the definition under STD-API-005-03.
+<<<
+EVALUATION_CRITERIA: Pass when TickType_t is present and matches the role of the unsigned tick count, with the width selected by configUSE_16_BIT_TICKS.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-03
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-04
+TITLE: TaskHandle_t
+OBJECTIVE: Qualify LLR-API-005-04 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for TaskHandle_t.
+EXPECTED_RESULTS: TaskHandle_t is defined and is the handle of a task.
+PROCEDURE: >>>
+1. Find the definition of TaskHandle_t in the delivered headers.
+2. Record the definition under STD-API-005-04.
+<<<
+EVALUATION_CRITERIA: Pass when TaskHandle_t is present and matches the role of the handle of a task.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-04
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-05
+TITLE: QueueHandle_t
+OBJECTIVE: Qualify LLR-API-005-05 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for QueueHandle_t.
+EXPECTED_RESULTS: QueueHandle_t is defined and is the handle of a queue.
+PROCEDURE: >>>
+1. Find the definition of QueueHandle_t in the delivered headers.
+2. Record the definition under STD-API-005-05.
+<<<
+EVALUATION_CRITERIA: Pass when QueueHandle_t is present and matches the role of the handle of a queue.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-05
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-06
+TITLE: SemaphoreHandle_t
+OBJECTIVE: Qualify LLR-API-005-06 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for SemaphoreHandle_t.
+EXPECTED_RESULTS: SemaphoreHandle_t is defined and is the handle of a semaphore or mutex.
+PROCEDURE: >>>
+1. Find the definition of SemaphoreHandle_t in the delivered headers.
+2. Record the definition under STD-API-005-06.
+<<<
+EVALUATION_CRITERIA: Pass when SemaphoreHandle_t is present and matches the role of the handle of a semaphore or mutex.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-06
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-07
+TITLE: TimerHandle_t
+OBJECTIVE: Qualify LLR-API-005-07 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for TimerHandle_t.
+EXPECTED_RESULTS: TimerHandle_t is defined and is the handle of a software timer.
+PROCEDURE: >>>
+1. Find the definition of TimerHandle_t in the delivered headers.
+2. Record the definition under STD-API-005-07.
+<<<
+EVALUATION_CRITERIA: Pass when TimerHandle_t is present and matches the role of the handle of a software timer.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-07
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-08
+TITLE: EventGroupHandle_t
+OBJECTIVE: Qualify LLR-API-005-08 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for EventGroupHandle_t.
+EXPECTED_RESULTS: EventGroupHandle_t is defined and is the handle of an event group.
+PROCEDURE: >>>
+1. Find the definition of EventGroupHandle_t in the delivered headers.
+2. Record the definition under STD-API-005-08.
+<<<
+EVALUATION_CRITERIA: Pass when EventGroupHandle_t is present and matches the role of the handle of an event group.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-08
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-09
+TITLE: StreamBufferHandle_t
+OBJECTIVE: Qualify LLR-API-005-09 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for StreamBufferHandle_t.
+EXPECTED_RESULTS: StreamBufferHandle_t is defined and is the handle of a stream buffer.
+PROCEDURE: >>>
+1. Find the definition of StreamBufferHandle_t in the delivered headers.
+2. Record the definition under STD-API-005-09.
+<<<
+EVALUATION_CRITERIA: Pass when StreamBufferHandle_t is present and matches the role of the handle of a stream buffer.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-09
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-10
+TITLE: MessageBufferHandle_t
+OBJECTIVE: Qualify LLR-API-005-10 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for MessageBufferHandle_t.
+EXPECTED_RESULTS: MessageBufferHandle_t is defined and is the handle of a message buffer.
+PROCEDURE: >>>
+1. Find the definition of MessageBufferHandle_t in the delivered headers.
+2. Record the definition under STD-API-005-10.
+<<<
+EVALUATION_CRITERIA: Pass when MessageBufferHandle_t is present and matches the role of the handle of a message buffer.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-10
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-11
+TITLE: TaskFunction_t
+OBJECTIVE: Qualify LLR-API-005-11 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for TaskFunction_t.
+EXPECTED_RESULTS: TaskFunction_t is defined and is the function type of a task body.
+PROCEDURE: >>>
+1. Find the definition of TaskFunction_t in the delivered headers.
+2. Record the definition under STD-API-005-11.
+<<<
+EVALUATION_CRITERIA: Pass when TaskFunction_t is present and matches the role of the function type of a task body.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-11
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-12
+TITLE: pdTRUE
+OBJECTIVE: Qualify LLR-API-005-12 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for pdTRUE.
+EXPECTED_RESULTS: pdTRUE is defined and is the true value of a BaseType_t result.
+PROCEDURE: >>>
+1. Find the definition of pdTRUE in the delivered headers.
+2. Record the definition under STD-API-005-12.
+<<<
+EVALUATION_CRITERIA: Pass when pdTRUE is present and matches the role of the true value of a BaseType_t result.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-12
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-13
+TITLE: pdFALSE
+OBJECTIVE: Qualify LLR-API-005-13 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for pdFALSE.
+EXPECTED_RESULTS: pdFALSE is defined and is the false value of a BaseType_t result.
+PROCEDURE: >>>
+1. Find the definition of pdFALSE in the delivered headers.
+2. Record the definition under STD-API-005-13.
+<<<
+EVALUATION_CRITERIA: Pass when pdFALSE is present and matches the role of the false value of a BaseType_t result.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-13
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-14
+TITLE: pdPASS
+OBJECTIVE: Qualify LLR-API-005-14 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for pdPASS.
+EXPECTED_RESULTS: pdPASS is defined and is the success status, with the same value as pdTRUE.
+PROCEDURE: >>>
+1. Find the definition of pdPASS in the delivered headers.
+2. Record the definition under STD-API-005-14.
+<<<
+EVALUATION_CRITERIA: Pass when pdPASS is present and matches the role of the success status, with the same value as pdTRUE.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-14
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-15
+TITLE: pdFAIL
+OBJECTIVE: Qualify LLR-API-005-15 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for pdFAIL.
+EXPECTED_RESULTS: pdFAIL is defined and is the failure status.
+PROCEDURE: >>>
+1. Find the definition of pdFAIL in the delivered headers.
+2. Record the definition under STD-API-005-15.
+<<<
+EVALUATION_CRITERIA: Pass when pdFAIL is present and matches the role of the failure status.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-15
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-005-16
+TITLE: portMAX_DELAY
+OBJECTIVE: Qualify LLR-API-005-16 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The delivered headers and the FreeRTOS Kernel V11.3.3 reference role for portMAX_DELAY.
+EXPECTED_RESULTS: portMAX_DELAY is defined and is the maximum tick delay, which waits without a timeout when INCLUDE_vTaskSuspend is 1.
+PROCEDURE: >>>
+1. Find the definition of portMAX_DELAY in the delivered headers.
+2. Record the definition under STD-API-005-16.
+<<<
+EVALUATION_CRITERIA: Pass when portMAX_DELAY is present and matches the role of the maximum tick delay, which waits without a timeout when INCLUDE_vTaskSuspend is 1.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-API-005-16
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-006
+TITLE: Observable conformance rollup
+OBJECTIVE: Qualify IRS-API-006 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+<<<
+INPUTS: The pass record of every test case in this description that qualifies an SRS requirement or a lower-level requirement decomposed from one.
+EXPECTED_RESULTS: Each of those cases has a pass record.
+PROCEDURE: >>>
+1. Execute the SRS and lower-level cases, or gather their existing pass records from this qualification.
+2. Store the list under STD-API-006.
+<<<
+EVALUATION_CRITERIA: Pass when every listed case passed.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-006
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-API-007
+TITLE: Unmodified C calls
+OBJECTIVE: Qualify IRS-API-007 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The C file from STD-DES-002, loaded as the test application.
+EXPECTED_RESULTS: The file calls vTaskDelay without renaming a symbol. The analyzer shows the delay.
+PROCEDURE: >>>
+1. Build that C file as the test application.
+2. Call vTaskDelay for 5 ticks and capture the pin under STD-API-007.
+<<<
+EVALUATION_CRITERIA: Pass when the link uses the FreeRTOS name and the pin is low for 5 ticks.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-007
+  ROLE: Qualifies
+

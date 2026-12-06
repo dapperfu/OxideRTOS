@@ -1,0 +1,113 @@
+[DOCUMENT]
+TITLE: Required states and modes
+UID: DOC-SRS-STATES
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+The OxideRTOS CSCI is described in states. No separate modes are required. The states are Before Scheduler Start, Task Context, Scheduler Suspended, and Interrupt Context. Each later requirement names the states in which it applies. A requirement marked Any applies in every state.
+<<<
+
+[REQUIREMENT]
+UID: SRS-STATE-001
+TITLE: CSCI operating states
+STATEMENT: The OxideRTOS CSCI shall distinguish the states Before Scheduler Start, Task Context, Scheduler Suspended, and Interrupt Context.
+RATIONALE: Call legality, blocking, and context switches depend on these states. They allocate the system states to the CSCI.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-STATE-002
+TITLE: Scheduler start
+STATEMENT: The OxideRTOS CSCI shall use vTaskStartScheduler as the transition from Before Scheduler Start to Task Context, without returning from that service while the scheduler is running except for the failure conditions the FreeRTOS Kernel V11.3.3 reference states.
+RATIONALE: Object creation is legal before the scheduler starts. Task bodies run only after the scheduler starts. vTaskStartScheduler does not return while the scheduler is running, except for the failure conditions the FreeRTOS Kernel V11.3.3 reference states, including failure to create the idle task or the timer task when those tasks are created from the heap.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-STATE-003
+TITLE: Blocking services
+STATEMENT: The OxideRTOS CSCI shall accept a blocking kernel service only from Task Context.
+RATIONALE: The FreeRTOS reference forbids blocking in an interrupt and while the scheduler is suspended. A blocking call outside Task Context has no defined task to block.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-STATE-004
+TITLE: FromISR services
+STATEMENT: The OxideRTOS CSCI shall accept a kernel service whose FreeRTOS name ends in FromISR only from Interrupt Context, without blocking inside that service, reporting through the higher-priority-task-woken flag when the service readies a task of higher priority than the interrupted task.
+RATIONALE: FromISR entry points are the interrupt-safe form in the V11.3.3 reference. The woken flag tells the interrupt epilogue whether a context switch is required.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-STATE-005
+TITLE: No switch while suspended
+STATEMENT: The OxideRTOS CSCI shall not perform a task context switch while the scheduler is suspended by vTaskSuspendAll.
+RATIONALE: The reference allows the ready set to change during suspension and performs a pending switch from xTaskResumeAll. Interrupt masking is a separate mechanism.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: SchedulerSuspended
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-STATE-006
+TITLE: Scheduler state query
+STATEMENT: The OxideRTOS CSCI shall report through xTaskGetSchedulerState whether the scheduler is not started, running, or suspended, using the values the FreeRTOS Kernel V11.3.3 reference assigns to those conditions.
+RATIONALE: Application code and kernel services branch on this query. The values must match the reference so existing code keeps its meaning.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-STATE-007
+TITLE: Blocking timeout
+STATEMENT: The OxideRTOS CSCI shall limit a blocking wait to the tick count the caller supplies and return the timeout result the FreeRTOS Kernel V11.3.3 reference defines for that service when the wait expires.
+RATIONALE: Timeouts are part of the observable behavior of queues, semaphores, notifications, and direct delays. portMAX_DELAY has the wait-forever meaning the reference gives it when INCLUDE_vTaskSuspend equals 1, and the maximum finite delay otherwise.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001

@@ -1,0 +1,302 @@
+[DOCUMENT]
+TITLE: Task management
+UID: DOC-SRS-TASKS
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+Task services use the FreeRTOS Kernel V11.3.3 names and the observable results that reference defines. A null task handle means the calling task wherever that reference gives a null handle that meaning. Stack depth is in words. FromISR forms follow paragraph 3.1. Blocking waits follow the timeout rule in paragraph 3.1.
+<<<
+
+[REQUIREMENT]
+UID: SRS-TASK-001
+TITLE: Task creation
+STATEMENT: The OxideRTOS CSCI shall create a task with xTaskCreate and xTaskCreateStatic using the task function, name, stack depth in words, parameter, priority, and handle described by the FreeRTOS Kernel V11.3.3 reference, returning the success or allocation-failure result that reference defines.
+RATIONALE: These are the dynamic and static creation entry points. Existing application calls keep their arguments and their return codes.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-TASK-002
+TITLE: Static task storage
+STATEMENT: The OxideRTOS CSCI shall take the stack and task control block of a task created with xTaskCreateStatic from the storage the caller provides.
+RATIONALE: Static creation is the qualified-configuration path. The kernel does not allocate that task from the heap.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-TASK-003
+TITLE: Creation priority
+STATEMENT: The OxideRTOS CSCI shall apply the FreeRTOS Kernel V11.3.3 priority rule when a requested task priority is greater than or equal to configMAX_PRIORITIES.
+RATIONALE: The reference traps the call when configASSERT is enabled and otherwise uses a priority of configMAX_PRIORITIES minus one. The CSCI follows that same rule for the assert configuration in use.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-TASK-004
+TITLE: Task deletion
+STATEMENT: The OxideRTOS CSCI shall remove from scheduling the task vTaskDelete identifies, treating a null handle as the calling task and releasing dynamically allocated kernel memory of that task as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Deletion changes the ready set. Static storage remains the caller's. Dynamic storage is reclaimed by the path the reference names, which includes idle-task cleanup where the reference uses it.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-TASK-005
+TITLE: Relative delay
+STATEMENT: The OxideRTOS CSCI shall block the calling task in vTaskDelay for the given tick count measured from the call, rescheduling on a delay of zero ticks as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Relative delay is the vTaskDelay contract. The wake tick is the call tick plus the delay, subject to the timeout rule for portMAX_DELAY.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-TASK-006
+TITLE: Absolute delay
+STATEMENT: The OxideRTOS CSCI shall, in xTaskDelayUntil, block the calling task until the absolute time formed from the previous wake time and the period, return without blocking when that time is already past, update the previous wake time, and remain correct across tick-count overflow, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Absolute delay keeps a periodic task on a fixed phase. Where the V11.3.3 headers also publish vTaskDelayUntil, that name has the same behavior.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-TASK-007
+TITLE: Suspend and resume
+STATEMENT: The OxideRTOS CSCI shall make the task named by vTaskSuspend ineligible to run until vTaskResume or xTaskResumeFromISR resumes it, treating a null handle as the calling task.
+RATIONALE: Suspend is not a timeout. The reference keeps a suspended task out of the ready set until an explicit resume. xTaskResumeFromISR follows the FromISR rule in paragraph 3.1.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-TASK-008
+TITLE: Task priority
+STATEMENT: The OxideRTOS CSCI shall set a task priority with vTaskPrioritySet and return a task priority with uxTaskPriorityGet, treating a null handle as the calling task, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Priority is the fixed-priority scheduling key. A change that readies a higher-priority task preempts when preemption is enabled.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: LLR-TASK-008-01
+TITLE: Set task priority
+STATEMENT: The OxideRTOS CSCI shall set a task priority with vTaskPrioritySet, treating a null handle as the calling task, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Priority set is one service inside SRS-TASK-008. The test team qualifies it without the get service.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-008
+
+[REQUIREMENT]
+UID: LLR-TASK-008-02
+TITLE: Get task priority
+STATEMENT: The OxideRTOS CSCI shall return a task priority from uxTaskPriorityGet, treating a null handle as the calling task, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Priority get is one service inside SRS-TASK-008. The test team qualifies it without the set service.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-008
+
+[REQUIREMENT]
+UID: SRS-TASK-009
+TITLE: Yield
+STATEMENT: The OxideRTOS CSCI shall, when taskYIELD is called, switch to another ready task of equal priority when one exists and otherwise continue the calling task.
+RATIONALE: Yield is the cooperative equal-priority switch of the reference. It does not switch to a lower-priority task.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-TASK-010
+TITLE: Task state values
+STATEMENT: The OxideRTOS CSCI shall return from eTaskGetState one of eRunning, eReady, eBlocked, eSuspended, or eDeleted, using those values for the conditions the FreeRTOS Kernel V11.3.3 reference assigns to them.
+RATIONALE: An indefinite wait is blocked. Suspend is distinct from block. A task that has been deleted and not yet reaped is deleted, as the reference defines that state.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-TASK-011
+TITLE: Task queries
+STATEMENT: The OxideRTOS CSCI shall provide uxTaskGetStackHighWaterMark, pcTaskGetName, xTaskGetCurrentTaskHandle, xTaskGetHandle, and uxTaskGetNumberOfTasks with the meanings the FreeRTOS Kernel V11.3.3 reference gives those names.
+RATIONALE: These queries are part of the public task API. They do not change scheduling except where the reference says a call is invalid outside a stated state.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: LLR-TASK-011-01
+TITLE: Stack high-water mark
+STATEMENT: The OxideRTOS CSCI shall return the stack high-water mark from uxTaskGetStackHighWaterMark with the meaning the FreeRTOS Kernel V11.3.3 reference gives that name.
+RATIONALE: This query is one service inside SRS-TASK-011.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-011
+
+[REQUIREMENT]
+UID: LLR-TASK-011-02
+TITLE: Task name query
+STATEMENT: The OxideRTOS CSCI shall return the task name from pcTaskGetName with the meaning the FreeRTOS Kernel V11.3.3 reference gives that name.
+RATIONALE: This query is one service inside SRS-TASK-011.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-011
+
+[REQUIREMENT]
+UID: LLR-TASK-011-03
+TITLE: Current task handle
+STATEMENT: The OxideRTOS CSCI shall return the calling task handle from xTaskGetCurrentTaskHandle with the meaning the FreeRTOS Kernel V11.3.3 reference gives that name.
+RATIONALE: This query is one service inside SRS-TASK-011.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-011
+
+[REQUIREMENT]
+UID: LLR-TASK-011-04
+TITLE: Task handle by name
+STATEMENT: The OxideRTOS CSCI shall return the task handle from xTaskGetHandle with the meaning the FreeRTOS Kernel V11.3.3 reference gives that name.
+RATIONALE: This query is one service inside SRS-TASK-011.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-011
+
+[REQUIREMENT]
+UID: LLR-TASK-011-05
+TITLE: Task count
+STATEMENT: The OxideRTOS CSCI shall return the number of tasks from uxTaskGetNumberOfTasks with the meaning the FreeRTOS Kernel V11.3.3 reference gives that name.
+RATIONALE: This query is one service inside SRS-TASK-011.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TASK-011
+
+[REQUIREMENT]
+UID: SRS-TASK-012
+TITLE: Abort delay
+STATEMENT: The OxideRTOS CSCI shall unblock a task from a temporal or object delay when xTaskAbortDelay succeeds, returning the result the FreeRTOS Kernel V11.3.3 reference specifies.
+RATIONALE: Abort delay is the reference operation that ends a block without the waited-for event. A task that is not blocked is left unchanged and the call returns the failure result.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-TASK-013
+TITLE: Tick count
+STATEMENT: The OxideRTOS CSCI shall return the current tick count from xTaskGetTickCount in Task Context and from xTaskGetTickCountFromISR in Interrupt Context.
+RATIONALE: Delays and timeouts are measured in this tick count. The FromISR form follows paragraph 3.1.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001

@@ -1,0 +1,139 @@
+[DOCUMENT]
+TITLE: Buffer tests
+UID: DOC-STD-BUFFERS
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify the Buffer CSC. One writer and one reader are used. A blocked wait is shown on the analyzer. A case is not a product requirement.
+<<<
+
+[TEST_CASE]
+UID: STD-BUF-001
+TITLE: Stream buffer creation
+OBJECTIVE: Qualify SRS-BUF-001 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: xStreamBufferCreate and xStreamBufferCreateStatic with a byte capacity and a trigger level. Caller storage for the static call.
+EXPECTED_RESULTS: Both calls return a non-null handle. A one-byte send is received back. The static call does not run the malloc-failed hook.
+PROCEDURE: >>>
+1. Create both buffers.
+2. Send and receive one byte on each.
+3. Store the handles, the byte, and the hook count under STD-BUF-001.
+<<<
+EVALUATION_CRITERIA: Pass when both handles work for one byte and the static buffer uses the caller storage.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-BUF-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-BUF-002
+TITLE: Stream byte order
+OBJECTIVE: Qualify SRS-BUF-002 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: The bytes 1, 2, and 3. An empty receive with a timeout of 4 ticks.
+EXPECTED_RESULTS: xStreamBufferReceive returns 1, then 2, then 3. The empty receive blocks for 4 ticks and returns no bytes.
+PROCEDURE: >>>
+1. Send the three bytes and receive them.
+2. Receive on the empty buffer and capture the reader pin under STD-BUF-002.
+<<<
+EVALUATION_CRITERIA: Pass when the order is preserved and the empty receive times out after 4 ticks.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-BUF-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-BUF-003
+TITLE: Stream trigger level
+OBJECTIVE: Qualify SRS-BUF-003 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A trigger level of 4. A blocked reader.
+EXPECTED_RESULTS: The reader pin stays low after 3 bytes and rises when the fourth byte is stored.
+PROCEDURE: >>>
+1. Block the reader.
+2. Send 3 bytes and capture the pin.
+3. Send the fourth byte and capture the pin under STD-BUF-003.
+<<<
+EVALUATION_CRITERIA: Pass when the reader wakes on the fourth byte and not before.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-BUF-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-BUF-004
+TITLE: Message buffer messages
+OBJECTIVE: Qualify SRS-BUF-004 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: xMessageBufferCreate. One message of 2 bytes and one message of 5 bytes.
+EXPECTED_RESULTS: Each receive returns one message and that message's own length. The bytes of the two messages are not merged.
+PROCEDURE: >>>
+1. Send both messages.
+2. Receive twice and store the lengths and bytes under STD-BUF-004.
+<<<
+EVALUATION_CRITERIA: Pass when the lengths are 2 and 5 and each payload matches its send.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-BUF-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-BUF-005
+TITLE: One writer and one reader
+OBJECTIVE: Qualify SRS-BUF-005 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: One writer task and one reader task on a stream buffer. configASSERT enabled. A second writer.
+EXPECTED_RESULTS: The single writer and reader complete a transfer. The second writer runs the assertion hook.
+PROCEDURE: >>>
+1. Transfer one byte with one writer and one reader.
+2. Send from a second writer and record the assertion hook under STD-BUF-005.
+<<<
+EVALUATION_CRITERIA: Pass when the single pair succeeds and the second writer asserts.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-BUF-005
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-BUF-006
+TITLE: Buffer wait completion
+OBJECTIVE: Qualify SRS-BUF-006 on the HIL bench or by the inspection this case names.
+PRECONDITIONS: >>>
+The preparations in section 3 are complete. TEST_CASE_UID selects this case. The qualified-configuration image is loaded unless this case names an alternate FreeRTOSConfig.h value. The test application calls only IF-API and GPIO.
+<<<
+INPUTS: A reader blocked on an empty stream buffer, then a writer blocked on a full stream buffer.
+EXPECTED_RESULTS: The reader pin rises when the writer sends. The writer pin rises when the reader makes space.
+PROCEDURE: >>>
+1. Block the reader, then send. Capture the reader pin.
+2. Fill the buffer, block the writer, then receive. Capture the writer pin under STD-BUF-006.
+<<<
+EVALUATION_CRITERIA: Pass when each blocked call completes on the counterpart operation.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-BUF-006
+  ROLE: Qualifies
+

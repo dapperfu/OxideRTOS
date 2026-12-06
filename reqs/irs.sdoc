@@ -1,0 +1,461 @@
+[DOCUMENT]
+TITLE: OxideRTOS Interface Requirements Specification
+UID: DOC-IRS
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+METADATA:
+  DID: DI-IPSC-81434
+  INTERFACE: IF-API
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[[SECTION]]
+TITLE: Scope
+
+[[SECTION]]
+TITLE: Identification
+
+[TEXT]
+STATEMENT: >>>
+This Interface Requirements Specification (IRS) specifies the requirements for IF-API, the kernel application programming interface of the OxideRTOS Kernel CSCI. This specification is written to the paragraph structure of DI-IPSC-81434 under MIL-STD-498.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System overview
+
+[TEXT]
+STATEMENT: >>>
+OxideRTOS is a hard real-time operating system. Application code is the other end of IF-API. The CSCI is the kernel end. Functional behavior of each public function is the behavior required by the Software Requirements Specification under the precedence rule of the System/Subsystem Specification. This interface specification identifies the symbols and the conformance obligation. It does not restate every capability.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Document overview
+
+[TEXT]
+STATEMENT: >>>
+Section 3 identifies IF-API and states its requirements. Section 4 states qualification. Section 5 states traceability to the system requirements.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Referenced documents
+
+[TEXT]
+STATEMENT: >>>
+MIL-STD-498, Software Development and Documentation, 5 December 1994.
+
+DI-IPSC-81434, Interface Requirements Specification, 5 December 1994.
+
+FreeRTOS Kernel V11.3.3, tag V11.3.3, repository FreeRTOS/FreeRTOS-Kernel, commit 8959280, 30 October 2026, and the public headers and API reference published for that kernel.
+
+OxideRTOS System/Subsystem Specification, UID DOC-SSS.
+
+OxideRTOS Software Requirements Specification, UID DOC-SRS.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Requirements
+
+[[SECTION]]
+TITLE: Interface identification and diagrams
+
+[TEXT]
+STATEMENT: >>>
+IF-API is the only external interface of the OxideRTOS Kernel CSCI. One end is application code. The other end is the CSCI. Application code calls public kernel functions and supplies hook functions and task functions that the CSCI calls. No other external interface is required. A separate interface diagram is not required: the relationship is a programmatic call in both directions across IF-API.
+<<<
+
+[REQUIREMENT]
+UID: IRS-API-001
+TITLE: Single external interface
+STATEMENT: The OxideRTOS CSCI shall present IF-API as its external interface to application code.
+RATIONALE: Application source has one kernel boundary. Internal Rust modules are not part of IF-API.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: IF-API kernel application programming interface
+
+[[SECTION]]
+TITLE: Interface priority
+
+[TEXT]
+STATEMENT: >>>
+IF-API is the only external interface, so no priority among external interfaces is required. Within IF-API, the precedence in the System/Subsystem Specification paragraph 3.18 applies: hard-real-time timing bounds override the FreeRTOS reference only where that reference permits unbounded execution time. Names and functional results keep the priority stated there.
+<<<
+
+[REQUIREMENT]
+UID: IRS-API-002
+TITLE: Interface precedence
+STATEMENT: The OxideRTOS CSCI shall apply the precedence in SSS-PREC-001 to every public function of IF-API.
+RATIONALE: The interface does not create a second precedence rule. Timing bounds and functional results stay consistent with the system specification.
+QUALIFICATION_METHOD: Analysis, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Header files
+
+[REQUIREMENT]
+UID: IRS-API-003
+TITLE: Public headers
+STATEMENT: The OxideRTOS CSCI shall expose IF-API through the header files FreeRTOS.h, task.h, queue.h, semphr.h, timers.h, event_groups.h, stream_buffer.h, message_buffer.h, and FreeRTOSConfig.h.
+RATIONALE: Application source includes these FreeRTOS header names. FreeRTOSConfig.h is supplied by the application and read by the CSCI. Co-routine, TCP, file-system, and command-line headers are not part of IF-API.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Symbol names
+
+[REQUIREMENT]
+UID: IRS-API-004
+TITLE: FreeRTOS symbol names
+STATEMENT: The OxideRTOS CSCI shall publish each public function, type, macro, and configuration symbol that the FreeRTOS Kernel V11.3.3 headers publish for the same FreeRTOSConfig.h settings, under that header's identifier, including vTaskDelay, xTaskCreate, xQueueReceive, xSemaphoreTake, xTimerStart, xEventGroupWaitBits, xStreamBufferSend, and xTaskNotify.
+RATIONALE: Existing FreeRTOS application source and the published API reference stay applicable without renamed symbols or a translation layer. A symbol the V11.3.3 headers omit for a given configuration is not required for that configuration.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: IRS-API-005
+TITLE: Public types and constants
+STATEMENT: The OxideRTOS CSCI shall define BaseType_t, UBaseType_t, TickType_t, TaskHandle_t, QueueHandle_t, SemaphoreHandle_t, TimerHandle_t, EventGroupHandle_t, StreamBufferHandle_t, MessageBufferHandle_t, TaskFunction_t, pdTRUE, pdFALSE, pdPASS, pdFAIL, and portMAX_DELAY with the roles the FreeRTOS Kernel V11.3.3 reference assigns to those names.
+RATIONALE: Signatures and return tests in application source depend on these names. The C representation follows the reference for the configured tick width and pointer width.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: LLR-API-005-01
+TITLE: BaseType_t
+STATEMENT: The OxideRTOS CSCI shall define BaseType_t with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: BaseType_t is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-02
+TITLE: UBaseType_t
+STATEMENT: The OxideRTOS CSCI shall define UBaseType_t with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: UBaseType_t is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-03
+TITLE: TickType_t
+STATEMENT: The OxideRTOS CSCI shall define TickType_t with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: TickType_t is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-04
+TITLE: TaskHandle_t
+STATEMENT: The OxideRTOS CSCI shall define TaskHandle_t with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: TaskHandle_t is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-05
+TITLE: QueueHandle_t
+STATEMENT: The OxideRTOS CSCI shall define QueueHandle_t with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: QueueHandle_t is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-06
+TITLE: SemaphoreHandle_t
+STATEMENT: The OxideRTOS CSCI shall define SemaphoreHandle_t with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: SemaphoreHandle_t is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-07
+TITLE: TimerHandle_t
+STATEMENT: The OxideRTOS CSCI shall define TimerHandle_t with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: TimerHandle_t is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-08
+TITLE: EventGroupHandle_t
+STATEMENT: The OxideRTOS CSCI shall define EventGroupHandle_t with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: EventGroupHandle_t is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-09
+TITLE: StreamBufferHandle_t
+STATEMENT: The OxideRTOS CSCI shall define StreamBufferHandle_t with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: StreamBufferHandle_t is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-10
+TITLE: MessageBufferHandle_t
+STATEMENT: The OxideRTOS CSCI shall define MessageBufferHandle_t with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: MessageBufferHandle_t is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-11
+TITLE: TaskFunction_t
+STATEMENT: The OxideRTOS CSCI shall define TaskFunction_t with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: TaskFunction_t is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-12
+TITLE: pdTRUE
+STATEMENT: The OxideRTOS CSCI shall define pdTRUE with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: pdTRUE is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-13
+TITLE: pdFALSE
+STATEMENT: The OxideRTOS CSCI shall define pdFALSE with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: pdFALSE is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-14
+TITLE: pdPASS
+STATEMENT: The OxideRTOS CSCI shall define pdPASS with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: pdPASS is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-15
+TITLE: pdFAIL
+STATEMENT: The OxideRTOS CSCI shall define pdFAIL with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: pdFAIL is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[REQUIREMENT]
+UID: LLR-API-005-16
+TITLE: portMAX_DELAY
+STATEMENT: The OxideRTOS CSCI shall define portMAX_DELAY with the role the FreeRTOS Kernel V11.3.3 reference assigns that name.
+RATIONALE: portMAX_DELAY is one name inside IRS-API-005.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-005
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Functional conformance
+
+[REQUIREMENT]
+UID: IRS-API-006
+TITLE: Observable conformance
+STATEMENT: The OxideRTOS CSCI shall make every public function in the IF-API headers produce the observable results required by the Software Requirements Specification for that function's capability, within the execution-time bound required by SSS-HRT-001.
+RATIONALE: Capability requirements in the Software Requirements Specification state the testable behavior. This interface requirement applies that behavior to every public function the headers publish, without a per-function restatement. Where the reference permits unbounded execution time, SSS-PREC-001 governs.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: IRS-API-007
+TITLE: Unmodified C calls
+STATEMENT: The OxideRTOS CSCI shall accept a call from C application source that uses a FreeRTOS Kernel V11.3.3 signature, without requiring the application to rename a symbol.
+RATIONALE: The implementation language is Rust. The application-facing linkage remains the C names and signatures of the reference.
+QUALIFICATION_METHOD: Inspection, Demonstration
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Qualification provisions
+
+[TEXT]
+STATEMENT: >>>
+Inspection compares IF-API header names, symbol spelling, and C linkage with FreeRTOS Kernel V11.3.3 under the same FreeRTOSConfig.h settings.
+
+Test and analysis of functional results and execution-time bounds are the methods recorded on the Software Requirements Specification capability requirements. IRS-API-006 is qualified by those methods.
+
+Demonstration compiles and links a C caller that invokes vTaskDelay and one queue or semaphore service by those names.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Requirements traceability
+
+[TEXT]
+STATEMENT: >>>
+Each interface requirement traces, by a Parent relation, to one or more of SSS-HRT-001, SSS-NAME-001, and SSS-BEH-001. A lower-level requirement traces to the interface requirement it decomposes, and that interface requirement traces to SSS-HRT-001, SSS-NAME-001, or SSS-BEH-001. Capability behavior traced by IRS-API-006 is specified in the Software Requirements Specification. The Parent relations are the requirements traceability matrix.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Notes
+
+[TEXT]
+STATEMENT: >>>
+IF-API does not include co-routines, symmetric-multiprocessing affinity services, FreeRTOS+TCP, FreeRTOS+FAT, or the FreeRTOS command-line interface.
+
+This specification names the interface and the conformance rule. It does not copy the FreeRTOS manual and does not state a separate requirement for each public function.
+
+These requirements were decided at an in-person meeting on 6 December 2026 in Grand Rapids.
+<<<
+
+[[/SECTION]]

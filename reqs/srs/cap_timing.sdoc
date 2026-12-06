@@ -1,0 +1,152 @@
+[DOCUMENT]
+TITLE: Hard real-time scheduling and timing
+UID: DOC-SRS-TIME
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+This capability allocates hard real-time scheduling to the CSCI. The qualified configuration sets configUSE_PREEMPTION to 1. Cooperative scheduling is required only when that macro equals 0, and then only as the FreeRTOS reference describes it. Worst-case times are properties of the qualified configuration. They are qualified by analysis.
+<<<
+
+[REQUIREMENT]
+UID: SRS-TIME-001
+TITLE: Fixed-priority preemption
+STATEMENT: When configUSE_PREEMPTION equals 1, the OxideRTOS CSCI shall run the highest-priority ready task, preempting a lower-priority running task when a higher-priority task becomes ready.
+RATIONALE: Fixed-priority preemption is the scheduling policy of the hard-real-time claim and of the FreeRTOS reference with preemption enabled.
+QUALIFICATION_METHOD: Test, Demonstration
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-TIME-002
+TITLE: Cooperative scheduling
+STATEMENT: When configUSE_PREEMPTION equals 0, the OxideRTOS CSCI shall switch tasks only at the cooperative points the FreeRTOS Kernel V11.3.3 reference defines.
+RATIONALE: The reference still defines cooperative operation. That operation is outside the qualified configuration, which requires preemption.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-TIME-003
+TITLE: Time slicing
+STATEMENT: When configUSE_PREEMPTION equals 1 and configUSE_TIME_SLICING equals 1, the OxideRTOS CSCI shall rotate equal-priority ready tasks at each tick.
+RATIONALE: Time slicing is the equal-priority policy of the reference when the macro is enabled. A turn lasts one tick.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-TIME-004
+TITLE: Equal priority without time slicing
+STATEMENT: When configUSE_TIME_SLICING equals 0, the OxideRTOS CSCI shall leave an equal-priority task running until it blocks, yields, or is preempted by a higher-priority task, as the FreeRTOS Kernel V11.3.3 reference describes.
+RATIONALE: Disabling time slicing is a defined reference configuration. Equal-priority order stays first-in among ready tasks of that priority.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-TIME-005
+TITLE: Bounded preemption latency
+STATEMENT: The OxideRTOS CSCI shall complete preemption of a lower-priority running task, after a higher-priority task becomes ready, within a worst-case latency that does not grow with the number of tasks.
+RATIONALE: A schedulability test is valid only if the interference of the kernel is bounded. The latency includes leaving a critical section and performing the context switch.
+QUALIFICATION_METHOD: Analysis, Demonstration
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-TIME-006
+TITLE: Bounded interrupt masking
+STATEMENT: The OxideRTOS CSCI shall limit each interval in which the kernel masks interrupts to a duration that does not grow with the number of tasks, the number of timers, the number of queued items, or heap occupancy.
+RATIONALE: Interrupt latency is part of kernel interference. Application work inside a critical section that the application itself opens is charged to the application.
+QUALIFICATION_METHOD: Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-TIME-007
+TITLE: Bounded tick processing
+STATEMENT: The OxideRTOS CSCI shall complete processing of a tick, including the transfer of every task whose delay expires on that tick, in a time that does not grow with the number of delayed tasks.
+RATIONALE: The FreeRTOS reference defines which tasks wake on a tick. It does not require that wake-up work grow with the delayed-task count. Hard-real-time timing requires the bound. Wake-up still occurs on the tick the reference names.
+QUALIFICATION_METHOD: Analysis, Test
+CRITICALITY: High
+APPLICABLE_STATES: InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-TIME-008
+TITLE: Priority inheritance
+STATEMENT: The OxideRTOS CSCI shall apply priority inheritance to a mutex holder for the duration of ownership, matching the FreeRTOS Kernel V11.3.3 mutex reference, so that the holder runs at the priority of the highest waiter until it releases the mutex.
+RATIONALE: Inheritance is the reference behavior of a FreeRTOS mutex and the bound on priority inversion required for the qualified configuration. The holder returns to its assigned priority when the inheritance condition ends.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SRS-TIME-009
+TITLE: Limited blocking by lower-priority work
+STATEMENT: The OxideRTOS CSCI shall not block a task because of a lower-priority task except for a bounded kernel critical section or for a blocking service that the affected task itself calls.
+RATIONALE: This is the scheduling consequence of SSS-HRT-001. A mutex held by a lower-priority task is covered by priority inheritance under SRS-TIME-008, which raises that holder for the duration of the inversion.
+QUALIFICATION_METHOD: Analysis, Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-TIME-010
+TITLE: Heap-independent service time
+STATEMENT: Each kernel service of the OxideRTOS CSCI in the qualified configuration shall have a worst-case execution time independent of heap occupancy.
+RATIONALE: The qualified configuration uses static allocation. Dynamic services, where they are still called, are bounded by SSS-QUAL-006. Analysis records the worst-case time for the qualified configuration.
+QUALIFICATION_METHOD: Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
