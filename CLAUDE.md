@@ -179,3 +179,132 @@ Stop and report, without editing `reqs/` and without guessing, when:
 - a product file would land in a no-requirement commit
 - a tool would be wired into the certified, safety-related, or EUC build without a qualification statement that keeps it out of that build
 - the task asks the agent to declare certification, compliance, a DAL, an ASIL, or a SIL
+
+# Requirements-Based Software Development Standard
+
+## 1. Purpose and governing standards
+
+All software shall be developed using a requirements-driven lifecycle consistent with the principles of:
+
+- **DO-178C:** Airborne software design assurance. Software levels A through E establish the required engineering rigor based on the consequences of software failure. Level A represents catastrophic failure conditions.
+- **ISO 26262:** Automotive functional safety. Automotive Safety Integrity Levels (ASIL) A through D establish safety requirements based on severity, exposure and controllability. ASIL D represents the highest integrity level.
+- **MIL-STD-498:** Software development, requirements specification, documentation, qualification and bidirectional traceability.
+- **StrictDoc:** The authoritative requirements management and traceability system.
+
+Compliance with this development standard does not independently constitute product certification.
+
+## 2. Development lifecycle
+
+| ID | Requirement |
+|---|---|
+| DEV-001 | The project shall define its scope, operational environment and intended functionality before implementation. |
+| DEV-002 | The project shall establish its safety objectives, hazards and applicable assurance levels. |
+| DEV-003 | The project shall establish development, verification, configuration management and quality assurance plans. |
+| DEV-004 | Stakeholder requirements shall be decomposed into system, high-level software and low-level software requirements. |
+| DEV-005 | The software architecture shall satisfy the allocated software requirements. |
+| DEV-006 | Requirements shall be reviewed and approved before their implementation. |
+| DEV-007 | Software shall be implemented exclusively against approved requirements. |
+| DEV-008 | Each implemented requirement shall be independently verified. |
+| DEV-009 | The integrated software shall be validated against its intended operational requirements. |
+| DEV-010 | Each release shall establish a reproducible configuration baseline containing software, requirements and verification evidence. |
+
+## 3. Requirements grammar
+
+Requirements shall follow MIL-STD-498 and DI-IPSC-81433 specification principles.
+
+**Grammar:** `[Subject] shall [required behavior] [under specified conditions] [within measurable limits].`
+
+| ID | Requirement |
+|---|---|
+| REQ-001 | Each requirement shall possess a permanent, project-unique identifier. |
+| REQ-002 | Each requirement shall use the word `shall` to identify mandatory behavior. |
+| REQ-003 | Each requirement shall specify one independently verifiable obligation. |
+| REQ-004 | Each requirement shall be unambiguous, feasible, consistent and objectively verifiable. |
+| REQ-005 | Each requirement shall specify applicable conditions, units, limits and tolerances. |
+| REQ-006 | Each requirement shall identify its qualification method: test, demonstration, inspection, analysis or special qualification. |
+| REQ-007 | Each derived requirement shall include its derivation rationale and receive appropriate approval. |
+
+**Unacceptable:** The scheduler should run quickly.
+
+**Acceptable:** The scheduler shall complete a context switch within 10 microseconds under the specified operating conditions.
+
+## 4. StrictDoc and bidirectional traceability
+
+| ID | Requirement |
+|---|---|
+| TRC-001 | All authoritative requirements shall reside in version-controlled StrictDoc `.sdoc` files. |
+| TRC-002 | Each non-root requirement shall trace to its parent requirement or approved derivation rationale. |
+| TRC-003 | Each source code element shall trace directly to the low-level requirement or requirements it implements. |
+| TRC-004 | Each executable source statement shall be covered by an applicable requirement trace. |
+| TRC-005 | Each verification procedure shall trace directly to the requirements it verifies. |
+| TRC-006 | Each verification result shall identify its test, requirement and tested software revision. |
+| TRC-007 | Source code shall use StrictDoc function, element, line or range markers to establish precise traceability. |
+| TRC-008 | File-level traceability alone shall not satisfy implementation traceability. |
+| TRC-009 | Continuous integration shall reject unresolved, missing, obsolete or orphaned traceability relationships. |
+
+The required bidirectional traceability chain is:
+
+`Stakeholder ↔ System ↔ HLR ↔ LLR ↔ Source Code ↔ Verification ↔ Results`
+
+Example Rust source annotation:
+
+`/// @relation(LLR-SCHED-004)`
+
+Additional functionality shall require an approved requirement before implementation.
+
+## 5. Configuration management and atomic commits
+
+| ID | Requirement |
+|---|---|
+| SCM-001 | Each Git commit shall represent one atomic, logically complete engineering change. |
+| SCM-002 | All files necessary to complete an atomic change shall be committed together. |
+| SCM-003 | Unrelated changes shall be committed separately. |
+| SCM-004 | Each commit message shall contain exactly one explanatory sentence written at or below an eighth-grade reading level. |
+| SCM-005 | Each commit message shall contain a direct hyperlink to every requirement affected by the change. |
+| SCM-006 | Requirement hyperlinks shall resolve to specific, versioned requirement records rather than general document pages. |
+| SCM-007 | Each implementation commit shall maintain successful builds, valid traceability and applicable verification results. |
+| SCM-008 | Approved baseline history shall be preserved. |
+
+Required commit message format:
+
+```
+Prevent tasks from waking before their delay ends.
+
+Requirement: https://<requirements-host>/<baseline>/<document>.html#LLR-SCHED-004
+```
+
+Commit links are metadata and do not count as explanatory sentences.
+
+## 6. Verification and release acceptance
+
+| ID | Requirement |
+|---|---|
+| VER-001 | Verification procedures shall be derived from requirements rather than implementation behavior. |
+| VER-002 | Verification shall address nominal operation, boundary conditions, abnormal inputs and applicable failure conditions. |
+| VER-003 | Verification shall establish structural code coverage appropriate to the selected assurance level. |
+| VER-004 | Hard real-time requirements shall be verified against worst-case timing, interrupt latency, resource utilization and scheduling constraints on representative target hardware. |
+| VER-005 | Unsafe Rust, assembly, external dependencies and compiler-generated behavior shall receive verification appropriate to their safety impact. |
+| VER-006 | Verification independence and tool qualification shall satisfy applicable assurance objectives. |
+| VER-007 | Each identified defect shall be recorded, traced, corrected and subjected to regression verification. |
+| VER-008 | Releases shall require complete traceability, accepted verification results, resolved or formally dispositioned anomalies and documented approval. |
+
+## 7. Continuous integration acceptance gates
+
+- 100% of applicable requirements shall have verification evidence.
+- 100% of executable source code shall have requirement traceability.
+- Zero unresolved traceability links shall exist.
+- Zero unauthorized functionality shall exist.
+- Zero unapproved deviations shall exist.
+- All applicable tests and assurance-level coverage objectives shall pass.
+- All commit messages shall satisfy SCM-004 through SCM-006.
+
+These requirements shall apply equally to human developers, AI coding agents and automated code generation tools.
+
+## 8. Governing references
+
+- [RTCA DO-178C](https://www.rtca.org/do-178/)
+- [ISO 26262:2018](https://www.iso.org/publication/PUB200262.html)
+- [ISO 26262-6: Software Development](https://www.iso.org/standard/68388.html)
+- [MIL-STD-498 Software Requirements Specification, DI-IPSC-81433](https://github.com/bradfa/MIL-STD-498/blob/master/SRS.html.md)
+- [StrictDoc User Guide](https://strictdoc.readthedocs.io/en/latest/latest/docs/strictdoc_01_user_guide.sdoc-PDF.html)
+
