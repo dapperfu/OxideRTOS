@@ -353,17 +353,23 @@ extern "C" fn idle_entry(_param: *mut c_void) {
                 call_idle_hook();
             }
         }
-        let ticked = with_kernel(|kernel| {
-            if kernel.delayed_tasks > 0 && kernel.suspend == 0 && kernel.crit == 0 && !kernel.irq_masked {
-                kernel.advance_one_tick();
-                true
-            } else {
-                false
+        // The host has no periodic interrupt, so one idle loop is one tick and a
+        // delay can finish. On the processor the tick is only xPortSysTickHandler,
+        // once per configTICK_RATE_HZ (SRS-ENV-002).
+        #[cfg(not(target_arch = "powerpc"))]
+        {
+            let ticked = with_kernel(|kernel| {
+                if kernel.delayed_tasks > 0 && kernel.suspend == 0 && kernel.crit == 0 && !kernel.irq_masked {
+                    kernel.advance_one_tick();
+                    true
+                } else {
+                    false
+                }
+            });
+            if ticked && configUSE_TICK_HOOK != 0 {
+                call_tick_hook();
+                with_kernel(|kernel| kernel.tick_hook_due = false);
             }
-        });
-        if ticked && configUSE_TICK_HOOK != 0 {
-            call_tick_hook();
-            with_kernel(|kernel| kernel.tick_hook_due = false);
         }
         reschedule();
     }

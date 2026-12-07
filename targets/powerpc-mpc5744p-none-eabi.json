@@ -1,0 +1,23 @@
+{
+  "arch": "powerpc",
+  "data-layout": "E-m:e-p:32:32-Fn32-i64:64-n32",
+  "disable-redzone": true,
+  "env": "",
+  "executables": true,
+  "features": "-altivec",
+  "linker-flavor": "ld.lld",
+  "llvm-target": "powerpc-unknown-unknown-eabi",
+  "max-atomic-width": 32,
+  "metadata": {
+    "description": "DEVKIT-MPC5744P e200z4251n3 development target. VLE selection is performed by powerpc-unknown-eabi-llc. @relation(SRS-ENV-001)",
+    "host_tools": false,
+    "std": false,
+    "tier": 3
+  },
+  "os": "none",
+  "panic-strategy": "abort",
+  "relocation-model": "static",
+  "target-endian": "big",
+  "target-pointer-width": 32,
+  "vendor": "unknown"
+}
