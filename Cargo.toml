@@ -1,0 +1,34 @@
+[package]
+name = "oxide_rtos"
+version = "0.1.0"
+edition = "2021"
+authors = ["dapperfu"]
+license = "MIT"
+description = "Hard real-time kernel with the FreeRTOS Kernel V11.3.3 application interface"
+repository = "https://github.com/dapperfu/OxideRTOS"
+readme = "README.md"
+
+[lib]
+crate-type = ["rlib"]
+name = "oxide_rtos"
+
+[features]
+default = ["default-hooks", "test-hooks"]
+# Verification-build application hooks. Excluded from the qualified configuration.
+default-hooks = []
+# Host verification controls. Excluded from the qualified configuration.
+test-hooks = []
+# Qualified configuration: kernel library, no host operating system, no verification hooks.
+qualified = []
+
+[dependencies]
+
+[dev-dependencies]
+log = "0.4"
+
+[profile.dev]
+panic = "unwind"
+
+[profile.release]
+panic = "abort"
+lto = false
