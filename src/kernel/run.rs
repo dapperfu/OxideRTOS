@@ -1198,9 +1198,10 @@ pub extern "C" fn vTaskEnterCritical() {
 #[no_mangle]
 pub extern "C" fn vTaskExitCritical() {
     let open = with_kernel(|kernel| {
-        if kernel.crit > 0 {
-            kernel.crit -= 1;
+        if kernel.crit == 0 {
+            return false;
         }
+        kernel.crit -= 1;
         if kernel.crit == 0 {
             kernel.irq_masked = false;
         }
