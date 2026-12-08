@@ -384,7 +384,7 @@ extern "C" fn idle_entry(_param: *mut c_void) {
             }
         });
         if ticked && configUSE_TICK_HOOK != 0 {
-            call_tick_hook();
+            run_tick_hook();
             with_kernel(|kernel| kernel.tick_hook_due = false);
         }
         if with_kernel(|kernel| kernel.preempt) {
@@ -393,6 +393,15 @@ extern "C" fn idle_entry(_param: *mut c_void) {
             vTaskYield();
         }
     }
+}
+
+/// @relation(LLR-KRN-006-03)
+///
+/// Call the tick hook in interrupt context, as tick processing does.
+fn run_tick_hook() {
+    let was = with_kernel(|kernel| core::mem::replace(&mut kernel.in_isr, true));
+    call_tick_hook();
+    with_kernel(|kernel| kernel.in_isr = was);
 }
 
 fn apply_pended() {
@@ -414,7 +423,7 @@ fn apply_pended() {
             hooked
         });
         if !hooked && configUSE_TICK_HOOK != 0 {
-            call_tick_hook();
+            run_tick_hook();
         }
         with_kernel(|kernel| kernel.tick_hook_due = false);
     }
@@ -1302,7 +1311,7 @@ pub extern "C" fn xPortSysTickHandler() {
         due
     });
     if hooked && configUSE_TICK_HOOK != 0 {
-        call_tick_hook();
+        run_tick_hook();
     }
     reschedule();
 }
@@ -1382,10 +1391,12 @@ fn call_idle_hook() {
 }
 
 #[cfg(feature = "default-hooks")]
+/// @relation(LLR-KRN-006-03)
 fn call_tick_hook() {
     crate::hooks::vApplicationTickHook();
 }
 #[cfg(not(feature = "default-hooks"))]
+/// @relation(LLR-KRN-006-03)
 fn call_tick_hook() {
     unsafe { vApplicationTickHook() }
 }
@@ -1465,6 +1476,7 @@ fn timer_memory() -> (*mut StaticTask_t, *mut StackType_t, u32) {
 extern "C" {
     /// @relation(LLR-KRN-006-02)
     fn vApplicationIdleHook();
+    /// @relation(LLR-KRN-006-03)
     fn vApplicationTickHook();
     fn vApplicationMallocFailedHook();
     fn vApplicationAssertHook();
@@ -1631,5 +1643,7 @@ pub mod test_support {
     }
 
     #[cfg(feature = "default-hooks")]
-    pub use crate::hooks::{ASSERT_HITS, IDLE_HITS, IDLE_HOOK_TASK, MALLOC_FAIL_HITS, OVERFLOW_HITS, TICK_HITS};
+    pub use crate::hooks::{
+        ASSERT_HITS, IDLE_HITS, IDLE_HOOK_TASK, MALLOC_FAIL_HITS, OVERFLOW_HITS, TICK_HITS, TICK_HOOK_TICK,
+    };
 }

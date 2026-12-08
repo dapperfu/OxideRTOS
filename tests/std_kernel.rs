@@ -11,12 +11,13 @@ use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_void, CStr};
 use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
-    configCHECK_FOR_STACK_OVERFLOW, configUSE_IDLE_HOOK, configUSE_TIMERS, pdFALSE, pdPASS, pdTRUE, set_preemption,
-    taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS, test_lock, uxTaskGetNumberOfTasks, vTaskDelay, vTaskEndScheduler,
-    vTaskEnterCritical, vTaskExitCritical, vTaskResume, vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll,
-    xPortSysTickHandler, xTaskCreate, xTaskCreateStatic, xTaskGetCurrentTaskHandle, xTaskGetIdleTaskHandle,
-    xTaskGetTickCount, xTaskResumeAll, xTimerCreate, xTimerStart, StackType_t, StaticTask_t, TaskHandle_t,
-    TimerHandle_t, UBaseType_t, IDLE_HITS, IDLE_HOOK_TASK, OVERFLOW_HITS, TICK_HITS,
+    configCHECK_FOR_STACK_OVERFLOW, configUSE_IDLE_HOOK, configUSE_TICK_HOOK, configUSE_TIMERS, pdFALSE, pdPASS,
+    pdTRUE, set_preemption, taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS, test_lock, uxTaskGetNumberOfTasks,
+    vTaskDelay, vTaskEndScheduler, vTaskEnterCritical, vTaskExitCritical, vTaskResume, vTaskStartScheduler,
+    vTaskSuspend, vTaskSuspendAll, xPortSysTickHandler, xTaskCreate, xTaskCreateStatic, xTaskGetCurrentTaskHandle,
+    xTaskGetIdleTaskHandle, xTaskGetTickCount, xTaskResumeAll, xTimerCreate, xTimerStart, StackType_t, StaticTask_t,
+    TaskHandle_t, TimerHandle_t, UBaseType_t, ASSERT_HITS, IDLE_HITS, IDLE_HOOK_TASK, OVERFLOW_HITS, TICK_HITS,
+    TICK_HOOK_TICK,
 };
 
 const SLOTS: usize = 16;
@@ -490,4 +491,43 @@ fn std_krn_006_02_idle_hook() {
     assert_ne!(idle_hits(), hits);
     // The hook runs from the idle task.
     assert_eq!(recorded(1), 1);
+}
+
+const TICK_EDGES: usize = 10;
+
+extern "C" fn tick_edge_task(_arg: *mut c_void) {
+    let hits = tick_hits();
+    let asserts = ASSERT_HITS.load(Ordering::SeqCst);
+    // Step 1: capture ten tick-hook edges. Each edge is stamped with the tick count the hook read.
+    for edge in 0..TICK_EDGES {
+        let before = tick_hits();
+        raise_interrupt(1);
+        if tick_hits().wrapping_sub(before) == 1 {
+            record(edge, TICK_HOOK_TICK.load(Ordering::SeqCst));
+        }
+    }
+    record(TICK_EDGES, tick_hits().wrapping_sub(hits));
+    record(TICK_EDGES + 1, ASSERT_HITS.load(Ordering::SeqCst).wrapping_sub(asserts));
+    record(TICK_EDGES + 2, xTaskGetTickCount());
+    vTaskEndScheduler();
+}
+
+/// STD-KRN-006-03: Tick hook
+/// @relation(LLR-KRN-006-03)
+#[test]
+fn std_krn_006_03_tick_hook() {
+    let _guard = test_lock();
+    clear_records();
+    assert_eq!(configUSE_TICK_HOOK, 1);
+    spawn(tick_edge_task, c"edges", 1);
+    vTaskStartScheduler();
+    // One hook edge for each tick.
+    assert_eq!(recorded(TICK_EDGES), TICK_EDGES as u32);
+    // The spacing of the edges is one tick.
+    for edge in 1..TICK_EDGES {
+        assert_eq!(recorded(edge), recorded(edge - 1).wrapping_add(1));
+    }
+    assert_eq!(recorded(TICK_EDGES - 1), recorded(TICK_EDGES + 2));
+    // The hook ran from tick processing: its interrupt-context service call was legal.
+    assert_eq!(recorded(TICK_EDGES + 1), 0);
 }

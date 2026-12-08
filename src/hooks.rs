@@ -18,6 +18,10 @@ pub static IDLE_HITS: AtomicU32 = AtomicU32::new(0);
 pub static IDLE_HOOK_TASK: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 /// Times the tick hook has run in this process.
 pub static TICK_HITS: AtomicU32 = AtomicU32::new(0);
+/// @relation(LLR-KRN-006-03)
+///
+/// Tick count the tick hook last read with the interrupt-context query.
+pub static TICK_HOOK_TICK: AtomicU32 = AtomicU32::new(0);
 /// Times the allocation-failure hook has run in this process.
 pub static MALLOC_FAIL_HITS: AtomicU32 = AtomicU32::new(0);
 /// Times the assert hook has run in this process.
@@ -60,6 +64,7 @@ pub extern "C" fn vApplicationIdleHook() {
 #[no_mangle]
 pub extern "C" fn vApplicationTickHook() {
     TICK_HITS.fetch_add(1, Ordering::SeqCst);
+    TICK_HOOK_TICK.store(crate::kernel::xTaskGetTickCountFromISR(), Ordering::SeqCst);
 }
 
 /// @relation(LLR-KRN-006-04)
