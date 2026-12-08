@@ -217,6 +217,7 @@ impl Kernel {
     }
 
     /// @relation(SRS-KRN-004)
+    /// @relation(SRS-KRN-005)
     fn create_system(&mut self, entry: TaskFunction_t, priority: usize, name: *const c_char, idle: bool) -> *mut Task {
         let (tcb, stack, words) = if idle { idle_memory() } else { timer_memory() };
         if tcb.is_null() || stack.is_null() || words < MIN_STACK_WORDS {
@@ -1043,6 +1044,7 @@ pub extern "C" fn xTaskGetTickCountFromISR() -> TickType_t {
 /// @relation(SRS-STATE-002)
 /// @relation(SRS-TMR-005)
 /// @relation(SRS-KRN-004)
+/// @relation(SRS-KRN-005)
 ///
 /// Create the idle task and, when timers are enabled, the timer task, then switch to the highest ready task.
 ///
@@ -1433,6 +1435,7 @@ fn idle_memory() -> (*mut StaticTask_t, *mut StackType_t, u32) {
 }
 
 #[cfg(feature = "default-hooks")]
+/// @relation(SRS-KRN-005)
 fn timer_memory() -> (*mut StaticTask_t, *mut StackType_t, u32) {
     let mut tcb = ptr::null_mut();
     let mut stack = ptr::null_mut();
@@ -1441,6 +1444,7 @@ fn timer_memory() -> (*mut StaticTask_t, *mut StackType_t, u32) {
     (tcb, stack, words)
 }
 #[cfg(not(feature = "default-hooks"))]
+/// @relation(SRS-KRN-005)
 fn timer_memory() -> (*mut StaticTask_t, *mut StackType_t, u32) {
     let mut tcb = ptr::null_mut();
     let mut stack = ptr::null_mut();
@@ -1458,6 +1462,7 @@ extern "C" {
     fn vApplicationStackOverflowHook(task: TaskHandle_t, name: *mut c_char);
     /// @relation(SRS-KRN-004)
     fn vApplicationGetIdleTaskMemory(tcb: *mut *mut StaticTask_t, stack: *mut *mut StackType_t, words: *mut u32);
+    /// @relation(SRS-KRN-005)
     fn vApplicationGetTimerTaskMemory(tcb: *mut *mut StaticTask_t, stack: *mut *mut StackType_t, words: *mut u32);
 }
 

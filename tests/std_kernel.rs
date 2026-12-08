@@ -13,8 +13,8 @@ use oxide_rtos::{
     configUSE_TIMERS, pdFALSE, pdPASS, pdTRUE, set_preemption, taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS,
     test_lock, uxTaskGetNumberOfTasks, vTaskDelay, vTaskEndScheduler, vTaskEnterCritical, vTaskExitCritical,
     vTaskResume, vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll, xPortSysTickHandler, xTaskCreate,
-    xTaskGetCurrentTaskHandle, xTaskGetIdleTaskHandle, xTaskGetTickCount, xTaskResumeAll, TaskHandle_t, UBaseType_t,
-    IDLE_HITS, TICK_HITS,
+    xTaskGetCurrentTaskHandle, xTaskGetIdleTaskHandle, xTaskGetTickCount, xTaskResumeAll, xTimerCreate, xTimerStart,
+    TaskHandle_t, TimerHandle_t, UBaseType_t, IDLE_HITS, TICK_HITS,
 };
 
 const SLOTS: usize = 16;
@@ -26,6 +26,8 @@ static REC: [AtomicU32; SLOTS] = [const { AtomicU32::new(0) }; SLOTS];
 static HIGH: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 /// Times the higher-priority task of a case has run. This stands in for its pin.
 static HIGH_RUNS: AtomicU32 = AtomicU32::new(0);
+/// Task handle a timer callback stored.
+static CALLBACK_TASK: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 
 fn clear_records() {
     for slot in &REC {
@@ -33,6 +35,7 @@ fn clear_records() {
     }
     HIGH.store(core::ptr::null_mut(), Ordering::SeqCst);
     HIGH_RUNS.store(0, Ordering::SeqCst);
+    CALLBACK_TASK.store(core::ptr::null_mut(), Ordering::SeqCst);
 }
 
 fn record(slot: usize, value: u32) {
@@ -337,4 +340,50 @@ fn std_krn_004_idle_task_without_preemption() {
     clear_records();
     set_preemption(false);
     check_idle_task_case();
+}
+
+extern "C" fn handle_storing_callback(_timer: TimerHandle_t) {
+    CALLBACK_TASK.store(xTaskGetCurrentTaskHandle(), Ordering::SeqCst);
+    record(0, 1);
+}
+
+extern "C" fn timer_starting_task(_arg: *mut c_void) {
+    record(1, uxTaskGetNumberOfTasks() as u32);
+    let timer = xTimerCreate(
+        name(c"once"),
+        2,
+        pdFALSE,
+        core::ptr::null_mut(),
+        Some(handle_storing_callback),
+    );
+    record(2, u32::from(!timer.is_null() && xTimerStart(timer, 0) == pdPASS));
+    vTaskDelay(5);
+    let callback_task = CALLBACK_TASK.load(Ordering::SeqCst) as TaskHandle_t;
+    record(3, u32::from(callback_task == xTaskGetCurrentTaskHandle()));
+    record(4, u32::from(callback_task == xTaskGetIdleTaskHandle()));
+    vTaskEndScheduler();
+}
+
+/// STD-KRN-005: Timer task is created
+/// @relation(SRS-KRN-005)
+#[test]
+fn std_krn_005_timer_task_is_created() {
+    let _guard = test_lock();
+    clear_records();
+    assert_eq!(configUSE_TIMERS, 1);
+    let app = spawn(timer_starting_task, c"app", 1);
+    let before = uxTaskGetNumberOfTasks() as u32;
+    assert_eq!(before, 1);
+    vTaskStartScheduler();
+    // The timer was started and its callback ran.
+    assert_eq!(recorded(2), 1);
+    assert_eq!(recorded(0), 1);
+    // The callback handle is a task that did not exist as an application task before the start.
+    let callback_task = CALLBACK_TASK.load(Ordering::SeqCst) as TaskHandle_t;
+    assert!(!callback_task.is_null());
+    assert_ne!(callback_task, app);
+    assert_eq!(recorded(3), 0);
+    assert_eq!(recorded(4), 0);
+    // The scheduler start added the idle task and the timer service task.
+    assert_eq!(recorded(1), before + 2);
 }
