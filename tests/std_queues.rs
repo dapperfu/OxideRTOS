@@ -4,7 +4,64 @@
 //! hosted build only. They do not replace the bench procedure and are not qualification evidence.
 
 use core::ffi::c_void;
-use oxide_rtos::{pvPortMalloc, test_lock, xQueueCreate, xQueueCreateStatic, QueueHandle_t, StaticQueue_t};
+use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use oxide_rtos::{
+    pdPASS, pvPortMalloc, queueSEND_TO_BACK, test_lock, vPortSimulateInterruptEnter, vPortSimulateInterruptExit,
+    vTaskEndScheduler, vTaskStartScheduler, xQueueCreate, xQueueCreateStatic, xQueueGenericSendFromISR, xQueueReceive,
+    xQueueReceiveFromISR, xQueueSend, xTaskCreate, QueueHandle_t, StaticQueue_t, TaskHandle_t,
+};
+
+/// Values the test application stores for the case under test, in the order it stored them.
+static RECORD: [AtomicU32; 32] = [const { AtomicU32::new(0) }; 32];
+static RECORDED: AtomicUsize = AtomicUsize::new(0);
+static BODY: AtomicUsize = AtomicUsize::new(0);
+
+fn record(value: u32) {
+    let slot = RECORDED.fetch_add(1, Ordering::SeqCst);
+    RECORD[slot].store(value, Ordering::SeqCst);
+}
+
+fn recorded() -> Vec<u32> {
+    let count = RECORDED.load(Ordering::SeqCst);
+    RECORD[..count].iter().map(|slot| slot.load(Ordering::SeqCst)).collect()
+}
+
+fn spawn(entry: extern "C" fn(*mut c_void), label: &core::ffi::CStr, priority: u32) -> TaskHandle_t {
+    let mut handle: TaskHandle_t = core::ptr::null_mut();
+    let code = xTaskCreate(
+        Some(entry),
+        label.as_ptr(),
+        2048,
+        core::ptr::null_mut(),
+        priority,
+        &mut handle,
+    );
+    assert_eq!(code, pdPASS);
+    handle
+}
+
+extern "C" fn body_task(_arg: *mut c_void) {
+    // SAFETY: `run_in_task` stored a `fn()` in BODY before it started the scheduler.
+    let body: fn() = unsafe { core::mem::transmute::<usize, fn()>(BODY.load(Ordering::SeqCst)) };
+    body();
+    vTaskEndScheduler();
+}
+
+/// Run `body` as the test application task, then return when it ends the scheduler.
+fn run_in_task(body: fn()) {
+    RECORDED.store(0, Ordering::SeqCst);
+    BODY.store(body as usize, Ordering::SeqCst);
+    spawn(body_task, c"std-app", 2);
+    vTaskStartScheduler();
+}
+
+fn item_in(value: &u32) -> *const c_void {
+    (value as *const u32).cast()
+}
+
+fn item_out(value: &mut u32) -> *mut c_void {
+    (value as *mut u32).cast()
+}
 
 const fn blank_queue() -> StaticQueue_t {
     StaticQueue_t { bytes: [0; 768] }
@@ -43,4 +100,52 @@ fn std_queue_001_queue_creation() {
         }
     }
     assert!(xQueueCreate(4, 4).is_null());
+}
+
+fn copy_by_value_app() {
+    // Step 1: send 42.
+    let queue = xQueueCreate(1, core::mem::size_of::<u32>() as u32);
+    let mut caller = 42u32;
+    record(xQueueSend(queue, item_in(&caller), 0) as u32);
+    // Step 2: change the caller variable to 0.
+    caller = 0;
+    record(caller);
+    // Step 3: receive into a new variable.
+    let mut fresh = 7u32;
+    record(xQueueReceive(queue, item_out(&mut fresh), 0) as u32);
+    record(fresh);
+
+    // The item size given at creation is the number of bytes copied.
+    let small = xQueueCreate(1, 3);
+    let mut bytes = [0x11u8, 0x22, 0x33, 0x44];
+    record(xQueueSend(small, bytes.as_ptr().cast(), 0) as u32);
+    bytes = [0; 4];
+    let mut out = [0xEEu8; 4];
+    record(xQueueReceive(small, out.as_mut_ptr().cast(), 0) as u32);
+    record(u32::from_le_bytes(out).wrapping_add(u32::from(bytes[0])));
+
+    // Interrupt context: the FromISR forms store and return the item by copy as well.
+    let mut woken = 0;
+    caller = 42;
+    vPortSimulateInterruptEnter();
+    record(xQueueGenericSendFromISR(queue, item_in(&caller), &mut woken, queueSEND_TO_BACK) as u32);
+    caller = 0;
+    record(caller);
+    fresh = 7;
+    record(xQueueReceiveFromISR(queue, item_out(&mut fresh), &mut woken) as u32);
+    vPortSimulateInterruptExit();
+    record(fresh);
+}
+
+/// STD-QUEUE-002: Copy by value
+/// @relation(SRS-QUEUE-002)
+#[test]
+fn std_queue_002_copy_by_value() {
+    let _guard = test_lock();
+    run_in_task(copy_by_value_app);
+    let pass = pdPASS as u32;
+    assert_eq!(
+        recorded(),
+        [pass, 0, pass, 42, pass, pass, 0xEE33_2211, pass, 0, pass, 42]
+    );
 }

@@ -187,6 +187,7 @@ fn pop_highest(queue: *mut Queue, send: bool) -> *mut Task {
     }
 }
 
+/// @relation(SRS-QUEUE-002)
 fn copy_in(queue: *mut Queue, item: *const c_void, to_front: bool) {
     unsafe {
         if (*queue).item_size > 0 && !(*queue).buf.is_null() {
@@ -223,6 +224,7 @@ fn copy_in(queue: *mut Queue, item: *const c_void, to_front: bool) {
     note_set(queue);
 }
 
+/// @relation(SRS-QUEUE-002)
 fn copy_out(queue: *mut Queue, item: *mut c_void, remove: bool) {
     unsafe {
         if (*queue).count == 0 {

@@ -222,6 +222,7 @@ pub extern "C" fn xQueuePeek(queue: QueueHandle_t, item: *mut c_void, wait: Tick
 }
 
 /// @relation(SRS-STATE-004)
+/// @relation(SRS-QUEUE-002)
 fn from_isr(
     send: bool,
     queue: QueueHandle_t,
@@ -258,7 +259,7 @@ fn from_isr(
     code
 }
 
-/// @relation(SRS-QUEUE-003)
+/// @relation(SRS-QUEUE-002)
 ///
 /// Send from interrupt context. This does not block.
 ///
@@ -280,7 +281,7 @@ pub extern "C" fn xQueueGenericSendFromISR(
     from_isr(true, queue, item as *mut c_void, position, woken)
 }
 
-/// @relation(SRS-QUEUE-005)
+/// @relation(SRS-QUEUE-002)
 ///
 /// Receive from interrupt context. This does not block.
 ///
