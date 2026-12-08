@@ -300,6 +300,7 @@ fn notify_apply(task: *mut Task, index: usize, action: eNotifyAction, value: u32
             }
             // @relation(LLR-NTF-002-04)
             eNotifyAction::eSetValueWithOverwrite => (*task).notify_value[index] = value,
+            // @relation(LLR-NTF-002-05)
             eNotifyAction::eSetValueWithoutOverwrite => {
                 if pending {
                     return false;
