@@ -79,6 +79,7 @@ impl Queue {
 
 const _: () = assert!(core::mem::size_of::<Queue>() <= core::mem::size_of::<StaticQueue_t>());
 
+/// @relation(SRS-QUEUE-006)
 pub(super) fn unlink_waiter(k: &mut Kernel, task: *mut Task) {
     if task.is_null() {
         return;
@@ -97,6 +98,7 @@ pub(super) fn unlink_waiter(k: &mut Kernel, task: *mut Task) {
     let _ = k;
 }
 
+/// @relation(SRS-QUEUE-006)
 fn detach(queue: *mut Queue, task: *mut Task, prio: usize, send: bool) {
     unsafe {
         let prev = (*task).wait_prev;
@@ -135,6 +137,7 @@ fn detach(queue: *mut Queue, task: *mut Task, prio: usize, send: bool) {
     }
 }
 
+/// @relation(SRS-QUEUE-006)
 pub(super) fn add_waiter(k: &mut Kernel, queue: *mut Queue, task: *mut Task, send: bool) {
     if queue.is_null() || task.is_null() {
         return;
@@ -172,6 +175,7 @@ pub(super) fn add_waiter(k: &mut Kernel, queue: *mut Queue, task: *mut Task, sen
     }
 }
 
+/// @relation(SRS-QUEUE-006)
 fn pop_highest(queue: *mut Queue, send: bool) -> *mut Task {
     unsafe {
         let bmp = if send { (*queue).send_bmp } else { (*queue).recv_bmp };
@@ -261,6 +265,7 @@ fn note_set(queue: *mut Queue) {
     }
 }
 
+/// @relation(SRS-QUEUE-006)
 fn wake_one(k: &mut Kernel, queue: *mut Queue, senders: bool) {
     let task = pop_highest(queue, senders);
     if task.is_null() {
@@ -281,6 +286,7 @@ pub(super) enum Step {
 /// @relation(LLR-QUEUE-003-01)
 /// @relation(LLR-QUEUE-003-02)
 /// @relation(SRS-QUEUE-004)
+/// @relation(SRS-QUEUE-006)
 pub(super) fn queue_send_step(
     k: &mut Kernel,
     queue: *mut Queue,
@@ -326,9 +332,10 @@ pub(super) fn queue_send_step(
     Step::Blocked
 }
 
+/// @relation(SRS-QUEUE-006)
 fn aborted_or_timeout(k: &mut Kernel) -> Option<Step> {
     let task = k.current;
-    if task.is_null() {
+    if task.is_null() || k.in_isr {
         return None;
     }
     unsafe {
@@ -346,6 +353,7 @@ fn aborted_or_timeout(k: &mut Kernel) -> Option<Step> {
 
 /// @relation(LLR-QUEUE-005-01)
 /// @relation(LLR-QUEUE-005-02)
+/// @relation(SRS-QUEUE-006)
 pub(super) fn queue_recv_step(
     k: &mut Kernel,
     queue: *mut Queue,
@@ -366,7 +374,7 @@ pub(super) fn queue_recv_step(
             return Step::Done(pdPASS);
         }
     }
-    if peek && wait == 0 {
+    if aborted_or_timeout(k).is_some() {
         return Step::Done(errQUEUE_EMPTY);
     }
     if wait == 0 || !k.task_context() {
@@ -375,23 +383,13 @@ pub(super) fn queue_recv_step(
         }
         return Step::Done(errQUEUE_EMPTY);
     }
-    let task = k.current;
-    unsafe {
-        if (*task).timed_out {
-            (*task).timed_out = false;
-            return Step::Done(errQUEUE_EMPTY);
-        }
-        if (*task).aborted {
-            (*task).aborted = false;
-            return Step::Done(errQUEUE_EMPTY);
-        }
-    }
     let wake = finite_wake(k, wait);
     k.block_current(wake, queue, false);
     Step::Blocked
 }
 
 /// @relation(SRS-STATE-007)
+/// @relation(SRS-QUEUE-006)
 fn finite_wake(k: &Kernel, wait: TickType_t) -> Option<u32> {
     if wait == portMAX_DELAY {
         None

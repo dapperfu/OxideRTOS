@@ -6,11 +6,11 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use oxide_rtos::{
-    errQUEUE_FULL, pdPASS, portMAX_DELAY, pvPortMalloc, queueSEND_TO_BACK, test_lock, uxQueueMessagesWaiting,
-    vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler,
-    xQueueAddToSet, xQueueCreate, xQueueCreateSet, xQueueCreateStatic, xQueueGenericSendFromISR, xQueueOverwrite,
-    xQueuePeek, xQueueReceive, xQueueReceiveFromISR, xQueueSend, xQueueSendToBack, xQueueSendToFront, xTaskCreate,
-    xTaskGetTickCount, QueueHandle_t, StaticQueue_t, TaskHandle_t, ASSERT_HITS,
+    errQUEUE_EMPTY, errQUEUE_FULL, pdPASS, portMAX_DELAY, pvPortMalloc, queueSEND_TO_BACK, test_lock,
+    uxQueueMessagesWaiting, vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler,
+    vTaskStartScheduler, xQueueAddToSet, xQueueCreate, xQueueCreateSet, xQueueCreateStatic, xQueueGenericSendFromISR,
+    xQueueOverwrite, xQueuePeek, xQueueReceive, xQueueReceiveFromISR, xQueueSend, xQueueSendToBack, xQueueSendToFront,
+    xTaskCreate, xTaskGetTickCount, QueueHandle_t, StaticQueue_t, TaskHandle_t, ASSERT_HITS,
 };
 
 /// Values the test application stores for the case under test, in the order it stored them.
@@ -389,5 +389,75 @@ fn std_queue_005_02_peek_leaves_the_oldest_item() {
             0x200 | ITEM_C,
             0
         ]
+    );
+}
+
+/// Ticks that pass while `call` runs, and the value it returns.
+fn timed(call: impl FnOnce() -> i32) -> (u32, i32) {
+    let start = xTaskGetTickCount();
+    let code = call();
+    (xTaskGetTickCount().wrapping_sub(start), code)
+}
+
+fn record_timed(expected: i32, call: impl FnOnce() -> i32) {
+    let (ticks, code) = timed(call);
+    record(u32::from(code == expected));
+    record(ticks);
+}
+
+extern "C" fn slot_thief(_arg: *mut c_void) {
+    // Two ticks into the sender's wait: free the slot, then fill it again before the sender runs.
+    vTaskDelay(2);
+    let _ = receive_now(shared_queue());
+    let _ = xQueueSend(shared_queue(), item_in(&ITEM_D), 0);
+    loop {
+        vTaskDelay(portMAX_DELAY);
+    }
+}
+
+fn timeout_app() {
+    // Inputs: a full queue and an empty queue. Timeout of 3 ticks.
+    let full = xQueueCreate(1, 4);
+    let empty = xQueueCreate(1, 4);
+    let _ = xQueueSend(full, item_in(&ITEM_A), 0);
+    // Start on a tick edge so that whole ticks are counted.
+    vTaskDelay(1);
+    let mut out = 0u32;
+    let out_ptr = item_out(&mut out);
+
+    // Step 1: send to the full queue with a timeout of 3. The tick count stands in for the sender pin.
+    record_timed(errQUEUE_FULL, || xQueueSend(full, item_in(&ITEM_B), 3));
+    // Step 2: receive and peek on the empty queue with a timeout of 3.
+    record_timed(errQUEUE_EMPTY, || xQueueReceive(empty, out_ptr, 3));
+    record_timed(errQUEUE_EMPTY, || xQueuePeek(empty, out_ptr, 3));
+    // Step 3: send to a queue with space.
+    record_timed(pdPASS, || xQueueSend(empty, item_in(&ITEM_C), 3));
+
+    // Boundary: a timeout of 0 returns the same results without waiting.
+    let _ = receive_now(empty);
+    record_timed(errQUEUE_FULL, || xQueueSend(full, item_in(&ITEM_B), 0));
+    record_timed(errQUEUE_FULL, || xQueueSendToFront(full, item_in(&ITEM_B), 0));
+    record_timed(errQUEUE_EMPTY, || xQueueReceive(empty, out_ptr, 0));
+    record_timed(errQUEUE_EMPTY, || xQueuePeek(empty, out_ptr, 0));
+    // The failed calls changed neither queue.
+    record(uxQueueMessagesWaiting(full));
+    record(uxQueueMessagesWaiting(empty));
+
+    // A sender that is woken but finds the queue full again still times out 3 ticks after its call.
+    share_queue(full);
+    spawn(slot_thief, c"std-thief", 3);
+    record_timed(errQUEUE_FULL, || xQueueSend(full, item_in(&ITEM_B), 3));
+    record(receive_now(full));
+}
+
+/// STD-QUEUE-006: Queue timeout results
+/// @relation(SRS-QUEUE-006)
+#[test]
+fn std_queue_006_queue_timeout_results() {
+    let _guard = test_lock();
+    run_in_task(timeout_app);
+    assert_eq!(
+        recorded(),
+        [1, 3, 1, 3, 1, 3, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 3, ITEM_D]
     );
 }

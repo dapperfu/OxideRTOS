@@ -8,6 +8,7 @@ use crate::types::*;
 use core::ffi::c_void;
 use core::ptr;
 
+/// @relation(SRS-QUEUE-006)
 fn drive(mut step: impl FnMut(&mut Kernel) -> Step) -> BaseType_t {
     loop {
         let outcome = super::run::with_kernel(|kernel| step(kernel));
@@ -19,6 +20,30 @@ fn drive(mut step: impl FnMut(&mut Kernel) -> Step) -> BaseType_t {
             }
             Step::Blocked => super::run::reschedule(),
         }
+    }
+}
+
+/// @relation(SRS-QUEUE-006)
+///
+/// Ticks left of the timeout the caller gave. The first step of a call notes its entry tick and
+/// drops any wait result that an earlier call left on the task.
+fn wait_left(kernel: &mut Kernel, entry: &mut Option<TickType_t>, wait: TickType_t) -> TickType_t {
+    let Some(start) = *entry else {
+        *entry = Some(kernel.tick);
+        let task = kernel.current;
+        if !task.is_null() && !kernel.in_isr {
+            // SAFETY: `current` is the live running task.
+            unsafe {
+                (*task).timed_out = false;
+                (*task).aborted = false;
+            }
+        }
+        return wait;
+    };
+    if wait == portMAX_DELAY {
+        wait
+    } else {
+        wait.saturating_sub(kernel.tick.wrapping_sub(start))
     }
 }
 
@@ -117,6 +142,7 @@ pub extern "C" fn xQueueCreateStatic(
 /// @relation(LLR-QUEUE-003-01)
 /// @relation(LLR-QUEUE-003-02)
 /// @relation(SRS-QUEUE-004)
+/// @relation(SRS-QUEUE-006)
 ///
 /// Copy an item into a queue. `position` is back, front, or overwrite.
 ///
@@ -134,7 +160,11 @@ pub extern "C" fn xQueueGenericSend(
     wait: TickType_t,
     position: BaseType_t,
 ) -> BaseType_t {
-    drive(|kernel| queue::queue_send_step(kernel, queue.cast(), item, wait, position))
+    let mut entry = None;
+    drive(|kernel| {
+        let left = wait_left(kernel, &mut entry, wait);
+        queue::queue_send_step(kernel, queue.cast(), item, left, position)
+    })
 }
 
 /// @relation(LLR-QUEUE-003-01)
@@ -202,6 +232,7 @@ pub extern "C" fn xQueueOverwrite(queue: QueueHandle_t, item: *const c_void) -> 
 }
 
 /// @relation(LLR-QUEUE-005-01)
+/// @relation(SRS-QUEUE-006)
 ///
 /// Copy the oldest item out of a queue.
 ///
@@ -217,10 +248,15 @@ pub extern "C" fn xQueueOverwrite(queue: QueueHandle_t, item: *const c_void) -> 
 /// ```
 #[no_mangle]
 pub extern "C" fn xQueueReceive(queue: QueueHandle_t, item: *mut c_void, wait: TickType_t) -> BaseType_t {
-    drive(|kernel| queue::queue_recv_step(kernel, queue.cast(), item, wait, false))
+    let mut entry = None;
+    drive(|kernel| {
+        let left = wait_left(kernel, &mut entry, wait);
+        queue::queue_recv_step(kernel, queue.cast(), item, left, false)
+    })
 }
 
 /// @relation(LLR-QUEUE-005-02)
+/// @relation(SRS-QUEUE-006)
 ///
 /// Copy the oldest item and leave it in the queue.
 ///
@@ -236,7 +272,11 @@ pub extern "C" fn xQueueReceive(queue: QueueHandle_t, item: *mut c_void, wait: T
 /// ```
 #[no_mangle]
 pub extern "C" fn xQueuePeek(queue: QueueHandle_t, item: *mut c_void, wait: TickType_t) -> BaseType_t {
-    drive(|kernel| queue::queue_recv_step(kernel, queue.cast(), item, wait, true))
+    let mut entry = None;
+    drive(|kernel| {
+        let left = wait_left(kernel, &mut entry, wait);
+        queue::queue_recv_step(kernel, queue.cast(), item, left, true)
+    })
 }
 
 /// @relation(SRS-STATE-004)
