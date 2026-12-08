@@ -1030,6 +1030,7 @@ pub extern "C" fn xTaskGetTickCountFromISR() -> TickType_t {
 }
 
 /// @relation(SRS-STATE-002)
+/// @relation(SRS-TMR-005)
 ///
 /// Create the idle task and, when timers are enabled, the timer task, then switch to the highest ready task.
 ///

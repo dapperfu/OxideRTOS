@@ -628,3 +628,44 @@ fn std_tmr_004_one_shot_and_auto_reload() {
     assert_eq!(code(2), pdTRUE);
     assert_eq!(code(3), pdFALSE);
 }
+
+const TMR_005_PERIOD: TickType_t = 2;
+const TMR_005_NOT_RUN: u32 = u32::MAX;
+
+/// Callback of STD-TMR-005. It reads the priority of the task it runs on.
+extern "C" fn tmr_005_callback(_expired: TimerHandle_t) {
+    NOTES[0].store(oxide_rtos::uxTaskPriorityGet(ptr::null_mut()), SEQ);
+    NOTES[1].fetch_add(1, SEQ);
+}
+
+extern "C" fn tmr_005_app(_arg: *mut c_void) {
+    // Step 1: run the callback.
+    CODES[0].store(xTimerStart(timer(0), 0), SEQ);
+    vTaskDelay(TMR_005_PERIOD + 1);
+    vTaskEndScheduler();
+}
+
+/// STD-TMR-005: Timer task priority
+/// @relation(SRS-TMR-005)
+#[test]
+fn std_tmr_005_timer_task_priority() {
+    let _guard = test_lock();
+    clear_records();
+    NOTES[0].store(TMR_005_NOT_RUN, SEQ);
+    let handle = xTimerCreate(
+        c"prio".as_ptr(),
+        TMR_005_PERIOD,
+        pdFALSE,
+        ptr::null_mut(),
+        Some(tmr_005_callback),
+    );
+    assert!(!handle.is_null());
+    TIMERS[0].store(handle, SEQ);
+    spawn(Some(tmr_005_app), c"app", 1);
+    vTaskStartScheduler();
+
+    assert_eq!(code(0), pdPASS);
+    assert_eq!(note(1), 1);
+    // Step 2: the stored priority equals configTIMER_TASK_PRIORITY.
+    assert_eq!(note(0) as usize, oxide_rtos::configTIMER_TASK_PRIORITY);
+}
