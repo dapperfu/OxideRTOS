@@ -11,6 +11,7 @@ use core::ptr;
 const MAX_PRIO: usize = configMAX_PRIORITIES;
 const NOTIFY_IDLE: u8 = 0;
 const NOTIFY_WAITING: u8 = 1;
+/// @relation(LLR-NTF-002-01)
 const NOTIFY_PENDING: u8 = 2;
 
 /// @relation(SRS-TMR-003)
@@ -281,6 +282,7 @@ fn notify_index(index: UBaseType_t) -> Option<usize> {
     }
 }
 
+/// @relation(LLR-NTF-002-01)
 fn notify_apply(task: *mut Task, index: usize, action: eNotifyAction, value: u32) -> bool {
     unsafe {
         let pending = (*task).notify_state[index] == NOTIFY_PENDING;
@@ -303,6 +305,7 @@ fn notify_apply(task: *mut Task, index: usize, action: eNotifyAction, value: u32
     }
 }
 
+/// @relation(LLR-NTF-002-01)
 fn notify_step(k: &mut Kernel, task: *mut Task, index: usize, action: eNotifyAction, value: u32) -> super::queue::Step {
     use super::queue::Step;
     if task.is_null() || unsafe { !(*task).live } {
@@ -1099,7 +1102,7 @@ pub extern "C" fn vEventGroupDelete(group: EventGroupHandle_t) {
     super::run::reschedule();
 }
 
-/// @relation(SRS-NTF-002)
+/// @relation(LLR-NTF-002-01)
 /// @relation(SRS-NTF-001)
 ///
 /// Update one notification entry and wake the task when it is waiting on that entry.
@@ -1143,6 +1146,7 @@ pub extern "C" fn xTaskGenericNotify(
 }
 
 /// @relation(SRS-NTF-001)
+/// @relation(LLR-NTF-002-01)
 ///
 /// Notify one entry of the notification array of a task. The entry index is below
 /// `configTASK_NOTIFICATION_ARRAY_ENTRIES`.
@@ -1163,7 +1167,22 @@ pub extern "C" fn xTaskNotifyIndexed(
     xTaskGenericNotify(task, index, value, action, ptr::null_mut())
 }
 
-/// @relation(SRS-NTF-002)
+/// @relation(LLR-NTF-002-01)
+///
+/// Notify entry zero of the notification array of a task with one of the notify actions.
+///
+/// # Examples
+///
+/// ```
+/// use oxide_rtos::{eNotifyAction, pdFAIL, xTaskNotify};
+/// assert_eq!(xTaskNotify(core::ptr::null_mut(), 0, eNotifyAction::eNoAction), pdFAIL);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTaskNotify(task: TaskHandle_t, value: u32, action: eNotifyAction) -> BaseType_t {
+    xTaskGenericNotify(task, 0, value, action, ptr::null_mut())
+}
+
+/// @relation(LLR-NTF-002-01)
 ///
 /// Update a notification from interrupt context. This does not block.
 ///

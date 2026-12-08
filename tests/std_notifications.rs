@@ -8,11 +8,7 @@
 
 use core::ffi::{c_void, CStr};
 use core::sync::atomic::{AtomicU32, Ordering};
-use oxide_rtos::{
-    configTASK_NOTIFICATION_ARRAY_ENTRIES, eNotifyAction, pdFAIL, pdPASS, test_lock, vTaskEndScheduler,
-    vTaskStartScheduler, xTaskCreate, xTaskGetCurrentTaskHandle, xTaskNotifyIndexed, TaskFunction_t, TaskHandle_t,
-    UBaseType_t, ASSERT_HITS,
-};
+use oxide_rtos::*;
 
 /// Marks a record slot that the test application did not write.
 const UNSET: u32 = 0xDEAD_BEEF;
@@ -72,4 +68,59 @@ fn std_ntf_001_notification_array_length() {
     assert_eq!(got(2), 0, "the in-range indexes do not run the assertion hook");
     assert_eq!(got(3), pdFAIL as u32, "index N does not succeed");
     assert_eq!(got(4), 1, "index N runs the assertion hook once");
+}
+
+/// Reads the value of entry zero without changing it.
+fn value_of(task: TaskHandle_t) -> u32 {
+    ulTaskNotifyValueClear(task, 0)
+}
+
+/// Stores a value in entry zero of the calling task and leaves no notification pending.
+fn preset(value: u32) {
+    let me = xTaskGetCurrentTaskHandle();
+    let _ = xTaskNotify(me, value, eNotifyAction::eSetValueWithOverwrite);
+    let _ = xTaskNotifyWait(0, 0, core::ptr::null_mut(), 0);
+}
+
+extern "C" fn no_action_app(_arg: *mut c_void) {
+    let me = xTaskGetCurrentTaskHandle();
+    preset(5);
+    put(0, xTaskNotify(me, 0xFFFF_FFFF, eNotifyAction::eNoAction) as u32);
+    put(1, value_of(me));
+    let mut waited = 0u32;
+    let start = xTaskGetTickCount();
+    put(2, xTaskNotifyWait(0, 0, &mut waited, 5) as u32);
+    put(3, xTaskGetTickCount().wrapping_sub(start));
+    put(4, waited);
+    // A second eNoAction while a notification is already pending, through the indexed name.
+    let _ = xTaskNotify(me, 0, eNotifyAction::eNoAction);
+    put(
+        5,
+        xTaskNotifyIndexed(me, 0, 0xFFFF_FFFF, eNotifyAction::eNoAction) as u32,
+    );
+    put(6, value_of(me));
+    put(7, xTaskNotifyWait(0, 0, core::ptr::null_mut(), 0) as u32);
+    vTaskEndScheduler();
+}
+
+/// STD-NTF-002-01: Notify with no action
+/// @relation(LLR-NTF-002-01)
+#[test]
+fn std_ntf_002_01_notify_with_no_action() {
+    let _guard = test_lock();
+    clear_record();
+    spawn(Some(no_action_app), c"ntf-002-01", 1, core::ptr::null_mut());
+    vTaskStartScheduler();
+    assert_eq!(got(0), pdPASS as u32, "eNoAction returns pdPASS");
+    assert_eq!(got(1), 5, "the value remains 5");
+    assert_eq!(got(2), pdTRUE as u32, "the wait finds a pending notification");
+    assert_eq!(got(3), 0, "the wait returns without blocking");
+    assert_eq!(got(4), 5, "the waited value is 5");
+    assert_eq!(
+        got(5),
+        pdPASS as u32,
+        "eNoAction returns pdPASS when one is already pending"
+    );
+    assert_eq!(got(6), 5, "the value still remains 5");
+    assert_eq!(got(7), pdTRUE as u32, "the notification is still pending");
 }

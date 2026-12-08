@@ -274,7 +274,7 @@ pub enum eTaskState {
     eInvalid = 5,
 }
 
-/// @relation(SRS-NTF-002)
+/// @relation(LLR-NTF-002-01)
 ///
 /// Notification update actions.
 #[repr(C)]
