@@ -11,8 +11,10 @@ use oxide_rtos::{
     configUSE_16_BIT_TICKS, pdFALSE, pdPASS, pdTRUE, portMAX_DELAY, pvPortMalloc, set_asserts, test_lock,
     vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler,
     xEventGroupClearBits, xEventGroupCreate, xEventGroupCreateStatic, xEventGroupSetBits, xEventGroupSetBitsFromISR,
-    xEventGroupSync, xEventGroupWaitBits, xPortGetFreeHeapSize, xTaskCreate, xTaskGetTickCount, BaseType_t,
-    EventGroupHandle_t, StaticEventGroup_t, TaskFunction_t, TaskHandle_t, ASSERT_HITS, MALLOC_FAIL_HITS,
+    xEventGroupSync, xEventGroupWaitBits, xPortGetFreeHeapSize, xStreamBufferCreate, xStreamBufferCreateStatic,
+    xStreamBufferReceive, xStreamBufferSend, xTaskCreate, xTaskGetTickCount, BaseType_t, EventGroupHandle_t,
+    StaticEventGroup_t, StaticStreamBuffer_t, StreamBufferHandle_t, TaskFunction_t, TaskHandle_t, ASSERT_HITS,
+    MALLOC_FAIL_HITS,
 };
 
 /// Recorded values. These stand in for the pins and the stored returns of the bench cases.
@@ -496,4 +498,84 @@ fn std_evt_005_application_bit_mask_follows_the_tick_width_setting() {
     assert_ne!(narrow & (1 << 7), 0);
     assert_eq!(narrow & (1 << 8), 0);
     assert_eq!(narrow >> 8, 0);
+}
+
+fn send_bytes(stream: StreamBufferHandle_t, data: &[u8], wait: u32) -> usize {
+    xStreamBufferSend(stream, data.as_ptr().cast(), data.len(), wait)
+}
+
+fn receive_bytes(stream: StreamBufferHandle_t, out: &mut [u8], wait: u32) -> usize {
+    xStreamBufferReceive(stream, out.as_mut_ptr().cast(), out.len(), wait)
+}
+
+/// STD-BUF-001: Stream buffer creation
+/// @relation(SRS-BUF-001)
+#[test]
+fn std_buf_001_stream_buffer_creation() {
+    let _guard = test_lock();
+    let dynamic = xStreamBufferCreate(16, 4);
+    assert!(!dynamic.is_null());
+
+    let mut object = StaticStreamBuffer_t { bytes: [0; 256] };
+    let mut storage = [0u8; 16];
+    let hooks_before = MALLOC_FAIL_HITS.load(Ordering::SeqCst);
+    let heap_before = xPortGetFreeHeapSize();
+    let fixed = xStreamBufferCreateStatic(16, 4, storage.as_mut_ptr(), &mut object);
+    assert!(!fixed.is_null());
+    assert_ne!(dynamic, fixed);
+    assert_eq!(fixed, &mut object as *mut StaticStreamBuffer_t as *mut c_void);
+
+    let mut out = [0u8; 4];
+    assert_eq!(send_bytes(dynamic, &[0x5A], 0), 1);
+    assert_eq!(receive_bytes(dynamic, &mut out, 0), 1);
+    assert_eq!(out[0], 0x5A);
+
+    let mut out = [0u8; 4];
+    assert_eq!(send_bytes(fixed, &[0xA5], 0), 1);
+    let stored = unsafe { core::ptr::read_volatile(&raw const storage) };
+    assert!(
+        stored.contains(&0xA5),
+        "the static buffer did not store the byte in the caller storage"
+    );
+    assert_eq!(receive_bytes(fixed, &mut out, 0), 1);
+    assert_eq!(out[0], 0xA5);
+
+    assert_eq!(xPortGetFreeHeapSize(), heap_before, "the static call used the heap");
+    assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hooks_before);
+}
+
+/// STD-BUF-001: Stream buffer creation
+/// @relation(SRS-BUF-001)
+#[test]
+fn std_buf_001_dynamic_buffer_holds_the_given_byte_capacity() {
+    let _guard = test_lock();
+    let stream = xStreamBufferCreate(16, 1);
+    assert!(!stream.is_null());
+    let data = [7u8; 16];
+    assert_eq!(send_bytes(stream, &data, 0), 16);
+    assert_eq!(
+        send_bytes(stream, &[8], 0),
+        0,
+        "the buffer took more than its byte capacity"
+    );
+    let mut out = [0u8; 32];
+    assert_eq!(receive_bytes(stream, &mut out, 0), 16);
+    assert_eq!(out[..16], data);
+}
+
+/// STD-BUF-001: Stream buffer creation
+/// @relation(SRS-BUF-001)
+#[test]
+fn std_buf_001_failed_dynamic_creation_returns_null() {
+    let _guard = test_lock();
+    exhaust_heap();
+    let hooks_before = MALLOC_FAIL_HITS.load(Ordering::SeqCst);
+    assert!(xStreamBufferCreate(16, 1).is_null());
+    assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hooks_before + 1);
+
+    let mut object = StaticStreamBuffer_t { bytes: [0; 256] };
+    let mut storage = [0u8; 16];
+    let fixed = xStreamBufferCreateStatic(16, 1, storage.as_mut_ptr(), &mut object);
+    assert!(!fixed.is_null());
+    assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hooks_before + 1);
 }

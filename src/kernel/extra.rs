@@ -56,6 +56,7 @@ pub(super) struct EventGroup {
     static_alloc: bool,
 }
 
+/// @relation(SRS-BUF-001)
 #[repr(C, align(16))]
 pub(super) struct Stream {
     buf: *mut u8,
@@ -108,6 +109,7 @@ pub(super) struct TimerCmd {
 const _: () = assert!(core::mem::size_of::<TimerCmd>() <= 64);
 /// @relation(SRS-EVT-001)
 const _: () = assert!(core::mem::size_of::<EventGroup>() <= core::mem::size_of::<StaticEventGroup_t>());
+/// @relation(SRS-BUF-001)
 const _: () = assert!(core::mem::size_of::<Stream>() <= core::mem::size_of::<StaticStreamBuffer_t>());
 /// @relation(SRS-TMR-002)
 const _: () = assert!(core::mem::size_of::<Timer>() <= core::mem::size_of::<StaticTimer_t>());
@@ -732,6 +734,7 @@ fn blank_event() -> EventGroup {
     }
 }
 
+/// @relation(SRS-BUF-001)
 fn blank_stream(message: bool, cap: usize, trigger: usize) -> Stream {
     let trigger = if trigger == 0 { 1 } else { trigger.min(cap.max(1)) };
     Stream {
@@ -1793,6 +1796,7 @@ pub extern "C" fn xMessageBufferCreate(size: usize) -> MessageBufferHandle_t {
     create_stream(size, 1, true)
 }
 
+/// @relation(SRS-BUF-001)
 fn create_stream(size: usize, trigger: usize, message: bool) -> StreamBufferHandle_t {
     let handle: StreamBufferHandle_t = super::run::with_kernel(|k| {
         if size == 0 {

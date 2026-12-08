@@ -328,6 +328,8 @@ pub struct StaticTimer_t {
     pub bytes: [u8; 256],
 }
 
+/// @relation(SRS-BUF-001)
+///
 /// Opaque bytes the caller supplies as a stream or message buffer control block.
 #[repr(C, align(16))]
 pub struct StaticStreamBuffer_t {
