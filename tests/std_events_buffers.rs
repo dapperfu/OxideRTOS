@@ -8,10 +8,11 @@
 use core::ffi::{c_void, CStr};
 use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
-    pdFALSE, pdPASS, pdTRUE, portMAX_DELAY, pvPortMalloc, test_lock, vTaskDelay, vTaskEndScheduler,
-    vTaskStartScheduler, xEventGroupCreate, xEventGroupCreateStatic, xEventGroupSetBits, xEventGroupWaitBits,
-    xPortGetFreeHeapSize, xTaskCreate, xTaskGetTickCount, EventGroupHandle_t, StaticEventGroup_t, TaskFunction_t,
-    TaskHandle_t, MALLOC_FAIL_HITS,
+    pdFALSE, pdPASS, pdTRUE, portMAX_DELAY, pvPortMalloc, test_lock, vPortSimulateInterruptEnter,
+    vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xEventGroupClearBits,
+    xEventGroupCreate, xEventGroupCreateStatic, xEventGroupSetBits, xEventGroupSetBitsFromISR, xEventGroupWaitBits,
+    xPortGetFreeHeapSize, xTaskCreate, xTaskGetTickCount, BaseType_t, EventGroupHandle_t, StaticEventGroup_t,
+    TaskFunction_t, TaskHandle_t, MALLOC_FAIL_HITS,
 };
 
 /// Recorded values. These stand in for the pins and the stored returns of the bench cases.
@@ -239,4 +240,112 @@ fn std_evt_002_timeout_of_five_ticks_returns_the_bits_then_set() {
     assert_eq!(get(3), 5, "all-bits wait did not block for 5 ticks");
     assert_eq!(get(4), 0x10, "zero-tick wait did not return the bits then set");
     assert_eq!(get(5), 0, "zero-tick wait blocked");
+}
+
+extern "C" fn evt003_waiter(_arg: *mut c_void) {
+    put(0, xEventGroupWaitBits(group(), 0x3, pdFALSE, pdTRUE, portMAX_DELAY));
+    put(1, 1);
+    put(2, xEventGroupWaitBits(group(), 0xC, pdFALSE, pdTRUE, portMAX_DELAY));
+    put(1, 2);
+}
+
+extern "C" fn evt003_setter(_arg: *mut c_void) {
+    // Step 1: the task set wakes the waiter.
+    put(3, get(1));
+    put(4, xEventGroupSetBits(group(), 0x3));
+    put(5, get(1));
+    // Step 2: the clear removes those bits and the read-back shows it.
+    put(6, xEventGroupClearBits(group(), 0x3));
+    put(7, xEventGroupClearBits(group(), 0));
+    // Step 3: the set from an interrupt does not block and the waiter runs after the interrupt.
+    let mut woken: BaseType_t = pdFALSE;
+    vPortSimulateInterruptEnter();
+    let code = xEventGroupSetBitsFromISR(group(), 0xC, &mut woken);
+    put(8, get(1));
+    vPortSimulateInterruptExit();
+    put(9, get(1));
+    put(10, code as u32);
+    put(11, woken as u32);
+    vTaskEndScheduler();
+}
+
+/// STD-EVT-003: Set and clear event bits
+/// @relation(SRS-EVT-003)
+#[test]
+fn std_evt_003_set_wakes_the_waiter_and_clear_removes_the_bits() {
+    let _guard = test_lock();
+    clear_records();
+    new_group();
+    spawn(Some(evt003_waiter), c"wait", 2);
+    spawn(Some(evt003_setter), c"set", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(3), 0, "waiter ran before the set");
+    assert_eq!(get(5), 1, "the task set did not wake the waiter");
+    assert_eq!(get(0), 0x3);
+    assert_eq!(get(4), 0x3, "set did not return the group value");
+    assert_eq!(get(6), 0x3, "clear did not return the value from before the clear");
+    assert_eq!(get(7), 0, "the cleared bits read back set");
+    assert_eq!(get(8), 1, "waiter ran inside the interrupt");
+    assert_eq!(get(9), 2, "waiter did not run after the interrupt returned");
+    assert_eq!(get(2), 0xC);
+    assert_eq!(get(10), pdPASS as u32);
+    assert_eq!(get(11), pdTRUE as u32, "higher-priority-task-woken flag was not set");
+}
+
+static ORDER: AtomicU32 = AtomicU32::new(0);
+
+fn next_order() -> u32 {
+    ORDER.fetch_add(1, Ordering::SeqCst) + 1
+}
+
+extern "C" fn evt003_low_clear_waiter(_arg: *mut c_void) {
+    put(0, xEventGroupWaitBits(group(), 0x1, pdTRUE, pdFALSE, portMAX_DELAY));
+    put(1, next_order());
+}
+
+extern "C" fn evt003_high_clear_waiter(_arg: *mut c_void) {
+    put(2, xEventGroupWaitBits(group(), 0x1, pdTRUE, pdFALSE, portMAX_DELAY));
+    put(3, next_order());
+}
+
+extern "C" fn evt003_unmet_waiter(_arg: *mut c_void) {
+    put(4, xEventGroupWaitBits(group(), 0x6, pdFALSE, pdTRUE, 3));
+    put(5, next_order());
+    put(9, xEventGroupSetBits(group(), 0x8));
+    vTaskEndScheduler();
+}
+
+extern "C" fn evt003_multi_setter(_arg: *mut c_void) {
+    put(6, xEventGroupSetBits(group(), 0x3));
+    put(7, next_order());
+    put(8, xEventGroupClearBits(group(), 0));
+}
+
+/// STD-EVT-003: Set and clear event bits
+/// @relation(SRS-EVT-003)
+#[test]
+fn std_evt_003_set_wakes_every_waiter_whose_condition_is_met() {
+    let _guard = test_lock();
+    clear_records();
+    ORDER.store(0, Ordering::SeqCst);
+    new_group();
+    spawn(Some(evt003_low_clear_waiter), c"low", 3);
+    spawn(Some(evt003_high_clear_waiter), c"high", 4);
+    spawn(Some(evt003_unmet_waiter), c"unmet", 2);
+    spawn(Some(evt003_multi_setter), c"set", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(2), 0x3, "higher waiter did not see the set bits");
+    assert_eq!(
+        get(0),
+        0x3,
+        "second waiter on the same bit was not woken with the set bits"
+    );
+    assert_eq!(get(3), 1, "higher-priority waiter did not run first");
+    assert_eq!(get(1), 2, "lower-priority waiter did not run second");
+    assert_eq!(get(7), 3, "setter ran before the woken waiters");
+    assert_eq!(get(6), 0x2, "set did not return the value after the clear-on-exit");
+    assert_eq!(get(8), 0x2);
+    assert_eq!(get(5), 4, "a waiter whose condition was not met was woken by the set");
+    assert_eq!(get(4), 0x2, "the unmet waiter did not time out with the bits then set");
+    assert_eq!(get(9), 0xA, "set with no waiter did not return the group value");
 }

@@ -220,8 +220,10 @@ fn matched(bits: u32, wait: u32, all: bool) -> bool {
     }
 }
 
+/// @relation(SRS-EVT-003)
 fn wake_matching(k: &mut Kernel, group: *mut EventGroup) {
     unsafe {
+        let mut clear = 0u32;
         let mut bmp = (*group).bmp;
         while bmp != 0 {
             let prio = 31 - bmp.leading_zeros() as usize;
@@ -231,7 +233,7 @@ fn wake_matching(k: &mut Kernel, group: *mut EventGroup) {
                 if matched((*group).bits, (*task).event_wait, (*task).event_all) {
                     (*task).event_got = (*group).bits;
                     if (*task).event_clear {
-                        (*group).bits &= !(*task).event_wait;
+                        clear |= (*task).event_wait;
                     }
                     unlink_event(group, task);
                     k.wake_task(task, true);
@@ -240,6 +242,7 @@ fn wake_matching(k: &mut Kernel, group: *mut EventGroup) {
             }
             bmp &= !(1 << prio);
         }
+        (*group).bits &= !clear;
     }
 }
 
