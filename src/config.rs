@@ -15,6 +15,8 @@ pub const configMINIMAL_STACK_SIZE: u32 = 256;
 /// Heap size in bytes for dynamic kernel services.
 pub const configTOTAL_HEAP_SIZE: usize = 64 * 1024;
 /// Qualified configuration uses fixed-priority preemption.
+///
+/// @relation(SRS-ADP-003)
 pub const configUSE_PREEMPTION: u32 = 1;
 /// Equal-priority tasks rotate on the tick when preemption is on.
 pub const configUSE_TIME_SLICING: u32 = 1;
