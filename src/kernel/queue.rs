@@ -16,6 +16,7 @@ pub(super) const Q_BINARY: u8 = 1;
 /// @relation(LLR-SEM-001-03)
 #[allow(dead_code)]
 pub(super) const Q_COUNT: u8 = 2;
+/// @relation(LLR-SEM-001-05)
 pub(super) const Q_MUTEX: u8 = 3;
 pub(super) const Q_RECURSIVE: u8 = 4;
 

@@ -539,6 +539,7 @@ pub extern "C" fn xQueueSelectFromSet(set: QueueHandle_t, member: *mut QueueHand
 
 /// @relation(LLR-SEM-001-01)
 /// @relation(LLR-SEM-001-03)
+/// @relation(LLR-SEM-001-05)
 fn make_sem(length: usize, initial: usize, kind: u8) -> QueueHandle_t {
     let handle: SemaphoreHandle_t =
         super::run::with_kernel(|kernel| alloc_queue(kernel, length, 0, kind, initial).cast());
@@ -636,7 +637,7 @@ pub extern "C" fn xSemaphoreCreateCountingStatic(
     })
 }
 
-/// @relation(SRS-SEM-003)
+/// @relation(LLR-SEM-001-05)
 ///
 /// Create a mutex. It starts available.
 ///

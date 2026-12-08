@@ -117,3 +117,22 @@ fn std_sem_001_04_static_counting_without_storage_returns_null() {
     assert!(xSemaphoreCreateCountingStatic(3, 1, core::ptr::null_mut()).is_null());
     assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hook_before);
 }
+
+/// STD-SEM-001-05: Create a mutex
+/// @relation(LLR-SEM-001-05)
+#[test]
+fn std_sem_001_05_create_a_mutex() {
+    let _guard = test_lock();
+    let handle = xSemaphoreCreateMutex();
+    assert!(!handle.is_null());
+}
+
+/// STD-SEM-001-05: Create a mutex (creation fails when no memory is left)
+/// @relation(LLR-SEM-001-05)
+#[test]
+fn std_sem_001_05_mutex_creation_without_memory_returns_null() {
+    let _guard = test_lock();
+    let (made, hook_runs) = create_until_null(xSemaphoreCreateMutex);
+    assert!(made > 0 && made < 4096);
+    assert!(hook_runs >= 1);
+}
