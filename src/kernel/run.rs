@@ -131,6 +131,7 @@ impl Kernel {
         false
     }
 
+    /// @relation(SRS-STATE-001)
     fn scheduler_state(&self) -> BaseType_t {
         if !self.running {
             taskSCHEDULER_NOT_STARTED
