@@ -221,6 +221,7 @@ pub extern "C" fn xQueueReceive(queue: QueueHandle_t, item: *mut c_void, wait: T
 }
 
 /// @relation(SRS-QUEUE-005)
+/// @relation(LLR-QUEUE-005-02)
 ///
 /// Copy the oldest item and leave it in the queue.
 ///
