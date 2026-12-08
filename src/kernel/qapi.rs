@@ -424,7 +424,6 @@ pub extern "C" fn xQueueReset(queue: QueueHandle_t) -> BaseType_t {
             (*queue).count = 0;
             (*queue).read_i = 0;
             (*queue).write_i = 0;
-            (*queue).set_posted = false;
         }
         queue::wake_one(kernel, queue, true);
         pdPASS
@@ -560,7 +559,7 @@ pub extern "C" fn xQueueRemoveFromSet(member: QueueHandle_t, set: QueueHandle_t)
     super::run::with_kernel(|_| {
         let member = member.cast::<Queue>();
         let set = set.cast::<Queue>();
-        if member.is_null() || unsafe { (*member).set != set || (*member).count != 0 || (*member).set_posted } {
+        if member.is_null() || unsafe { (*member).set != set || (*member).count != 0 } {
             return pdFAIL;
         }
         unsafe {
@@ -572,18 +571,31 @@ pub extern "C" fn xQueueRemoveFromSet(member: QueueHandle_t, set: QueueHandle_t)
 
 /// @relation(SRS-QUEUE-009)
 ///
-/// Receive the handle of a member that gained data.
+/// Return the handle of a member that contains data, or null when the wait ends without one.
+/// An object that is not a queue set gives null.
 ///
 /// # Examples
 ///
 /// ```
 /// let set = oxide_rtos::xQueueCreateSet(1);
-/// let mut member = core::ptr::null_mut();
-/// assert_eq!(oxide_rtos::xQueueSelectFromSet(set, &mut member, 0), oxide_rtos::pdFAIL);
+/// assert!(oxide_rtos::xQueueSelectFromSet(set, 0).is_null());
 /// ```
 #[no_mangle]
-pub extern "C" fn xQueueSelectFromSet(set: QueueHandle_t, member: *mut QueueHandle_t, wait: TickType_t) -> BaseType_t {
-    xQueueReceive(set, member.cast(), wait)
+pub extern "C" fn xQueueSelectFromSet(set: QueueHandle_t, wait: TickType_t) -> QueueHandle_t {
+    let mut member: QueueHandle_t = ptr::null_mut();
+    let is_set = super::run::with_kernel(|kernel| {
+        let set = set.cast::<Queue>();
+        if set.is_null() {
+            kernel.asserts_fire();
+            return false;
+        }
+        unsafe { (*set).is_set }
+    });
+    super::run::flush_assert();
+    if is_set {
+        let _ = xQueueReceive(set, (&mut member as *mut QueueHandle_t).cast(), wait);
+    }
+    member
 }
 
 /// @relation(LLR-SEM-001-01)

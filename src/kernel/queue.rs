@@ -43,7 +43,6 @@ pub(super) struct Queue {
     pub owned_buf: *mut u8,
     pub owned_q: bool,
     pub set: *mut Queue,
-    pub set_posted: bool,
     pub is_set: bool,
     pub live: bool,
 }
@@ -70,7 +69,6 @@ impl Queue {
             owned_buf: ptr::null_mut(),
             owned_q: false,
             set: ptr::null_mut(),
-            set_posted: false,
             is_set: false,
             live: true,
         }
@@ -225,7 +223,6 @@ fn copy_in(queue: *mut Queue, item: *const c_void, to_front: bool) {
         }
         (*queue).count = (*queue).count.saturating_add(1);
     }
-    note_set(queue);
 }
 
 /// @relation(SRS-QUEUE-002)
@@ -244,24 +241,31 @@ fn copy_out(queue: *mut Queue, item: *mut c_void, remove: bool) {
         if remove {
             (*queue).read_i = ((*queue).read_i + 1) % (*queue).length;
             (*queue).count = (*queue).count.saturating_sub(1);
-            if (*queue).count == 0 {
-                (*queue).set_posted = false;
-            }
         }
     }
 }
 
+/// @relation(SRS-QUEUE-009)
 fn note_set(queue: *mut Queue) {
     unsafe {
-        if (*queue).set.is_null() || (*queue).set_posted || (*queue).count == 0 {
+        if (*queue).set.is_null() || (*queue).count == 0 {
             return;
         }
         let set = (*queue).set;
         let handle = queue.cast::<c_void>();
         if (*set).count < (*set).length {
             copy_in(set, (&handle as *const *mut c_void).cast(), false);
-            (*queue).set_posted = true;
+        } else {
+            super::run::pend_assert();
         }
+    }
+}
+
+/// @relation(SRS-QUEUE-009)
+fn wake_set(k: &mut Kernel, queue: *mut Queue) {
+    let set = unsafe { (*queue).set };
+    if !set.is_null() && unsafe { (*set).count > 0 } {
+        wake_one(k, set, false);
     }
 }
 
@@ -288,6 +292,7 @@ pub(super) enum Step {
 /// @relation(LLR-QUEUE-003-02)
 /// @relation(SRS-QUEUE-004)
 /// @relation(SRS-QUEUE-006)
+/// @relation(SRS-QUEUE-009)
 pub(super) fn queue_send_step(
     k: &mut Kernel,
     queue: *mut Queue,
@@ -300,7 +305,9 @@ pub(super) fn queue_send_step(
     }
     unsafe {
         if (*queue).kind == Q_MUTEX || (*queue).kind == Q_RECURSIVE {
-            return mutex_give(k, queue);
+            let step = mutex_give(k, queue);
+            wake_set(k, queue);
+            return step;
         }
     }
     let overwrite = pos == queueOVERWRITE;
@@ -310,11 +317,16 @@ pub(super) fn queue_send_step(
             k.asserts_fire();
             return Step::Done(errQUEUE_FULL);
         }
-        if overwrite && (*queue).count == 1 {
+        let replaced = overwrite && (*queue).count == 1;
+        if replaced {
             (*queue).count = 0;
         }
         if (*queue).count < (*queue).length || overwrite {
             copy_in(queue, item, to_front);
+            if !replaced {
+                note_set(queue);
+                wake_set(k, queue);
+            }
             wake_one(k, queue, false);
             return Step::Done(pdPASS);
         }

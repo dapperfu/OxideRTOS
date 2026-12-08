@@ -10,8 +10,9 @@ use oxide_rtos::{
     queueSEND_TO_BACK, test_lock, uxQueueMessagesWaiting, uxQueueSpacesAvailable, vPortSimulateInterruptEnter,
     vPortSimulateInterruptExit, vQueueDelete, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xPortGetFreeHeapSize,
     xQueueAddToSet, xQueueCreate, xQueueCreateSet, xQueueCreateStatic, xQueueGenericSendFromISR, xQueueOverwrite,
-    xQueuePeek, xQueueReceive, xQueueReceiveFromISR, xQueueReset, xQueueSend, xQueueSendToBack, xQueueSendToFront,
-    xTaskCreate, xTaskGetTickCount, QueueHandle_t, StaticQueue_t, TaskHandle_t, ASSERT_HITS,
+    xQueuePeek, xQueueReceive, xQueueReceiveFromISR, xQueueRemoveFromSet, xQueueReset, xQueueSelectFromSet, xQueueSend,
+    xQueueSendToBack, xQueueSendToFront, xSemaphoreCreateBinary, xSemaphoreGive, xSemaphoreTake, xTaskCreate,
+    xTaskGetTickCount, QueueHandle_t, StaticQueue_t, TaskHandle_t, ASSERT_HITS,
 };
 
 /// Values the test application stores for the case under test, in the order it stored them.
@@ -648,4 +649,116 @@ fn std_queue_008_02_queue_delete() {
     let _guard = test_lock();
     run_in_task(delete_app);
     assert_eq!(recorded(), [1, 0x400, 0x401, 1, 1]);
+}
+
+fn same(found: QueueHandle_t, expected: QueueHandle_t) -> u32 {
+    u32::from(!found.is_null() && found == expected)
+}
+
+extern "C" fn waiting_selector(_arg: *mut c_void) {
+    let found = xQueueSelectFromSet(shared_queue(), portMAX_DELAY);
+    record(0x500 | receive_now(found));
+    loop {
+        vTaskDelay(portMAX_DELAY);
+    }
+}
+
+fn queue_set_app() {
+    // Inputs: a queue set that contains one member queue, and a separate queue that is not a set.
+    let set = xQueueCreateSet(3);
+    let member = xQueueCreate(2, 4);
+    let plain = xQueueCreate(1, 4);
+    // Step 1: add the member. Nothing is readable before the send.
+    record(xQueueAddToSet(member, set) as u32);
+    record(u32::from(xQueueSelectFromSet(set, 0).is_null()));
+    record(xQueueSend(member, item_in(&ITEM_A), 0) as u32);
+    // Step 2: select from the set and record the handle.
+    record(same(xQueueSelectFromSet(set, 0), member));
+    record(receive_now(member));
+    record(u32::from(xQueueSelectFromSet(set, 0).is_null()));
+
+    // Step 3: the queue that is not a set, holding data, is not reported as a selected member.
+    let _ = xQueueSend(plain, item_in(&ITEM_B), 0);
+    record(u32::from(xQueueSelectFromSet(plain, 0).is_null()));
+    let handle_sized = xQueueCreate(1, core::mem::size_of::<QueueHandle_t>() as u32);
+    let stored: QueueHandle_t = member;
+    let _ = xQueueSend(handle_sized, (&stored as *const QueueHandle_t).cast(), 0);
+    record(u32::from(xQueueSelectFromSet(handle_sized, 0).is_null()));
+    record(uxQueueMessagesWaiting(plain) + uxQueueMessagesWaiting(handle_sized));
+
+    // The set stays readable while the member contains data: two items, two selections.
+    let _ = xQueueSend(member, item_in(&ITEM_C), 0);
+    let _ = xQueueSend(member, item_in(&ITEM_D), 0);
+    record(same(xQueueSelectFromSet(set, 0), member));
+    record(receive_now(member));
+    record(same(xQueueSelectFromSet(set, 0), member));
+    record(receive_now(member));
+    record(u32::from(xQueueSelectFromSet(set, 0).is_null()));
+
+    // A semaphore member with data makes the set readable as well.
+    let sem = xSemaphoreCreateBinary();
+    record(xQueueAddToSet(sem, set) as u32);
+    record(xSemaphoreGive(sem) as u32);
+    record(same(xQueueSelectFromSet(set, 0), sem));
+    record(xSemaphoreTake(sem, 0) as u32);
+
+    // An empty set: the wait ends after the tick count given, with no member.
+    vTaskDelay(1);
+    let start = xTaskGetTickCount();
+    record(u32::from(xQueueSelectFromSet(set, 2).is_null()));
+    record(xTaskGetTickCount().wrapping_sub(start));
+
+    // Abnormal: a member that holds data, or that is already in a set, is not added.
+    record(u32::from(xQueueAddToSet(plain, set) == pdFAIL));
+    record(u32::from(xQueueAddToSet(member, set) == pdFAIL));
+
+    // A task that waits on the set is woken by a send to the member.
+    share_queue(set);
+    spawn(waiting_selector, c"std-select", 3);
+    record(xQueueSend(member, item_in(&ITEM_B), 0) as u32);
+
+    // A queue removed from the set no longer makes the set readable.
+    record(xQueueRemoveFromSet(member, set) as u32);
+    let _ = xQueueSend(member, item_in(&ITEM_A), 0);
+    record(u32::from(xQueueSelectFromSet(set, 0).is_null()));
+}
+
+/// STD-QUEUE-009: Queue set
+/// @relation(SRS-QUEUE-009)
+#[test]
+fn std_queue_009_queue_set() {
+    let _guard = test_lock();
+    run_in_task(queue_set_app);
+    let pass = pdPASS as u32;
+    assert_eq!(
+        recorded(),
+        [
+            pass,
+            1,
+            pass,
+            1,
+            ITEM_A,
+            1,
+            1,
+            1,
+            2,
+            1,
+            ITEM_C,
+            1,
+            ITEM_D,
+            1,
+            pass,
+            pass,
+            1,
+            pass,
+            1,
+            2,
+            1,
+            1,
+            0x500 | ITEM_B,
+            pass,
+            pass,
+            1
+        ]
+    );
 }
