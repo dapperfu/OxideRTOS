@@ -8,10 +8,10 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
-    configUSE_TIMERS, pdFALSE, pdPASS, set_preemption, test_lock, tmrCOMMAND_START_FROM_ISR, vPortSimulateInterruptEnter,
-    vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xTaskCreate,
-    xTaskGetCurrentTaskHandle, xTaskGetHandle, xTaskGetTickCountFromISR, xTimerCreate, xTimerGenericCommand,
-    xTimerStart, BaseType_t, TaskHandle_t, TimerHandle_t,
+    configUSE_TIMERS, pdFALSE, pdPASS, set_preemption, test_lock, tmrCOMMAND_START_FROM_ISR,
+    vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler,
+    xTaskCreate, xTaskGetCurrentTaskHandle, xTaskGetHandle, xTaskGetTickCountFromISR, xTimerCreate,
+    xTimerGenericCommand, xTimerStart, BaseType_t, TaskHandle_t, TimerHandle_t,
 };
 
 static TIMER: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
@@ -62,7 +62,13 @@ extern "C" fn interrupt_commander(_arg: *mut c_void) {
     vPortSimulateInterruptEnter();
     IN_INTERRUPT.store(true, Ordering::SeqCst);
     // xTimerStartFromISR in the reference expands to this generic command.
-    let code = xTimerGenericCommand(timer, tmrCOMMAND_START_FROM_ISR, xTaskGetTickCountFromISR(), &mut woken, 0);
+    let code = xTimerGenericCommand(
+        timer,
+        tmrCOMMAND_START_FROM_ISR,
+        xTaskGetTickCountFromISR(),
+        &mut woken,
+        0,
+    );
     CALLS_DURING_COMMAND.store(CALLS.load(Ordering::SeqCst), Ordering::SeqCst);
     IN_INTERRUPT.store(false, Ordering::SeqCst);
     vPortSimulateInterruptExit();
@@ -87,7 +93,13 @@ fn callback_from_task_command_runs_in_timer_service_task() {
     let _guard = test_lock();
     reset_marks();
     set_preemption(true);
-    let timer = xTimerCreate(c"t001".as_ptr(), 2, pdFALSE, core::ptr::null_mut(), Some(record_callback));
+    let timer = xTimerCreate(
+        c"t001".as_ptr(),
+        2,
+        pdFALSE,
+        core::ptr::null_mut(),
+        Some(record_callback),
+    );
     assert!(!timer.is_null());
     TIMER.store(timer, Ordering::SeqCst);
     spawn(task_commander, c"commander");
@@ -97,7 +109,11 @@ fn callback_from_task_command_runs_in_timer_service_task() {
     let commander = COMMANDER.load(Ordering::SeqCst);
     let service = SERVICE.load(Ordering::SeqCst);
     assert_eq!(CALLS.load(Ordering::SeqCst), 1, "callback ran once");
-    assert_eq!(CALLS_DURING_COMMAND.load(Ordering::SeqCst), 0, "callback did not run inside xTimerStart");
+    assert_eq!(
+        CALLS_DURING_COMMAND.load(Ordering::SeqCst),
+        0,
+        "callback did not run inside xTimerStart"
+    );
     assert!(!service.is_null(), "timer service task exists");
     assert!(!callback_task.is_null());
     assert_ne!(callback_task, commander, "callback not in commanding task");
@@ -109,7 +125,13 @@ fn callback_from_interrupt_command_runs_in_timer_service_task_after_interrupt() 
     let _guard = test_lock();
     reset_marks();
     set_preemption(true);
-    let timer = xTimerCreate(c"t001i".as_ptr(), 2, pdFALSE, core::ptr::null_mut(), Some(record_callback));
+    let timer = xTimerCreate(
+        c"t001i".as_ptr(),
+        2,
+        pdFALSE,
+        core::ptr::null_mut(),
+        Some(record_callback),
+    );
     assert!(!timer.is_null());
     TIMER.store(timer, Ordering::SeqCst);
     spawn(interrupt_commander, c"isr-cmd");
@@ -120,8 +142,15 @@ fn callback_from_interrupt_command_runs_in_timer_service_task_after_interrupt() 
     let service = SERVICE.load(Ordering::SeqCst);
     assert_eq!(ISR_RESULT.load(Ordering::SeqCst), pdPASS as u32);
     assert_eq!(CALLS.load(Ordering::SeqCst), 1, "callback ran once");
-    assert_eq!(CALLS_DURING_COMMAND.load(Ordering::SeqCst), 0, "callback did not run inside the interrupt");
-    assert!(!CALLBACK_IN_INTERRUPT.load(Ordering::SeqCst), "callback ran after the interrupt returned");
+    assert_eq!(
+        CALLS_DURING_COMMAND.load(Ordering::SeqCst),
+        0,
+        "callback did not run inside the interrupt"
+    );
+    assert!(
+        !CALLBACK_IN_INTERRUPT.load(Ordering::SeqCst),
+        "callback ran after the interrupt returned"
+    );
     assert!(!service.is_null());
     assert_ne!(callback_task, commander, "callback not in interrupted task");
     assert_eq!(callback_task, service, "callback in timer service task");
