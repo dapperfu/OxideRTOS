@@ -191,3 +191,85 @@ fn std_tmr_001_callback_runs_on_the_timer_task() {
     assert_eq!(EDGE_TASK[1].load(SEQ), timer_task);
     assert!(edge_tick(1, 0) > note(2));
 }
+
+/// STD-TMR-002: Timer creation
+/// @relation(SRS-TMR-002)
+#[test]
+fn std_tmr_002_timer_creation() {
+    let _guard = test_lock();
+    clear_records();
+    let storage_auto = Box::leak(Box::new(oxide_rtos::StaticTimer_t { bytes: [0; 256] }));
+    let storage_once = Box::leak(Box::new(oxide_rtos::StaticTimer_t { bytes: [0; 256] }));
+
+    let dynamic_auto = xTimerCreate(c"dyn-auto".as_ptr(), 10, pdTRUE, ptr::null_mut(), Some(pin_callback));
+    let dynamic_once = xTimerCreate(c"dyn-once".as_ptr(), 10, pdFALSE, ptr::null_mut(), Some(pin_callback));
+
+    let hook_before = oxide_rtos::MALLOC_FAIL_HITS.load(SEQ);
+    let heap_before = oxide_rtos::xPortGetFreeHeapSize();
+    let static_auto = oxide_rtos::xTimerCreateStatic(
+        c"st-auto".as_ptr(),
+        10,
+        pdTRUE,
+        ptr::null_mut(),
+        Some(pin_callback),
+        storage_auto,
+    );
+    let static_once = oxide_rtos::xTimerCreateStatic(
+        c"st-once".as_ptr(),
+        10,
+        pdFALSE,
+        ptr::null_mut(),
+        Some(pin_callback),
+        storage_once,
+    );
+    let hook_after = oxide_rtos::MALLOC_FAIL_HITS.load(SEQ);
+    let heap_after = oxide_rtos::xPortGetFreeHeapSize();
+
+    // Every handle is non-null.
+    assert!(!dynamic_auto.is_null());
+    assert!(!dynamic_once.is_null());
+    assert!(!static_auto.is_null());
+    assert!(!static_once.is_null());
+    assert_ne!(dynamic_auto, dynamic_once);
+    assert_ne!(static_auto, static_once);
+    // The static calls do not run the malloc-failed hook and do not use the heap.
+    assert_eq!(hook_after, hook_before);
+    assert_eq!(heap_after, heap_before);
+}
+
+/// STD-TMR-002: Timer creation
+/// @relation(SRS-TMR-002)
+///
+/// Abnormal input: a creation that cannot get memory returns a null handle.
+#[test]
+fn std_tmr_002_failed_creation_returns_a_null_handle() {
+    let _guard = test_lock();
+    clear_records();
+    // Fill the heap so that no block large enough for a timer is left.
+    for size in [4096usize, 256, 16] {
+        for _ in 0..8192 {
+            if oxide_rtos::pvPortMalloc(size).is_null() {
+                break;
+            }
+        }
+    }
+    let hook_before = oxide_rtos::MALLOC_FAIL_HITS.load(SEQ);
+    let auto = xTimerCreate(c"none".as_ptr(), 10, pdTRUE, ptr::null_mut(), Some(pin_callback));
+    let once = xTimerCreate(c"none".as_ptr(), 10, pdFALSE, ptr::null_mut(), Some(pin_callback));
+    assert!(auto.is_null());
+    assert!(once.is_null());
+    assert_eq!(oxide_rtos::MALLOC_FAIL_HITS.load(SEQ), hook_before + 2);
+
+    // Static creation does not need the heap, so it still succeeds.
+    let storage = Box::leak(Box::new(oxide_rtos::StaticTimer_t { bytes: [0; 256] }));
+    let fixed = oxide_rtos::xTimerCreateStatic(
+        c"fixed".as_ptr(),
+        10,
+        pdFALSE,
+        ptr::null_mut(),
+        Some(pin_callback),
+        storage,
+    );
+    assert!(!fixed.is_null());
+    assert_eq!(oxide_rtos::MALLOC_FAIL_HITS.load(SEQ), hook_before + 2);
+}

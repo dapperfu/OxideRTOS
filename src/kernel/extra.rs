@@ -71,6 +71,7 @@ pub(super) struct Stream {
     live: bool,
 }
 
+/// @relation(SRS-TMR-002)
 #[repr(C, align(16))]
 pub(super) struct Timer {
     name: [u8; 16],
@@ -98,6 +99,7 @@ pub(super) struct TimerCmd {
 const _: () = assert!(core::mem::size_of::<TimerCmd>() <= 64);
 const _: () = assert!(core::mem::size_of::<EventGroup>() <= core::mem::size_of::<StaticEventGroup_t>());
 const _: () = assert!(core::mem::size_of::<Stream>() <= core::mem::size_of::<StaticStreamBuffer_t>());
+/// @relation(SRS-TMR-002)
 const _: () = assert!(core::mem::size_of::<Timer>() <= core::mem::size_of::<StaticTimer_t>());
 
 /// @relation(SRS-TMR-001)
@@ -680,6 +682,7 @@ fn blank_stream(message: bool, cap: usize, trigger: usize) -> Stream {
     }
 }
 
+/// @relation(SRS-TMR-002)
 fn blank_timer() -> Timer {
     Timer {
         name: [0; 16],
@@ -933,6 +936,7 @@ fn place_event(raw: *mut EventGroup, static_alloc: bool) -> EventGroupHandle_t {
     raw.cast()
 }
 
+/// @relation(SRS-TMR-002)
 fn place_timer(
     raw: *mut Timer,
     name: *const c_char,
@@ -1970,7 +1974,7 @@ pub extern "C" fn vStreamBufferDelete(stream: StreamBufferHandle_t) {
     });
 }
 
-/// @relation(SRS-TMR-001)
+/// @relation(SRS-TMR-002)
 ///
 /// Create a software timer. The timer is dormant until a start command is processed.
 ///
@@ -2002,7 +2006,7 @@ pub extern "C" fn xTimerCreate(
     handle
 }
 
-/// @relation(SRS-TMR-001)
+/// @relation(SRS-TMR-002)
 ///
 /// Create a software timer in caller storage.
 ///
