@@ -433,7 +433,7 @@ pub extern "C" fn xQueueReset(queue: QueueHandle_t) -> BaseType_t {
     code
 }
 
-/// @relation(SRS-QUEUE-008)
+/// @relation(LLR-QUEUE-008-02)
 ///
 /// Delete a queue and wake tasks blocked on it.
 ///

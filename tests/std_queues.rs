@@ -6,12 +6,12 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use oxide_rtos::{
-    errQUEUE_EMPTY, errQUEUE_FULL, pdFAIL, pdPASS, portMAX_DELAY, pvPortMalloc, queueSEND_TO_BACK, test_lock,
-    uxQueueMessagesWaiting, uxQueueSpacesAvailable, vPortSimulateInterruptEnter, vPortSimulateInterruptExit,
-    vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xQueueAddToSet, xQueueCreate, xQueueCreateSet,
-    xQueueCreateStatic, xQueueGenericSendFromISR, xQueueOverwrite, xQueuePeek, xQueueReceive, xQueueReceiveFromISR,
-    xQueueReset, xQueueSend, xQueueSendToBack, xQueueSendToFront, xTaskCreate, xTaskGetTickCount, QueueHandle_t,
-    StaticQueue_t, TaskHandle_t, ASSERT_HITS,
+    eTaskGetState, eTaskState, errQUEUE_EMPTY, errQUEUE_FULL, pdFAIL, pdPASS, portMAX_DELAY, pvPortMalloc,
+    queueSEND_TO_BACK, test_lock, uxQueueMessagesWaiting, uxQueueSpacesAvailable, vPortSimulateInterruptEnter,
+    vPortSimulateInterruptExit, vQueueDelete, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xPortGetFreeHeapSize,
+    xQueueAddToSet, xQueueCreate, xQueueCreateSet, xQueueCreateStatic, xQueueGenericSendFromISR, xQueueOverwrite,
+    xQueuePeek, xQueueReceive, xQueueReceiveFromISR, xQueueReset, xQueueSend, xQueueSendToBack, xQueueSendToFront,
+    xTaskCreate, xTaskGetTickCount, QueueHandle_t, StaticQueue_t, TaskHandle_t, ASSERT_HITS,
 };
 
 /// Values the test application stores for the case under test, in the order it stored them.
@@ -608,4 +608,44 @@ fn std_queue_008_01_queue_reset() {
             ITEM_C
         ]
     );
+}
+
+extern "C" fn blocked_receiver(_arg: *mut c_void) {
+    let mut out = 0u32;
+    let _ = xQueueReceive(shared_queue(), item_out(&mut out), portMAX_DELAY);
+    // The stand-in for the blocked task pin: this line runs only after the task leaves the receive.
+    record(0x400);
+    loop {
+        vTaskDelay(portMAX_DELAY);
+    }
+}
+
+fn delete_app() {
+    // Step 1: block a task on the empty queue.
+    let mut object = blank_queue();
+    let mut storage = [0u8; 4];
+    let queue = xQueueCreateStatic(1, 4, storage.as_mut_ptr(), &mut object);
+    share_queue(queue);
+    let waiter = spawn(blocked_receiver, c"std-block", 3);
+    record(u32::from(eTaskGetState(waiter) == eTaskState::eBlocked));
+    // Step 2: delete the queue. The handle is not used after this call.
+    vQueueDelete(queue);
+    share_queue(core::ptr::null_mut());
+    record(0x401);
+
+    // A queue from the heap gives its memory back when it is deleted.
+    let before = xPortGetFreeHeapSize();
+    let dynamic = xQueueCreate(4, 4);
+    record(u32::from(!dynamic.is_null() && xPortGetFreeHeapSize() < before));
+    vQueueDelete(dynamic);
+    record(u32::from(xPortGetFreeHeapSize() == before));
+}
+
+/// STD-QUEUE-008-02: Queue delete
+/// @relation(LLR-QUEUE-008-02)
+#[test]
+fn std_queue_008_02_queue_delete() {
+    let _guard = test_lock();
+    run_in_task(delete_app);
+    assert_eq!(recorded(), [1, 0x400, 0x401, 1, 1]);
 }
