@@ -36,5 +36,5 @@ Do **not** edit `reqs/`.
 ## TODO
 
 1. [x] Save this plan to the `plans/` folder
-2. [ ] Write `plans/project-status-done-and-remaining.md`
-3. [ ] Commit plan artifacts as no-requirement commits and push if a remote exists
+2. [x] Write `plans/project-status-done-and-remaining.md`
+3. [x] Commit plan artifacts as no-requirement commits and push if a remote exists
