@@ -23,6 +23,8 @@ TimerHandle_t xTimerCreate(const char *pcTimerName, TickType_t xTimerPeriodInTic
 TimerHandle_t xTimerCreateStatic(const char *pcTimerName, TickType_t xTimerPeriodInTicks, BaseType_t xAutoReload, void *pvTimerID, TimerCallbackFunction_t pxCallbackFunction, StaticTimer_t *pxTimerBuffer);
 BaseType_t xTimerGenericCommand(TimerHandle_t xTimer, BaseType_t xCommandID, TickType_t xOptionalValue, BaseType_t *pxHigherPriorityTaskWoken, TickType_t xTicksToWait);
 BaseType_t xTimerStart(TimerHandle_t xTimer, TickType_t xTicksToWait);
+/* @relation(LLR-TMR-003-01) */
+BaseType_t xTimerStartFromISR(TimerHandle_t xTimer, BaseType_t *pxHigherPriorityTaskWoken);
 BaseType_t xTimerStop(TimerHandle_t xTimer, TickType_t xTicksToWait);
 BaseType_t xTimerReset(TimerHandle_t xTimer, TickType_t xTicksToWait);
 BaseType_t xTimerChangePeriod(TimerHandle_t xTimer, TickType_t xNewPeriod, TickType_t xTicksToWait);

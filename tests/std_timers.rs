@@ -273,3 +273,91 @@ fn std_tmr_002_failed_creation_returns_a_null_handle() {
     assert!(!fixed.is_null());
     assert_eq!(oxide_rtos::MALLOC_FAIL_HITS.load(SEQ), hook_before + 2);
 }
+
+const TMR_003_01_PERIOD: TickType_t = 5;
+
+extern "C" fn tmr_003_01_app(_arg: *mut c_void) {
+    // Step 1: the start was issued before the scheduler started. Capture the callback.
+    vTaskDelay(TMR_003_01_PERIOD + 2);
+    NOTES[0].store(edges(0), SEQ);
+    // Step 2: start from a task.
+    NOTES[1].store(xTaskGetTickCount(), SEQ);
+    CODES[1].store(xTimerStart(timer(0), 0), SEQ);
+    vTaskDelay(TMR_003_01_PERIOD - 1);
+    NOTES[2].store(edges(0), SEQ);
+    vTaskDelay(3);
+    NOTES[3].store(edges(0), SEQ);
+    // Interrupt Context is an applicable state: start from an interrupt.
+    let mut woken: BaseType_t = pdFALSE;
+    vPortSimulateInterruptEnter();
+    CODES[2].store(oxide_rtos::xTimerStartFromISR(timer(0), &mut woken), SEQ);
+    vPortSimulateInterruptExit();
+    NOTES[4].store(xTaskGetTickCount(), SEQ);
+    vTaskDelay(TMR_003_01_PERIOD + 2);
+    vTaskEndScheduler();
+}
+
+/// STD-TMR-003-01: Start a timer
+/// @relation(LLR-TMR-003-01)
+#[test]
+fn std_tmr_003_01_start_a_timer() {
+    let _guard = test_lock();
+    clear_records();
+    create(0, TMR_003_01_PERIOD, pdFALSE);
+    spawn(Some(tmr_003_01_app), c"app", 1);
+
+    // Step 1: start before the scheduler starts. The command queue has room.
+    assert_eq!(xTimerStart(timer(0), 0), pdPASS);
+    assert_eq!(edges(0), 0);
+    vTaskStartScheduler();
+
+    // The callback came only after the scheduler was running, one period after tick 0,
+    // which is when the queued start took effect.
+    assert_eq!(note(0), 1);
+    assert_eq!(edge_tick(0, 0), TMR_003_01_PERIOD);
+
+    // Step 2: the start from a task returned pdPASS and its callback is one period later.
+    assert_eq!(code(1), pdPASS);
+    assert_eq!(note(2), 1);
+    assert_eq!(note(3), 2);
+    assert_eq!(edge_tick(0, 1), note(1) + TMR_003_01_PERIOD);
+
+    // The start from an interrupt returned pdPASS and its callback is one period later.
+    assert_eq!(code(2), pdPASS);
+    assert_eq!(edges(0), 3);
+    assert_eq!(edge_tick(0, 2), note(4) + TMR_003_01_PERIOD);
+}
+
+extern "C" fn tmr_003_01_full_queue_app(_arg: *mut c_void) {
+    vTaskDelay(2 * TMR_003_01_PERIOD + 2);
+    vTaskEndScheduler();
+}
+
+/// STD-TMR-003-01: Start a timer
+/// @relation(LLR-TMR-003-01)
+///
+/// Boundary and abnormal inputs: the command queue has no room, and the handle is null.
+#[test]
+fn std_tmr_003_01_start_without_room_in_the_command_queue() {
+    let _guard = test_lock();
+    clear_records();
+    create(0, TMR_003_01_PERIOD, pdFALSE);
+    spawn(Some(tmr_003_01_full_queue_app), c"app", 1);
+    let asserts_before = oxide_rtos::ASSERT_HITS.load(SEQ);
+
+    // Before the scheduler starts nothing empties the queue: it has room for its length only.
+    for _ in 0..oxide_rtos::config::configTIMER_QUEUE_LENGTH {
+        assert_eq!(xTimerStart(timer(0), 0), pdPASS);
+    }
+    assert_eq!(xTimerStart(timer(0), 0), oxide_rtos::pdFAIL);
+    // A block time is not used before the scheduler starts.
+    assert_eq!(xTimerStart(timer(0), 5), oxide_rtos::pdFAIL);
+    assert_eq!(xTimerStart(ptr::null_mut(), 0), oxide_rtos::pdFAIL);
+    assert_eq!(oxide_rtos::ASSERT_HITS.load(SEQ), asserts_before);
+    assert_eq!(edges(0), 0);
+
+    vTaskStartScheduler();
+    // The queued starts took effect at tick 0: one callback, one period later.
+    assert_eq!(edges(0), 1);
+    assert_eq!(edge_tick(0, 0), TMR_003_01_PERIOD);
+}
