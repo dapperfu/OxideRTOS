@@ -23,6 +23,7 @@
 #define configUSE_TASK_NOTIFICATIONS 1
 #define configTASK_NOTIFICATION_ARRAY_ENTRIES 1
 #define configUSE_16_BIT_TICKS 0
+/* @relation(SRS-ADP-002) */
 #define configNUMBER_OF_CORES 1
 #define configUSE_IDLE_HOOK 1
 #define configUSE_TICK_HOOK 1

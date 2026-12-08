@@ -41,6 +41,8 @@ pub const configTASK_NOTIFICATION_ARRAY_ENTRIES: usize = 1;
 /// Tick width. Zero selects a 32-bit tick.
 pub const configUSE_16_BIT_TICKS: u32 = 0;
 /// Qualified configuration is one core.
+///
+/// @relation(SRS-ADP-002)
 pub const configNUMBER_OF_CORES: u32 = 1;
 /// Idle hook is enabled.
 pub const configUSE_IDLE_HOOK: u32 = 1;
