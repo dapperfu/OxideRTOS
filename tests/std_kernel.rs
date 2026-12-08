@@ -10,9 +10,11 @@
 use core::ffi::{c_char, c_void, CStr};
 use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
-    pdFALSE, pdPASS, pdTRUE, taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS, test_lock, vTaskEndScheduler,
-    vTaskEnterCritical, vTaskExitCritical, vTaskResume, vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll,
-    xPortSysTickHandler, xTaskCreate, xTaskGetTickCount, xTaskResumeAll, TaskHandle_t, UBaseType_t, TICK_HITS,
+    configUSE_TIMERS, pdFALSE, pdPASS, pdTRUE, set_preemption, taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS,
+    test_lock, uxTaskGetNumberOfTasks, vTaskDelay, vTaskEndScheduler, vTaskEnterCritical, vTaskExitCritical,
+    vTaskResume, vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll, xPortSysTickHandler, xTaskCreate,
+    xTaskGetCurrentTaskHandle, xTaskGetIdleTaskHandle, xTaskGetTickCount, xTaskResumeAll, TaskHandle_t, UBaseType_t,
+    IDLE_HITS, TICK_HITS,
 };
 
 const SLOTS: usize = 16;
@@ -64,6 +66,10 @@ fn raise_interrupt(count: u32) {
     for _ in 0..count {
         xPortSysTickHandler();
     }
+}
+
+fn idle_hits() -> u32 {
+    IDLE_HITS.load(Ordering::SeqCst)
 }
 
 fn tick_hits() -> u32 {
@@ -271,4 +277,64 @@ fn std_krn_003_suspend_and_resume_scheduling() {
     // With no higher-priority task ready the return is pdFALSE.
     assert_eq!(recorded(8), pdFALSE as u32);
     assert_eq!(recorded(9), 2);
+}
+
+extern "C" fn idle_observer_task(_arg: *mut c_void) {
+    // The idle task exists once the scheduler has started.
+    let idle = xTaskGetIdleTaskHandle();
+    record(0, u32::from(!idle.is_null() && idle != xTaskGetCurrentTaskHandle()));
+    record(1, uxTaskGetNumberOfTasks() as u32);
+
+    // Step 1: block every application task and capture the idle hook.
+    let hits = idle_hits();
+    vTaskDelay(5);
+    record(2, u32::from(idle_hits() != hits));
+
+    // Step 2: a higher-priority task is ready and spins. Capture again.
+    let hits = idle_hits();
+    let mut spins = 0;
+    for _ in 0..50 {
+        raise_interrupt(1);
+        spins += 1;
+    }
+    record(3, spins);
+    record(4, idle_hits().wrapping_sub(hits));
+    vTaskEndScheduler();
+}
+
+fn check_idle_task_case() {
+    assert_eq!(uxTaskGetNumberOfTasks(), 0);
+    spawn(idle_observer_task, c"app", 1);
+    assert_eq!(uxTaskGetNumberOfTasks(), 1);
+    vTaskStartScheduler();
+    // The scheduler start created the idle task (and the timer task when timers are on).
+    assert_eq!(recorded(0), 1);
+    assert_eq!(recorded(1), 2 + configUSE_TIMERS);
+    // First run: the idle-hook pin toggles while no application task is ready.
+    assert_eq!(recorded(2), 1);
+    // Second run: the task pin stays high and the idle-hook pin stays low.
+    assert_eq!(recorded(3), 50);
+    assert_eq!(recorded(4), 0);
+}
+
+/// STD-KRN-004: Idle task
+/// @relation(SRS-KRN-004)
+#[test]
+fn std_krn_004_idle_task() {
+    let _guard = test_lock();
+    clear_records();
+    check_idle_task_case();
+}
+
+/// STD-KRN-004: Idle task
+/// @relation(SRS-KRN-004)
+///
+/// The same case with configUSE_PREEMPTION at 0: the idle task gives the processor back
+/// when the application task is ready again.
+#[test]
+fn std_krn_004_idle_task_without_preemption() {
+    let _guard = test_lock();
+    clear_records();
+    set_preemption(false);
+    check_idle_task_case();
 }
