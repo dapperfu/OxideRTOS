@@ -397,11 +397,14 @@ fn finite_wake(k: &Kernel, wait: TickType_t) -> Option<u32> {
 
 /// @relation(SRS-SEM-003)
 /// @relation(SRS-SEM-005)
+/// @relation(SRS-SEM-006)
 fn mutex_give(k: &mut Kernel, queue: *mut Queue) -> Step {
     let current = k.current;
     unsafe {
         if (*queue).holder != current || current.is_null() {
-            k.asserts_fire();
+            if (*queue).kind != Q_RECURSIVE {
+                k.asserts_fire();
+            }
             return Step::Done(pdFAIL);
         }
         if (*queue).kind == Q_RECURSIVE && (*queue).recurse > 0 {
@@ -430,6 +433,7 @@ fn mutex_give(k: &mut Kernel, queue: *mut Queue) -> Step {
 }
 
 /// @relation(SRS-SEM-003)
+/// @relation(SRS-SEM-006)
 fn mutex_take(k: &mut Kernel, queue: *mut Queue, wait: TickType_t) -> Step {
     let current = k.current;
     if current.is_null() {

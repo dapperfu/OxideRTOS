@@ -33,7 +33,9 @@ SemaphoreHandle_t xSemaphoreCreateRecursiveMutexStatic(StaticQueue_t *pxMutexBuf
 BaseType_t xSemaphoreTake(SemaphoreHandle_t xSemaphore, TickType_t xTicksToWait);
 /* @relation(SRS-SEM-003) */
 BaseType_t xSemaphoreGive(SemaphoreHandle_t xSemaphore);
+/* @relation(SRS-SEM-006) */
 BaseType_t xSemaphoreTakeRecursive(SemaphoreHandle_t xMutex, TickType_t xTicksToWait);
+/* @relation(SRS-SEM-006) */
 BaseType_t xSemaphoreGiveRecursive(SemaphoreHandle_t xMutex);
 /* @relation(SRS-SEM-005) */
 BaseType_t xSemaphoreGiveFromISR(SemaphoreHandle_t xSemaphore, BaseType_t *pxHigherPriorityTaskWoken);

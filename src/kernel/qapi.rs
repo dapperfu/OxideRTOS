@@ -756,7 +756,7 @@ pub extern "C" fn xSemaphoreGive(sem: SemaphoreHandle_t) -> BaseType_t {
     xQueueGenericSend(sem, ptr::null(), 0, queueSEND_TO_BACK)
 }
 
-/// @relation(SRS-SEM-004)
+/// @relation(SRS-SEM-006)
 ///
 /// Take a recursive mutex. The holder may take it again.
 ///
@@ -771,7 +771,7 @@ pub extern "C" fn xSemaphoreTakeRecursive(mutex: SemaphoreHandle_t, wait: TickTy
     xSemaphoreTake(mutex, wait)
 }
 
-/// @relation(SRS-SEM-004)
+/// @relation(SRS-SEM-006)
 ///
 /// Give one nested take of a recursive mutex.
 ///

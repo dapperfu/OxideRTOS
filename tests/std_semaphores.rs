@@ -708,3 +708,98 @@ fn std_sem_005_mutex_give_only_by_the_owner() {
     );
     assert_eq!(get(15), 0, "the interrupt gives do not block");
 }
+
+extern "C" fn sem_006_other(_arg: *mut c_void) {
+    let _ = xSemaphoreTake(aux(), portMAX_DELAY);
+    let asserts = ASSERT_HITS.load(Ordering::SeqCst);
+    put(0, i64::from(xSemaphoreTakeRecursive(sem(), 0)));
+    put(1, i64::from(xSemaphoreGiveRecursive(sem())));
+    put(2, i64::from(ASSERT_HITS.load(Ordering::SeqCst).wrapping_sub(asserts)));
+    put(3, i64::from(xSemaphoreTakeRecursive(sem(), portMAX_DELAY)));
+    mark(4);
+    put(5, i64::from(xSemaphoreGiveRecursive(sem())));
+    put(6, i64::from(xSemaphoreGiveRecursive(sem())));
+    vTaskSuspend(core::ptr::null_mut());
+}
+
+extern "C" fn sem_006_owner(_arg: *mut c_void) {
+    put(7, i64::from(xSemaphoreTakeRecursive(sem(), 0)));
+    put(8, i64::from(xSemaphoreTakeRecursive(sem(), 0)));
+    let _ = xSemaphoreGive(aux());
+    put(9, i64::from(xSemaphoreGiveRecursive(sem())));
+    put(10, blocked(peer()));
+    put(11, get(3));
+    mark(12);
+    put(13, i64::from(xSemaphoreGiveRecursive(sem())));
+    mark(14);
+    vTaskEndScheduler();
+}
+
+/// STD-SEM-006: Recursive mutex nesting
+/// @relation(SRS-SEM-006)
+#[test]
+fn std_sem_006_recursive_mutex_nesting() {
+    let _guard = test_lock();
+    clear_results();
+    SEM.store(xSemaphoreCreateRecursiveMutex(), Ordering::SeqCst);
+    AUX.store(xSemaphoreCreateBinary(), Ordering::SeqCst);
+    assert!(!sem().is_null() && !aux().is_null());
+    PEER.store(spawn(sem_006_other, c"other", 2), Ordering::SeqCst);
+    spawn(sem_006_owner, c"owner", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(7), i64::from(pdPASS), "the owner takes the mutex");
+    assert_eq!(get(8), i64::from(pdPASS), "the owner takes the mutex a second time");
+    assert_eq!(get(0), i64::from(pdFAIL), "a non-owner take returns the failure result");
+    assert_eq!(get(1), i64::from(pdFAIL), "a non-owner give returns the failure result");
+    assert_eq!(get(2), 0, "a non-owner recursive give does not run the assertion hook");
+    assert_eq!(get(9), i64::from(pdPASS), "the first give passes");
+    assert_eq!(get(10), 1, "the other task is still blocked after one give");
+    assert_eq!(get(11), UNSET, "the other take has not returned after one give");
+    assert_eq!(get(13), i64::from(pdPASS), "the second give passes");
+    assert_eq!(get(3), i64::from(pdPASS), "the other task takes the mutex");
+    assert!(
+        get(12) < get(4) && get(4) < get(14),
+        "the other task runs on the second give"
+    );
+    assert_eq!(get(5), i64::from(pdPASS), "the new owner gives the mutex");
+    assert_eq!(get(6), i64::from(pdFAIL), "a give without a matching take fails");
+}
+
+extern "C" fn sem_006_woken_owner(_arg: *mut c_void) {
+    put(0, i64::from(xSemaphoreTake(aux(), portMAX_DELAY)));
+    put(1, i64::from(xSemaphoreTakeRecursive(sem(), 0)));
+    put(2, i64::from(xSemaphoreTakeRecursive(sem(), 0)));
+    put(3, i64::from(xSemaphoreTakeRecursive(sem(), 0)));
+    put(4, i64::from(xSemaphoreGiveRecursive(sem())));
+    put(5, i64::from(xSemaphoreGiveRecursive(sem())));
+    put(6, i64::from(xSemaphoreGiveRecursive(sem())));
+    put(7, i64::from(xSemaphoreGiveRecursive(sem())));
+    vTaskEndScheduler();
+}
+
+extern "C" fn sem_006_waker(_arg: *mut c_void) {
+    let _ = xSemaphoreGive(aux());
+}
+
+/// STD-SEM-006: Recursive mutex nesting (the count of takes, also after an earlier blocked take)
+/// @relation(SRS-SEM-006)
+#[test]
+fn std_sem_006_recursive_mutex_counts_every_nested_take() {
+    let _guard = test_lock();
+    clear_results();
+    let mut storage = StaticQueue_t { bytes: [0; 768] };
+    SEM.store(xSemaphoreCreateRecursiveMutexStatic(&mut storage), Ordering::SeqCst);
+    AUX.store(xSemaphoreCreateBinary(), Ordering::SeqCst);
+    assert!(!sem().is_null() && !aux().is_null());
+    spawn(sem_006_woken_owner, c"owner", 2);
+    spawn(sem_006_waker, c"waker", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(0), i64::from(pdPASS));
+    assert_eq!(get(1), i64::from(pdPASS), "the first take passes");
+    assert_eq!(get(2), i64::from(pdPASS), "the second take passes");
+    assert_eq!(get(3), i64::from(pdPASS), "the third take passes");
+    assert_eq!(get(4), i64::from(pdPASS), "the first give passes");
+    assert_eq!(get(5), i64::from(pdPASS), "the second give passes");
+    assert_eq!(get(6), i64::from(pdPASS), "the third give passes");
+    assert_eq!(get(7), i64::from(pdFAIL), "the mutex was released by the third give");
+}
