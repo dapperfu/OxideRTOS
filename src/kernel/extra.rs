@@ -45,6 +45,7 @@ pub const tmrCOMMAND_STOP_FROM_ISR: BaseType_t = 8;
 /// @relation(LLR-TMR-003-04)
 pub const tmrCOMMAND_CHANGE_PERIOD_FROM_ISR: BaseType_t = 9;
 
+/// @relation(SRS-EVT-001)
 #[repr(C, align(16))]
 pub(super) struct EventGroup {
     bits: u32,
@@ -105,6 +106,7 @@ pub(super) struct TimerCmd {
 }
 
 const _: () = assert!(core::mem::size_of::<TimerCmd>() <= 64);
+/// @relation(SRS-EVT-001)
 const _: () = assert!(core::mem::size_of::<EventGroup>() <= core::mem::size_of::<StaticEventGroup_t>());
 const _: () = assert!(core::mem::size_of::<Stream>() <= core::mem::size_of::<StaticStreamBuffer_t>());
 /// @relation(SRS-TMR-002)
@@ -660,6 +662,7 @@ fn stream_recv_step(
     (Step::Blocked, 0)
 }
 
+/// @relation(SRS-EVT-001)
 fn blank_event() -> EventGroup {
     EventGroup {
         bits: 0,
@@ -956,6 +959,7 @@ fn run_fire(fire: Option<Fire>) {
     }
 }
 
+/// @relation(SRS-EVT-001)
 fn place_event(raw: *mut EventGroup, static_alloc: bool) -> EventGroupHandle_t {
     unsafe {
         ptr::write(raw, blank_event());

@@ -312,6 +312,8 @@ pub struct StaticQueue_t {
     pub bytes: [u8; 768],
 }
 
+/// @relation(SRS-EVT-001)
+///
 /// Opaque bytes the caller supplies as an event-group control block.
 #[repr(C, align(16))]
 pub struct StaticEventGroup_t {
