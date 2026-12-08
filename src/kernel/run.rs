@@ -25,6 +25,7 @@ unsafe impl Sync for Slot {}
 static KERNEL: Slot = Slot(UnsafeCell::new(Kernel::empty()));
 static READY: AtomicBool = AtomicBool::new(false);
 static PENDING_ASSERT: AtomicBool = AtomicBool::new(false);
+/// @relation(LLR-KRN-006-01)
 static OVERFLOW: AtomicPtr<Task> = AtomicPtr::new(ptr::null_mut());
 /// @relation(SRS-STATE-002)
 #[cfg(feature = "test-hooks")]
@@ -70,6 +71,7 @@ pub(super) fn reschedule() {
     }
 }
 
+/// @relation(LLR-KRN-006-01)
 fn report_overflow() {
     let task = OVERFLOW.swap(ptr::null_mut(), Ordering::SeqCst);
     if !task.is_null() {
@@ -88,9 +90,6 @@ impl Kernel {
         if next.is_null() {
             return None;
         }
-        if self.overflowed(next) {
-            OVERFLOW.store(next, Ordering::SeqCst);
-        }
         let current = self.current;
         if !current.is_null() && unsafe { (*current).on_ready && (*current).phase == Phase::Running } {
             let higher = unsafe { (*next).eff_prio > (*current).eff_prio };
@@ -98,6 +97,9 @@ impl Kernel {
                 self.yield_pending = false;
                 return None;
             }
+        }
+        if self.overflowed(current) {
+            OVERFLOW.store(current, Ordering::SeqCst);
         }
         let old = if current.is_null() {
             &raw mut self.sched_sp
@@ -117,6 +119,7 @@ impl Kernel {
         Some((old, new))
     }
 
+    /// @relation(LLR-KRN-006-01)
     fn overflowed(&self, task: *mut Task) -> bool {
         if configCHECK_FOR_STACK_OVERFLOW < 2 || task.is_null() {
             return false;
@@ -1403,10 +1406,12 @@ fn call_assert_hook() {
 }
 
 #[cfg(feature = "default-hooks")]
+/// @relation(LLR-KRN-006-01)
 fn call_overflow_hook(task: TaskHandle_t, name: *mut c_char) {
     crate::hooks::vApplicationStackOverflowHook(task, name);
 }
 #[cfg(not(feature = "default-hooks"))]
+/// @relation(LLR-KRN-006-01)
 fn call_overflow_hook(task: TaskHandle_t, name: *mut c_char) {
     unsafe { vApplicationStackOverflowHook(task, name) }
 }
@@ -1459,6 +1464,7 @@ extern "C" {
     fn vApplicationTickHook();
     fn vApplicationMallocFailedHook();
     fn vApplicationAssertHook();
+    /// @relation(LLR-KRN-006-01)
     fn vApplicationStackOverflowHook(task: TaskHandle_t, name: *mut c_char);
     /// @relation(SRS-KRN-004)
     fn vApplicationGetIdleTaskMemory(tcb: *mut *mut StaticTask_t, stack: *mut *mut StackType_t, words: *mut u32);

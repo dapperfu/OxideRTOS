@@ -7,14 +7,16 @@
 //! atomics instead. The toggling interrupt of a case is the tick source, entered through
 //! `xPortSysTickHandler`.
 
+use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_void, CStr};
 use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
-    configUSE_TIMERS, pdFALSE, pdPASS, pdTRUE, set_preemption, taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS,
-    test_lock, uxTaskGetNumberOfTasks, vTaskDelay, vTaskEndScheduler, vTaskEnterCritical, vTaskExitCritical,
-    vTaskResume, vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll, xPortSysTickHandler, xTaskCreate,
-    xTaskGetCurrentTaskHandle, xTaskGetIdleTaskHandle, xTaskGetTickCount, xTaskResumeAll, xTimerCreate, xTimerStart,
-    TaskHandle_t, TimerHandle_t, UBaseType_t, IDLE_HITS, TICK_HITS,
+    configCHECK_FOR_STACK_OVERFLOW, configUSE_TIMERS, pdFALSE, pdPASS, pdTRUE, set_preemption, taskDISABLE_INTERRUPTS,
+    taskENABLE_INTERRUPTS, test_lock, uxTaskGetNumberOfTasks, vTaskDelay, vTaskEndScheduler, vTaskEnterCritical,
+    vTaskExitCritical, vTaskResume, vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll, xPortSysTickHandler,
+    xTaskCreate, xTaskCreateStatic, xTaskGetCurrentTaskHandle, xTaskGetIdleTaskHandle, xTaskGetTickCount,
+    xTaskResumeAll, xTimerCreate, xTimerStart, StackType_t, StaticTask_t, TaskHandle_t, TimerHandle_t, UBaseType_t,
+    IDLE_HITS, OVERFLOW_HITS, TICK_HITS,
 };
 
 const SLOTS: usize = 16;
@@ -386,4 +388,75 @@ fn std_krn_005_timer_task_is_created() {
     assert_eq!(recorded(4), 0);
     // The scheduler start added the idle task and the timer service task.
     assert_eq!(recorded(1), before + 2);
+}
+
+const GUARD_WORDS: usize = 64;
+const OVERFLOW_STACK_WORDS: usize = 2048;
+
+/// Storage for the task that overflows. The task stack starts `GUARD_WORDS` above the
+/// start of `words`, so the words the task writes past its stack belong to this test.
+struct OverflowStore {
+    tcb: UnsafeCell<StaticTask_t>,
+    words: UnsafeCell<[StackType_t; GUARD_WORDS + OVERFLOW_STACK_WORDS]>,
+}
+
+// SAFETY: the test holds the kernel test lock, and only the one task writes the store.
+unsafe impl Sync for OverflowStore {}
+
+static OVERFLOW_STORE: OverflowStore = OverflowStore {
+    tcb: UnsafeCell::new(StaticTask_t { bytes: [0; 768] }),
+    words: UnsafeCell::new([0; GUARD_WORDS + OVERFLOW_STACK_WORDS]),
+};
+
+fn overflow_hits() -> u32 {
+    OVERFLOW_HITS.load(Ordering::SeqCst)
+}
+
+extern "C" fn overflowing_task(_arg: *mut c_void) {
+    // The task is switched out and in with its stack intact.
+    let hits = overflow_hits();
+    vTaskDelay(1);
+    record(0, overflow_hits().wrapping_sub(hits));
+
+    // Step 1: overflow the stack. Write from inside the stack down past its end.
+    let words = OVERFLOW_STORE.words.get().cast::<StackType_t>();
+    for index in (GUARD_WORDS - 8)..(GUARD_WORDS + 8) {
+        // SAFETY: the indexes are inside `OVERFLOW_STORE.words`, far below the live frames.
+        unsafe { words.add(index).write_volatile(0) };
+    }
+    record(1, overflow_hits().wrapping_sub(hits));
+    vTaskDelay(1);
+    record(2, overflow_hits().wrapping_sub(hits));
+    vTaskEndScheduler();
+}
+
+/// STD-KRN-006-01: Stack-overflow hook
+/// @relation(LLR-KRN-006-01)
+///
+/// The case names configCHECK_FOR_STACK_OVERFLOW set to 1. The hosted build has the fixed
+/// value 2, so this check runs with 2.
+#[test]
+fn std_krn_006_01_stack_overflow_hook() {
+    let _guard = test_lock();
+    clear_records();
+    assert_ne!(configCHECK_FOR_STACK_OVERFLOW, 0);
+    // SAFETY: the stack starts inside the static store and has `OVERFLOW_STACK_WORDS` words.
+    let stack = unsafe { OVERFLOW_STORE.words.get().cast::<StackType_t>().add(GUARD_WORDS) };
+    let handle = xTaskCreateStatic(
+        Some(overflowing_task),
+        name(c"deep"),
+        OVERFLOW_STACK_WORDS as u32,
+        core::ptr::null_mut(),
+        1,
+        stack,
+        OVERFLOW_STORE.tcb.get(),
+    );
+    assert!(!handle.is_null());
+    vTaskStartScheduler();
+    // The hook does not run before the overflow.
+    assert_eq!(recorded(0), 0);
+    assert_eq!(recorded(1), 0);
+    // The hook runs after the overflow.
+    assert_ne!(recorded(2), 0);
+    assert_ne!(recorded(2), u32::MAX);
 }
