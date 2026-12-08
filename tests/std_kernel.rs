@@ -616,3 +616,51 @@ fn std_krn_006_05_assertion_hook_disabled() {
     let _ = xTaskGetTickCountFromISR();
     assert_eq!(assert_hits(), hits);
 }
+
+extern "C" fn mask_gap_task(_arg: *mut c_void) {
+    // Let the idle hook run once before the capture, so the pin is known to work.
+    let idle = idle_hits();
+    vTaskDelay(2);
+    record(0, u32::from(idle_hits() != idle));
+
+    // Step 1: enter a nested critical section. The gap spans several ticks.
+    let idle = idle_hits();
+    let malloc = malloc_fail_hits();
+    let tick = tick_hits();
+    vTaskEnterCritical();
+    vTaskEnterCritical();
+    raise_interrupt(4);
+    vTaskExitCritical();
+    raise_interrupt(4);
+    // Step 2: capture the hook pins inside the mask gap.
+    record(1, idle_hits().wrapping_sub(idle));
+    record(2, malloc_fail_hits().wrapping_sub(malloc));
+    record(3, tick_hits().wrapping_sub(tick));
+    vTaskExitCritical();
+    // Step 3: note whether the tick hook ran from tick processing once the gap ended.
+    record(4, u32::from(tick_hits() != tick));
+    vTaskEndScheduler();
+}
+
+/// STD-KRN-007: Hooks outside a mask interval
+/// @relation(SRS-KRN-007)
+///
+/// SRS-KRN-007 is qualified by analysis and inspection. This check only runs the capture
+/// procedure of the case on the hosted build. It records the hook counts across a nested
+/// critical section that the application holds. It does not observe the mask intervals
+/// inside kernel services.
+#[test]
+fn std_krn_007_hooks_outside_a_mask_interval() {
+    let _guard = test_lock();
+    clear_records();
+    spawn(mask_gap_task, c"gap", 1);
+    vTaskStartScheduler();
+    assert_eq!(recorded(0), 1);
+    // The idle-hook pin and the malloc-failed hook pin do not rise inside the mask gap.
+    assert_eq!(recorded(1), 0);
+    assert_eq!(recorded(2), 0);
+    // The tick hook is labeled separately: it did not run inside the gap, and it ran from
+    // tick processing after the outermost exit.
+    assert_eq!(recorded(3), 0);
+    assert_eq!(recorded(4), 1);
+}

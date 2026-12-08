@@ -47,11 +47,13 @@ pub(super) fn with_kernel<R>(body: impl FnOnce(&mut Kernel) -> R) -> R {
 }
 
 /// @relation(LLR-KRN-006-05)
+/// @relation(SRS-KRN-007)
 pub(super) fn pend_assert() {
     PENDING_ASSERT.store(true, Ordering::SeqCst);
 }
 
 /// @relation(LLR-KRN-006-05)
+/// @relation(SRS-KRN-007)
 pub(super) fn flush_assert() {
     if PENDING_ASSERT.swap(false, Ordering::SeqCst) && with_kernel(|kernel| kernel.asserts) {
         call_assert_hook();
@@ -59,6 +61,7 @@ pub(super) fn flush_assert() {
 }
 
 /// @relation(LLR-KRN-006-04)
+/// @relation(SRS-KRN-007)
 pub(super) fn malloc_failed() {
     if configUSE_MALLOC_FAILED_HOOK != 0 {
         call_malloc_hook();
@@ -76,6 +79,7 @@ pub(super) fn reschedule() {
 }
 
 /// @relation(LLR-KRN-006-01)
+/// @relation(SRS-KRN-007)
 fn report_overflow() {
     let task = OVERFLOW.swap(ptr::null_mut(), Ordering::SeqCst);
     if !task.is_null() {
@@ -370,6 +374,7 @@ extern "C" fn oxide_task_trampoline() {
 
 /// @relation(SRS-KRN-004)
 /// @relation(LLR-KRN-006-02)
+/// @relation(SRS-KRN-007)
 extern "C" fn idle_entry(_param: *mut c_void) {
     loop {
         with_kernel(Kernel::reap);
@@ -400,6 +405,7 @@ extern "C" fn idle_entry(_param: *mut c_void) {
 }
 
 /// @relation(LLR-KRN-006-03)
+/// @relation(SRS-KRN-007)
 ///
 /// Call the tick hook in interrupt context, as tick processing does.
 fn run_tick_hook() {
