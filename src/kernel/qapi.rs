@@ -400,9 +400,9 @@ pub extern "C" fn uxQueueSpacesAvailable(queue: QueueHandle_t) -> UBaseType_t {
     })
 }
 
-/// @relation(SRS-QUEUE-007)
+/// @relation(LLR-QUEUE-008-01)
 ///
-/// Discard every stored item.
+/// Discard every stored item. One task that waits to send is woken.
 ///
 /// # Examples
 ///
@@ -415,7 +415,7 @@ pub extern "C" fn uxQueueSpacesAvailable(queue: QueueHandle_t) -> UBaseType_t {
 /// ```
 #[no_mangle]
 pub extern "C" fn xQueueReset(queue: QueueHandle_t) -> BaseType_t {
-    super::run::with_kernel(|kernel| {
+    let code = super::run::with_kernel(|kernel| {
         let queue = queue.cast::<Queue>();
         if queue.is_null() {
             return pdFAIL;
@@ -425,23 +425,12 @@ pub extern "C" fn xQueueReset(queue: QueueHandle_t) -> BaseType_t {
             (*queue).read_i = 0;
             (*queue).write_i = 0;
             (*queue).set_posted = false;
-            for prio in 0..(*queue).send_head.len() {
-                let mut task = (*queue).send_head[prio];
-                (*queue).send_head[prio] = ptr::null_mut();
-                (*queue).send_tail[prio] = ptr::null_mut();
-                while !task.is_null() {
-                    let next = (*task).wait_next;
-                    (*task).wait_q = ptr::null_mut();
-                    (*task).wait_next = ptr::null_mut();
-                    (*task).wait_prev = ptr::null_mut();
-                    kernel.wake_task(task, true);
-                    task = next;
-                }
-            }
-            (*queue).send_bmp = 0;
         }
+        queue::wake_one(kernel, queue, true);
         pdPASS
-    })
+    });
+    super::run::reschedule();
+    code
 }
 
 /// @relation(SRS-QUEUE-008)

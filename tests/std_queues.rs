@@ -6,12 +6,12 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use oxide_rtos::{
-    errQUEUE_EMPTY, errQUEUE_FULL, pdPASS, portMAX_DELAY, pvPortMalloc, queueSEND_TO_BACK, test_lock,
+    errQUEUE_EMPTY, errQUEUE_FULL, pdFAIL, pdPASS, portMAX_DELAY, pvPortMalloc, queueSEND_TO_BACK, test_lock,
     uxQueueMessagesWaiting, uxQueueSpacesAvailable, vPortSimulateInterruptEnter, vPortSimulateInterruptExit,
     vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xQueueAddToSet, xQueueCreate, xQueueCreateSet,
     xQueueCreateStatic, xQueueGenericSendFromISR, xQueueOverwrite, xQueuePeek, xQueueReceive, xQueueReceiveFromISR,
-    xQueueSend, xQueueSendToBack, xQueueSendToFront, xTaskCreate, xTaskGetTickCount, QueueHandle_t, StaticQueue_t,
-    TaskHandle_t, ASSERT_HITS,
+    xQueueReset, xQueueSend, xQueueSendToBack, xQueueSendToFront, xTaskCreate, xTaskGetTickCount, QueueHandle_t,
+    StaticQueue_t, TaskHandle_t, ASSERT_HITS,
 };
 
 /// Values the test application stores for the case under test, in the order it stored them.
@@ -523,4 +523,89 @@ fn std_queue_007_02_spaces_available() {
     run_in_task(spaces_available_app);
     let pass = pdPASS as u32;
     assert_eq!(recorded(), [4, pass, pass, 2, 0, 0, 1, 2, 3, 4]);
+}
+
+extern "C" fn waiting_sender(arg: *mut c_void) {
+    let item = arg as usize as u32;
+    if xQueueSend(shared_queue(), item_in(&item), portMAX_DELAY) == pdPASS {
+        record(0x300 | item);
+    }
+    loop {
+        vTaskDelay(portMAX_DELAY);
+    }
+}
+
+fn spawn_sender(label: &core::ffi::CStr, priority: u32, item: u32) {
+    let code = xTaskCreate(
+        Some(waiting_sender),
+        label.as_ptr(),
+        2048,
+        item as usize as *mut c_void,
+        priority,
+        core::ptr::null_mut(),
+    );
+    record(u32::from(code == pdPASS));
+}
+
+fn reset_app() {
+    // Inputs: a queue that holds two items.
+    let queue = xQueueCreate(2, 4);
+    let _ = xQueueSend(queue, item_in(&ITEM_A), 0);
+    let _ = xQueueSend(queue, item_in(&ITEM_B), 0);
+    record(uxQueueMessagesWaiting(queue));
+    // Step 1: reset the queue. Step 2: record the count and the later send.
+    record(xQueueReset(queue) as u32);
+    record(uxQueueMessagesWaiting(queue));
+    record(uxQueueSpacesAvailable(queue));
+    record(xQueueSend(queue, item_in(&ITEM_C), 0) as u32);
+    // The items held before the reset are gone: the next receive is the later item.
+    record(receive_now(queue));
+    record(receive_now(queue));
+
+    // Boundary: reset of an empty queue.
+    record(xQueueReset(queue) as u32);
+    record(uxQueueMessagesWaiting(queue));
+    // Abnormal: no queue.
+    record(u32::from(xQueueReset(core::ptr::null_mut()) == pdFAIL));
+
+    // Tasks wait to send to a full queue. After the reset there is room, and one of them sends.
+    let full = xQueueCreate(1, 4);
+    let _ = xQueueSend(full, item_in(&ITEM_A), 0);
+    share_queue(full);
+    spawn_sender(c"std-send-hi", 4, ITEM_C);
+    spawn_sender(c"std-send-lo", 3, ITEM_D);
+    record(xQueueReset(full) as u32);
+    record(uxQueueMessagesWaiting(full));
+    record(receive_now(full));
+}
+
+/// STD-QUEUE-008-01: Queue reset
+/// @relation(LLR-QUEUE-008-01)
+#[test]
+fn std_queue_008_01_queue_reset() {
+    let _guard = test_lock();
+    run_in_task(reset_app);
+    let pass = pdPASS as u32;
+    assert_eq!(
+        recorded(),
+        [
+            2,
+            pass,
+            0,
+            2,
+            pass,
+            ITEM_C,
+            u32::MAX,
+            pass,
+            0,
+            1,
+            1,
+            1,
+            0x300 | ITEM_C,
+            pass,
+            1,
+            0x300 | ITEM_D,
+            ITEM_C
+        ]
+    );
 }

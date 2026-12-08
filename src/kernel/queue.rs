@@ -266,7 +266,8 @@ fn note_set(queue: *mut Queue) {
 }
 
 /// @relation(SRS-QUEUE-006)
-fn wake_one(k: &mut Kernel, queue: *mut Queue, senders: bool) {
+/// @relation(LLR-QUEUE-008-01)
+pub(super) fn wake_one(k: &mut Kernel, queue: *mut Queue, senders: bool) {
     let task = pop_highest(queue, senders);
     if task.is_null() {
         return;
