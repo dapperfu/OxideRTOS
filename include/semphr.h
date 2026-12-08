@@ -20,6 +20,7 @@ SemaphoreHandle_t xSemaphoreCreateCounting(UBaseType_t uxMaxCount, UBaseType_t u
 SemaphoreHandle_t xSemaphoreCreateCountingStatic(UBaseType_t uxMaxCount, UBaseType_t uxInitialCount, StaticQueue_t *pxStaticSemaphore);
 /* @relation(LLR-SEM-001-05) */
 SemaphoreHandle_t xSemaphoreCreateMutex(void);
+/* @relation(LLR-SEM-001-06) */
 SemaphoreHandle_t xSemaphoreCreateMutexStatic(StaticQueue_t *pxMutexBuffer);
 SemaphoreHandle_t xSemaphoreCreateRecursiveMutex(void);
 SemaphoreHandle_t xSemaphoreCreateRecursiveMutexStatic(StaticQueue_t *pxMutexBuffer);

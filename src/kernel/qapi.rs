@@ -652,7 +652,7 @@ pub extern "C" fn xSemaphoreCreateMutex() -> SemaphoreHandle_t {
     make_sem(1, 1, Q_MUTEX)
 }
 
-/// @relation(SRS-SEM-003)
+/// @relation(LLR-SEM-001-06)
 ///
 /// Create a mutex in caller storage.
 ///
