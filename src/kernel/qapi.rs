@@ -168,6 +168,7 @@ pub extern "C" fn xQueueSendToBack(queue: QueueHandle_t, item: *const c_void, wa
 }
 
 /// @relation(SRS-QUEUE-003)
+/// @relation(LLR-QUEUE-003-02)
 ///
 /// Copy an item so it is received next.
 ///
