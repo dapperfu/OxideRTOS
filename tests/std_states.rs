@@ -9,11 +9,12 @@ use core::ffi::c_void;
 use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
     errQUEUE_EMPTY, errQUEUE_FULL, omit_idle_task_memory, pdFALSE, pdPASS, pdTRUE, portMAX_DELAY,
-    taskSCHEDULER_NOT_STARTED, taskSCHEDULER_RUNNING, taskSCHEDULER_SUSPENDED, test_lock, vPortSimulateInterruptEnter,
-    vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, vTaskSuspendAll,
-    xPortSysTickHandler, xQueueCreate, xQueueReceive, xSemaphoreCreateBinary, xSemaphoreGive, xSemaphoreGiveFromISR,
-    xSemaphoreTake, xTaskCreateStatic, xTaskGetSchedulerState, xTaskGetTickCount, xTaskResumeAll, QueueHandle_t,
-    SemaphoreHandle_t, StackType_t, StaticTask_t, ASSERT_HITS,
+    taskSCHEDULER_NOT_STARTED, taskSCHEDULER_RUNNING, taskSCHEDULER_SUSPENDED, test_lock, ulTaskNotifyTake,
+    vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler,
+    vTaskSuspendAll, xPortSysTickHandler, xQueueCreate, xQueueReceive, xQueueSend, xSemaphoreCreateBinary,
+    xSemaphoreGive, xSemaphoreGiveFromISR, xSemaphoreTake, xTaskCreateStatic, xTaskGetSchedulerState,
+    xTaskGetTickCount, xTaskNotifyWait, xTaskResumeAll, QueueHandle_t, SemaphoreHandle_t, StackType_t, StaticTask_t,
+    ASSERT_HITS,
 };
 
 const STACK_WORDS: u32 = 2048;
@@ -603,4 +604,143 @@ fn std_state_006_query_reports_the_reference_values() {
     assert_eq!(taskSCHEDULER_NOT_STARTED, 1);
     assert_eq!(taskSCHEDULER_RUNNING, 2);
     assert_eq!(taskSCHEDULER_SUSPENDED, 0);
+}
+
+const SERVICES: usize = 6;
+static SERVICE_CODE: [AtomicI32; SERVICES] = [const { AtomicI32::new(UNSET) }; SERVICES];
+static SERVICE_TICKS: [AtomicU32; SERVICES] = [const { AtomicU32::new(u32::MAX) }; SERVICES];
+static WAIT_TICKS: AtomicU32 = AtomicU32::new(0);
+static FOREVER_RETURNED_EARLY: AtomicBool = AtomicBool::new(true);
+static FOREVER_ITEM: AtomicU32 = AtomicU32::new(0);
+
+fn reset_timeout_records() {
+    reset_isr_records();
+    for index in 0..SERVICES {
+        SERVICE_CODE[index].store(UNSET, Ordering::SeqCst);
+        SERVICE_TICKS[index].store(u32::MAX, Ordering::SeqCst);
+    }
+    FOREVER_RETURNED_EARLY.store(true, Ordering::SeqCst);
+    FOREVER_ITEM.store(0, Ordering::SeqCst);
+}
+
+/// Run one wait and record its return value and the ticks the task was away.
+fn timed(index: usize, wait: impl FnOnce() -> i32) {
+    let begin = xTaskGetTickCount();
+    let code = wait();
+    SERVICE_TICKS[index].store(xTaskGetTickCount().wrapping_sub(begin), Ordering::SeqCst);
+    SERVICE_CODE[index].store(code, Ordering::SeqCst);
+}
+
+/// Calls xQueueReceive on the empty queue with the timeout under check.
+extern "C" fn receive_timeout_task(_arg: *mut c_void) {
+    let ticks = WAIT_TICKS.load(Ordering::SeqCst);
+    timed(0, || receive_from_empty_queue(ticks));
+    REACHED_END.store(true, Ordering::SeqCst);
+    vTaskEndScheduler();
+}
+
+/// Waits 8 ticks in turn on a direct delay, a queue, a semaphore, a notification, and a full queue.
+extern "C" fn each_service_times_out_task(_arg: *mut c_void) {
+    let queue = QUEUE.load(Ordering::SeqCst) as QueueHandle_t;
+    let item = 7u32;
+    let mut value = 0u32;
+    timed(0, || {
+        vTaskDelay(8);
+        0
+    });
+    timed(1, || receive_from_empty_queue(8));
+    timed(2, || xSemaphoreTake(SEM.load(Ordering::SeqCst), 8));
+    timed(3, || xTaskNotifyWait(0, 0, &mut value, 8));
+    timed(4, || ulTaskNotifyTake(pdTRUE, 8) as i32);
+    GIVE_CODE.store(xQueueSend(queue, (&raw const item).cast(), 0), Ordering::SeqCst);
+    timed(5, || xQueueSend(queue, (&raw const item).cast(), 8));
+    REACHED_END.store(true, Ordering::SeqCst);
+    vTaskEndScheduler();
+}
+
+/// Waits on the empty queue with portMAX_DELAY.
+extern "C" fn receive_forever_task(_arg: *mut c_void) {
+    let mut item = 0u32;
+    let queue = QUEUE.load(Ordering::SeqCst) as QueueHandle_t;
+    let code = xQueueReceive(queue, (&raw mut item).cast(), portMAX_DELAY);
+    FOREVER_ITEM.store(item, Ordering::SeqCst);
+    CODE.store(code, Ordering::SeqCst);
+}
+
+/// Lets 1000 ticks pass, records whether the forever wait is still in force, then ends it with a send.
+extern "C" fn end_forever_wait_task(_arg: *mut c_void) {
+    let queue = QUEUE.load(Ordering::SeqCst) as QueueHandle_t;
+    let item = 42u32;
+    vTaskDelay(1000);
+    FOREVER_RETURNED_EARLY.store(CODE.load(Ordering::SeqCst) != UNSET, Ordering::SeqCst);
+    GIVE_CODE.store(xQueueSend(queue, (&raw const item).cast(), 0), Ordering::SeqCst);
+    REACHED_END.store(true, Ordering::SeqCst);
+    vTaskEndScheduler();
+}
+
+fn run_receive_timeout(ticks: u32) -> (i32, u32) {
+    let _guard = test_lock();
+    reset_timeout_records();
+    make_empty_queue();
+    WAIT_TICKS.store(ticks, Ordering::SeqCst);
+    spawn_static(receive_timeout_task, c"timeout", 1);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    (
+        SERVICE_CODE[0].load(Ordering::SeqCst),
+        SERVICE_TICKS[0].load(Ordering::SeqCst),
+    )
+}
+
+/// STD-STATE-007: Blocking timeout
+/// @relation(SRS-STATE-007)
+#[test]
+fn std_state_007_receive_times_out_after_eight_ticks() {
+    assert_eq!(run_receive_timeout(8), (errQUEUE_EMPTY, 8));
+}
+
+/// STD-STATE-007: Blocking timeout
+/// @relation(SRS-STATE-007)
+#[test]
+fn std_state_007_receive_timeout_boundaries() {
+    assert_eq!(run_receive_timeout(0), (errQUEUE_EMPTY, 0));
+    assert_eq!(run_receive_timeout(1), (errQUEUE_EMPTY, 1));
+}
+
+/// STD-STATE-007: Blocking timeout
+/// @relation(SRS-STATE-007)
+///
+/// The timeout results are those the FreeRTOS Kernel V11.3.3 reference defines for each service.
+#[test]
+fn std_state_007_each_service_waits_its_tick_count_and_reports_timeout() {
+    let _guard = test_lock();
+    reset_timeout_records();
+    make_empty_queue();
+    make_binary_semaphore(&SEM);
+    spawn_static(each_service_times_out_task, c"services", 1);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    assert_eq!(GIVE_CODE.load(Ordering::SeqCst), pdPASS);
+    let expected = [0, errQUEUE_EMPTY, pdFALSE, pdFALSE, 0, errQUEUE_FULL];
+    for (index, code) in expected.into_iter().enumerate() {
+        assert_eq!(SERVICE_CODE[index].load(Ordering::SeqCst), code, "service {index}");
+        assert_eq!(SERVICE_TICKS[index].load(Ordering::SeqCst), 8, "service {index}");
+    }
+}
+
+/// STD-STATE-007: Blocking timeout
+/// @relation(SRS-STATE-007)
+#[test]
+fn std_state_007_port_max_delay_waits_until_the_event() {
+    let _guard = test_lock();
+    reset_timeout_records();
+    make_empty_queue();
+    spawn_static(receive_forever_task, c"forever", 2);
+    spawn_static(end_forever_wait_task, c"sender", 1);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    assert!(!FOREVER_RETURNED_EARLY.load(Ordering::SeqCst));
+    assert_eq!(GIVE_CODE.load(Ordering::SeqCst), pdPASS);
+    assert_eq!(CODE.load(Ordering::SeqCst), pdPASS);
+    assert_eq!(FOREVER_ITEM.load(Ordering::SeqCst), 42);
 }

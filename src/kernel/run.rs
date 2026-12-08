@@ -147,6 +147,15 @@ impl Kernel {
         }
     }
 
+    /// @relation(SRS-STATE-007)
+    fn end_delay(&mut self) {
+        let task = self.current;
+        if !task.is_null() {
+            // SAFETY: `task` is the running task, back from its delay.
+            unsafe { (*task).timed_out = false };
+        }
+    }
+
     pub(super) fn resolve_task(&self, handle: TaskHandle_t) -> *mut Task {
         if handle.is_null() {
             self.current
@@ -552,6 +561,7 @@ pub extern "C" fn vTaskDelay(ticks: TickType_t) {
     flush_assert();
     if blocked {
         reschedule();
+        with_kernel(Kernel::end_delay);
     }
 }
 
@@ -589,6 +599,7 @@ pub extern "C" fn xTaskDelayUntil(previous: *mut TickType_t, increment: TickType
     flush_assert();
     if blocked {
         reschedule();
+        with_kernel(Kernel::end_delay);
         return pdTRUE;
     }
     pdFALSE

@@ -574,6 +574,7 @@ impl Kernel {
         self.note_preempt(task);
     }
 
+    /// @relation(SRS-STATE-007)
     fn block_current(&mut self, wake: Option<u32>, queue: *mut queue::Queue, send: bool) {
         let task = self.current;
         if task.is_null() {

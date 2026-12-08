@@ -382,6 +382,7 @@ pub(super) fn queue_recv_step(
     Step::Blocked
 }
 
+/// @relation(SRS-STATE-007)
 fn finite_wake(k: &Kernel, wait: TickType_t) -> Option<u32> {
     if wait == portMAX_DELAY {
         None
