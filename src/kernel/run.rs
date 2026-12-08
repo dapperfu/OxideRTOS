@@ -896,6 +896,7 @@ pub extern "C" fn pcTaskGetName(task: TaskHandle_t) -> *const c_char {
 }
 
 /// @relation(SRS-TASK-011)
+/// @relation(LLR-TASK-011-03)
 ///
 /// Return the calling task. The result is null before the scheduler starts.
 ///
