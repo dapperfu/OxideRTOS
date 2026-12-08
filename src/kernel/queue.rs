@@ -278,6 +278,7 @@ pub(super) enum Step {
     Blocked,
 }
 
+/// @relation(LLR-QUEUE-003-01)
 pub(super) fn queue_send_step(
     k: &mut Kernel,
     queue: *mut Queue,

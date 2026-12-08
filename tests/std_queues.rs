@@ -8,7 +8,7 @@ use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use oxide_rtos::{
     pdPASS, pvPortMalloc, queueSEND_TO_BACK, test_lock, vPortSimulateInterruptEnter, vPortSimulateInterruptExit,
     vTaskEndScheduler, vTaskStartScheduler, xQueueCreate, xQueueCreateStatic, xQueueGenericSendFromISR, xQueueReceive,
-    xQueueReceiveFromISR, xQueueSend, xTaskCreate, QueueHandle_t, StaticQueue_t, TaskHandle_t,
+    xQueueReceiveFromISR, xQueueSend, xQueueSendToBack, xTaskCreate, QueueHandle_t, StaticQueue_t, TaskHandle_t,
 };
 
 /// Values the test application stores for the case under test, in the order it stored them.
@@ -148,4 +148,47 @@ fn std_queue_002_copy_by_value() {
         recorded(),
         [pass, 0, pass, 42, pass, pass, 0xEE33_2211, pass, 0, pass, 42]
     );
+}
+
+const ITEM_A: u32 = 0xA;
+const ITEM_B: u32 = 0xB;
+const ITEM_C: u32 = 0xC;
+const ITEM_D: u32 = 0xD;
+
+fn receive_now(queue: QueueHandle_t) -> u32 {
+    let mut out = 0u32;
+    if xQueueReceive(queue, item_out(&mut out), 0) == pdPASS {
+        out
+    } else {
+        u32::MAX
+    }
+}
+
+fn send_to_back_app() {
+    // Inputs: an empty queue.
+    let queue = xQueueCreate(3, 4);
+    // Step 1: item A by xQueueSend, item B by xQueueSendToBack.
+    record(xQueueSend(queue, item_in(&ITEM_A), 0) as u32);
+    record(xQueueSendToBack(queue, item_in(&ITEM_B), 0) as u32);
+    // Step 2: receive twice.
+    record(receive_now(queue));
+    record(receive_now(queue));
+
+    // Boundary: the same order holds when the storage wraps and when the queue fills.
+    let _ = xQueueSendToBack(queue, item_in(&ITEM_C), 0);
+    let _ = xQueueSend(queue, item_in(&ITEM_D), 0);
+    let _ = xQueueSendToBack(queue, item_in(&ITEM_A), 0);
+    record(receive_now(queue));
+    record(receive_now(queue));
+    record(receive_now(queue));
+}
+
+/// STD-QUEUE-003-01: Send to back
+/// @relation(LLR-QUEUE-003-01)
+#[test]
+fn std_queue_003_01_send_to_back() {
+    let _guard = test_lock();
+    run_in_task(send_to_back_app);
+    let pass = pdPASS as u32;
+    assert_eq!(recorded(), [pass, pass, ITEM_A, ITEM_B, ITEM_C, ITEM_D, ITEM_A]);
 }
