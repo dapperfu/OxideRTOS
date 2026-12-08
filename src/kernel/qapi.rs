@@ -220,6 +220,7 @@ pub extern "C" fn xQueuePeek(queue: QueueHandle_t, item: *mut c_void, wait: Tick
     drive(|kernel| queue::queue_recv_step(kernel, queue.cast(), item, wait, true))
 }
 
+/// @relation(SRS-STATE-004)
 fn from_isr(
     send: bool,
     queue: QueueHandle_t,
@@ -232,6 +233,8 @@ fn from_isr(
             kernel.asserts_fire();
             return (errQUEUE_FULL, false);
         }
+        let pending = kernel.yield_pending;
+        kernel.yield_pending = false;
         let step = if send {
             queue::queue_send_step(kernel, queue.cast(), item, 0, position)
         } else {
@@ -241,7 +244,9 @@ fn from_isr(
             Step::Done(code) => code,
             Step::Blocked => errQUEUE_FULL,
         };
-        (code, kernel.yield_pending)
+        let higher = kernel.yield_pending;
+        kernel.yield_pending = pending || higher;
+        (code, higher)
     });
     super::run::flush_assert();
     if !woken.is_null() && higher {

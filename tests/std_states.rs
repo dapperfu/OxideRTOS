@@ -8,10 +8,12 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
-    errQUEUE_EMPTY, omit_idle_task_memory, taskSCHEDULER_NOT_STARTED, taskSCHEDULER_RUNNING, taskSCHEDULER_SUSPENDED,
-    test_lock, vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler,
-    vTaskStartScheduler, vTaskSuspendAll, xQueueCreate, xQueueReceive, xTaskCreateStatic, xTaskGetSchedulerState,
-    xTaskGetTickCount, xTaskResumeAll, QueueHandle_t, StackType_t, StaticTask_t, ASSERT_HITS,
+    errQUEUE_EMPTY, errQUEUE_FULL, omit_idle_task_memory, pdFALSE, pdPASS, pdTRUE, portMAX_DELAY,
+    taskSCHEDULER_NOT_STARTED, taskSCHEDULER_RUNNING, taskSCHEDULER_SUSPENDED, test_lock, vPortSimulateInterruptEnter,
+    vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, vTaskSuspendAll, xQueueCreate,
+    xQueueReceive, xSemaphoreCreateBinary, xSemaphoreGiveFromISR, xSemaphoreTake, xTaskCreateStatic,
+    xTaskGetSchedulerState, xTaskGetTickCount, xTaskResumeAll, QueueHandle_t, SemaphoreHandle_t, StackType_t,
+    StaticTask_t, ASSERT_HITS,
 };
 
 const STACK_WORDS: u32 = 2048;
@@ -266,4 +268,187 @@ fn std_state_003_blocking_call_before_start_does_not_block() {
     assert_eq!(receive_from_empty_queue(5), errQUEUE_EMPTY);
     assert_eq!(xTaskGetSchedulerState(), taskSCHEDULER_NOT_STARTED);
     assert_eq!(xTaskGetTickCount(), 0);
+}
+
+static SEM: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+static SPARE_SEM: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+static WAITER_PIN: AtomicBool = AtomicBool::new(false);
+static WAITER_TAKE: AtomicI32 = AtomicI32::new(UNSET);
+static WAITER_PIN_IN_IRQ: AtomicBool = AtomicBool::new(true);
+static WAITER_PIN_AFTER_IRQ: AtomicBool = AtomicBool::new(false);
+static GIVE_CODE: AtomicI32 = AtomicI32::new(UNSET);
+static WOKEN: AtomicI32 = AtomicI32::new(UNSET);
+static SPARE_CODE: AtomicI32 = AtomicI32::new(UNSET);
+static SPARE_WOKEN: AtomicI32 = AtomicI32::new(UNSET);
+
+fn reset_isr_records() {
+    reset_blocking_records();
+    WAITER_PIN.store(false, Ordering::SeqCst);
+    WAITER_TAKE.store(UNSET, Ordering::SeqCst);
+    WAITER_PIN_IN_IRQ.store(true, Ordering::SeqCst);
+    WAITER_PIN_AFTER_IRQ.store(false, Ordering::SeqCst);
+    GIVE_CODE.store(UNSET, Ordering::SeqCst);
+    WOKEN.store(UNSET, Ordering::SeqCst);
+    SPARE_CODE.store(UNSET, Ordering::SeqCst);
+    SPARE_WOKEN.store(UNSET, Ordering::SeqCst);
+}
+
+fn make_binary_semaphore(slot: &AtomicPtr<c_void>) -> SemaphoreHandle_t {
+    let sem = xSemaphoreCreateBinary();
+    assert!(!sem.is_null());
+    slot.store(sem, Ordering::SeqCst);
+    sem
+}
+
+/// Blocks on the binary semaphore without a timeout and asserts its pin once the take returns.
+extern "C" fn waiter_task(_arg: *mut c_void) {
+    let code = xSemaphoreTake(SEM.load(Ordering::SeqCst), portMAX_DELAY);
+    WAITER_TAKE.store(code, Ordering::SeqCst);
+    WAITER_PIN.store(true, Ordering::SeqCst);
+}
+
+fn give_from_isr() {
+    let mut woken = pdFALSE;
+    let code = xSemaphoreGiveFromISR(SEM.load(Ordering::SeqCst), &mut woken);
+    GIVE_CODE.store(code, Ordering::SeqCst);
+    WOKEN.store(woken, Ordering::SeqCst);
+    WAITER_PIN_IN_IRQ.store(WAITER_PIN.load(Ordering::SeqCst), Ordering::SeqCst);
+}
+
+fn give_twice_from_isr() {
+    give_from_isr();
+    let mut woken = pdFALSE;
+    let code = xSemaphoreGiveFromISR(SPARE_SEM.load(Ordering::SeqCst), &mut woken);
+    SPARE_CODE.store(code, Ordering::SeqCst);
+    SPARE_WOKEN.store(woken, Ordering::SeqCst);
+}
+
+fn interrupt_and_record(handler: fn()) {
+    let asserts = ASSERT_HITS.load(Ordering::SeqCst);
+    let begin = xTaskGetTickCount();
+    gpio_interrupt(handler);
+    WAITER_PIN_AFTER_IRQ.store(WAITER_PIN.load(Ordering::SeqCst), Ordering::SeqCst);
+    ELAPSED.store(xTaskGetTickCount().wrapping_sub(begin), Ordering::SeqCst);
+    ASSERTS.store(
+        ASSERT_HITS.load(Ordering::SeqCst).wrapping_sub(asserts),
+        Ordering::SeqCst,
+    );
+    REACHED_END.store(true, Ordering::SeqCst);
+}
+
+/// Interrupted task of lower priority than the waiter.
+extern "C" fn interrupted_low_task(_arg: *mut c_void) {
+    interrupt_and_record(give_from_isr);
+    vTaskEndScheduler();
+}
+
+extern "C" fn interrupted_low_two_gives_task(_arg: *mut c_void) {
+    interrupt_and_record(give_twice_from_isr);
+    vTaskEndScheduler();
+}
+
+/// Interrupted task of higher priority than the waiter. It first lets the waiter block.
+extern "C" fn interrupted_high_task(_arg: *mut c_void) {
+    vTaskDelay(1);
+    interrupt_and_record(give_from_isr);
+    vTaskEndScheduler();
+}
+
+/// Calls the FromISR give from Task Context, outside any interrupt.
+extern "C" fn give_from_isr_in_task_context(_arg: *mut c_void) {
+    let asserts = ASSERT_HITS.load(Ordering::SeqCst);
+    give_from_isr();
+    ASSERTS.store(
+        ASSERT_HITS.load(Ordering::SeqCst).wrapping_sub(asserts),
+        Ordering::SeqCst,
+    );
+    CODE.store(xSemaphoreTake(SEM.load(Ordering::SeqCst), 0), Ordering::SeqCst);
+    REACHED_END.store(true, Ordering::SeqCst);
+    vTaskEndScheduler();
+}
+
+/// STD-STATE-004: FromISR services
+/// @relation(SRS-STATE-004)
+///
+/// Steps 1 and 2 of the case. Step 3 of the case, the non-FromISR give from the interrupt, has no
+/// host check here because the text of SRS-STATE-004 does not state that behavior.
+#[test]
+fn std_state_004_give_from_isr_readies_the_higher_priority_task() {
+    let _guard = test_lock();
+    reset_isr_records();
+    make_binary_semaphore(&SEM);
+    spawn_static(waiter_task, c"high", 2);
+    spawn_static(interrupted_low_task, c"low", 1);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    assert_eq!(GIVE_CODE.load(Ordering::SeqCst), pdPASS);
+    assert_eq!(WOKEN.load(Ordering::SeqCst), pdTRUE);
+    assert!(!WAITER_PIN_IN_IRQ.load(Ordering::SeqCst));
+    assert!(WAITER_PIN_AFTER_IRQ.load(Ordering::SeqCst));
+    assert_eq!(WAITER_TAKE.load(Ordering::SeqCst), pdPASS);
+    assert_eq!(ELAPSED.load(Ordering::SeqCst), 0);
+    assert_eq!(ASSERTS.load(Ordering::SeqCst), 0);
+}
+
+/// STD-STATE-004: FromISR services
+/// @relation(SRS-STATE-004)
+#[test]
+fn std_state_004_woken_flag_stays_clear_for_a_lower_priority_task() {
+    let _guard = test_lock();
+    reset_isr_records();
+    make_binary_semaphore(&SEM);
+    spawn_static(waiter_task, c"low", 1);
+    spawn_static(interrupted_high_task, c"high", 2);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    assert_eq!(GIVE_CODE.load(Ordering::SeqCst), pdPASS);
+    assert_eq!(WOKEN.load(Ordering::SeqCst), pdFALSE);
+    assert!(!WAITER_PIN_AFTER_IRQ.load(Ordering::SeqCst));
+    assert_eq!(ELAPSED.load(Ordering::SeqCst), 0);
+    assert_eq!(ASSERTS.load(Ordering::SeqCst), 0);
+}
+
+/// STD-STATE-004: FromISR services
+/// @relation(SRS-STATE-004)
+#[test]
+fn std_state_004_woken_flag_reports_only_the_give_that_readied_the_task() {
+    let _guard = test_lock();
+    reset_isr_records();
+    make_binary_semaphore(&SEM);
+    make_binary_semaphore(&SPARE_SEM);
+    spawn_static(waiter_task, c"high", 2);
+    spawn_static(interrupted_low_two_gives_task, c"low", 1);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    assert_eq!(GIVE_CODE.load(Ordering::SeqCst), pdPASS);
+    assert_eq!(WOKEN.load(Ordering::SeqCst), pdTRUE);
+    assert_eq!(SPARE_CODE.load(Ordering::SeqCst), pdPASS);
+    assert_eq!(SPARE_WOKEN.load(Ordering::SeqCst), pdFALSE);
+    assert!(WAITER_PIN_AFTER_IRQ.load(Ordering::SeqCst));
+}
+
+/// STD-STATE-004: FromISR services
+/// @relation(SRS-STATE-004)
+#[test]
+fn std_state_004_from_isr_give_outside_an_interrupt_is_not_accepted() {
+    let _guard = test_lock();
+    reset_isr_records();
+    make_binary_semaphore(&SEM);
+
+    let asserts = ASSERT_HITS.load(Ordering::SeqCst);
+    give_from_isr();
+    assert_eq!(ASSERT_HITS.load(Ordering::SeqCst).wrapping_sub(asserts), 1);
+    assert_eq!(GIVE_CODE.load(Ordering::SeqCst), errQUEUE_FULL);
+    assert_eq!(WOKEN.load(Ordering::SeqCst), pdFALSE);
+    assert_eq!(xSemaphoreTake(SEM.load(Ordering::SeqCst), 0), pdFALSE);
+
+    GIVE_CODE.store(UNSET, Ordering::SeqCst);
+    WOKEN.store(UNSET, Ordering::SeqCst);
+    spawn_static(give_from_isr_in_task_context, c"task", 1);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    assert_eq!(ASSERTS.load(Ordering::SeqCst), 1);
+    assert_eq!(GIVE_CODE.load(Ordering::SeqCst), errQUEUE_FULL);
+    assert_eq!(WOKEN.load(Ordering::SeqCst), pdFALSE);
+    assert_eq!(CODE.load(Ordering::SeqCst), pdFALSE);
 }
