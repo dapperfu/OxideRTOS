@@ -1051,3 +1051,79 @@ fn std_buf_004_blocked_receive_returns_the_message_when_it_is_sent() {
     assert_eq!(get(0), 3);
     assert_eq!(get(1), 0x09_0807);
 }
+
+extern "C" fn buf005_reader(_arg: *mut c_void) {
+    put(0, receive_one(portMAX_DELAY));
+    put(1, receive_one(portMAX_DELAY));
+    put(2, receive_one(portMAX_DELAY));
+}
+
+extern "C" fn buf005_writer(_arg: *mut c_void) {
+    // Step 1: one writer and one reader transfer one byte.
+    let before = assert_hits();
+    put(3, send_bytes(stream(), &[0x11], 0) as u32);
+    put(4, assert_hits().wrapping_sub(before));
+    vTaskDelay(3);
+    // The first pair still works after the second writer and the second reader were refused.
+    let before = assert_hits();
+    put(5, send_bytes(stream(), &[0x22], 0) as u32);
+    put(6, assert_hits().wrapping_sub(before));
+    vTaskEndScheduler();
+}
+
+extern "C" fn buf005_second_writer(_arg: *mut c_void) {
+    // Step 2: a second writer sends.
+    let before = assert_hits();
+    put(7, send_bytes(stream(), &[0x33], 0) as u32);
+    put(8, assert_hits().wrapping_sub(before));
+}
+
+extern "C" fn buf005_second_reader(_arg: *mut c_void) {
+    let before = assert_hits();
+    put(9, receive_one(0));
+    put(10, assert_hits().wrapping_sub(before));
+}
+
+fn run_buf005() {
+    spawn(Some(buf005_reader), c"reader", 4);
+    spawn(Some(buf005_writer), c"writer", 3);
+    spawn(Some(buf005_second_writer), c"writer2", 2);
+    spawn(Some(buf005_second_reader), c"reader2", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(3), 1, "the single writer could not send");
+    assert_eq!(get(0), 0x11, "the single reader did not receive the byte");
+    assert_eq!(get(4), 0, "the single writer and reader ran the assertion hook");
+    assert_eq!(get(8), 1, "the second writer did not run the assertion hook");
+    assert_eq!(get(7), 0, "the second writer stored a byte");
+    assert_eq!(get(10), 1, "the second reader did not run the assertion hook");
+    assert_eq!(get(9), 0xFFFF, "the second reader took a byte");
+    assert_eq!(get(5), 1);
+    assert_eq!(get(6), 0);
+    assert_eq!(
+        get(1),
+        0x22,
+        "the reader received something other than the first writer's byte"
+    );
+}
+
+/// STD-BUF-005: One writer and one reader
+/// @relation(SRS-BUF-005)
+#[test]
+fn std_buf_005_stream_buffer_second_writer_runs_the_assertion_hook() {
+    let _guard = test_lock();
+    clear_records();
+    new_stream(8, 1);
+    run_buf005();
+}
+
+/// STD-BUF-005: One writer and one reader
+/// @relation(SRS-BUF-005)
+#[test]
+fn std_buf_005_message_buffer_second_writer_runs_the_assertion_hook() {
+    let _guard = test_lock();
+    clear_records();
+    let buffer = xMessageBufferCreate(16);
+    assert!(!buffer.is_null());
+    STREAM.store(buffer, Ordering::SeqCst);
+    run_buf005();
+}

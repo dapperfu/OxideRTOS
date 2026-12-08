@@ -57,6 +57,7 @@ pub(super) struct EventGroup {
 }
 
 /// @relation(SRS-BUF-001)
+/// @relation(SRS-BUF-005)
 #[repr(C, align(16))]
 pub(super) struct Stream {
     buf: *mut u8,
@@ -668,6 +669,7 @@ fn stream_take(k: &mut Kernel, stream: *mut Stream, data: *mut u8, len: usize) -
 }
 
 /// @relation(SRS-BUF-002)
+/// @relation(SRS-BUF-005)
 fn stream_send_step(
     k: &mut Kernel,
     stream: *mut Stream,
@@ -684,6 +686,9 @@ fn stream_send_step(
     let mut expired = false;
     unsafe {
         if !(*stream).writer.is_null() && (*stream).writer != task && !task.is_null() {
+            if k.asserts {
+                k.asserts_fire();
+            }
             return (Step::Done(pdFAIL), 0);
         }
         if !task.is_null() {
@@ -723,6 +728,7 @@ fn stream_send_step(
 }
 
 /// @relation(SRS-BUF-002)
+/// @relation(SRS-BUF-005)
 fn stream_recv_step(
     k: &mut Kernel,
     stream: *mut Stream,
@@ -738,6 +744,9 @@ fn stream_recv_step(
     let task = k.current;
     unsafe {
         if !(*stream).reader.is_null() && (*stream).reader != task && !task.is_null() {
+            if k.asserts {
+                k.asserts_fire();
+            }
             return (Step::Done(pdFAIL), 0);
         }
         if !task.is_null() {
