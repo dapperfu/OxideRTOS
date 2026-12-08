@@ -9,7 +9,9 @@ use core::ffi::{c_char, c_void};
 use core::ptr;
 
 const MAX_PRIO: usize = configMAX_PRIORITIES;
+/// @relation(SRS-NTF-003)
 const NOTIFY_IDLE: u8 = 0;
+/// @relation(SRS-NTF-003)
 const NOTIFY_WAITING: u8 = 1;
 /// @relation(LLR-NTF-002-01)
 /// @relation(LLR-NTF-002-04)
@@ -316,6 +318,7 @@ fn notify_apply(task: *mut Task, index: usize, action: eNotifyAction, value: u32
 /// @relation(LLR-NTF-002-03)
 /// @relation(LLR-NTF-002-04)
 /// @relation(LLR-NTF-002-05)
+/// @relation(SRS-NTF-003)
 fn notify_step(k: &mut Kernel, task: *mut Task, index: usize, action: eNotifyAction, value: u32) -> super::queue::Step {
     use super::queue::Step;
     if task.is_null() || unsafe { !(*task).live } {
@@ -333,6 +336,7 @@ fn notify_step(k: &mut Kernel, task: *mut Task, index: usize, action: eNotifyAct
     Step::Done(pdPASS)
 }
 
+/// @relation(SRS-NTF-003)
 fn notify_wait_step(
     k: &mut Kernel,
     index: usize,
@@ -364,12 +368,15 @@ fn notify_wait_step(
                 (*task).notify_state[index] = NOTIFY_IDLE;
                 return (Step::Done(value as BaseType_t), value);
             }
-            (*task).notify_value[index] &= !clear_exit;
+            let received = (*task).notify_state[index] == NOTIFY_PENDING;
+            if received {
+                (*task).notify_value[index] &= !clear_exit;
+            }
             (*task).notify_state[index] = NOTIFY_IDLE;
             if !out.is_null() {
                 *out = value;
             }
-            return (Step::Done(pdPASS), value);
+            return (Step::Done(if received { pdPASS } else { pdFAIL }), value);
         }
         if (*task).timed_out {
             (*task).timed_out = false;
@@ -377,7 +384,15 @@ fn notify_wait_step(
             if !out.is_null() {
                 *out = value;
             }
-            return (Step::Done(if take { 0 } else { pdFAIL }), value);
+            if !take {
+                let received = (*task).notify_state[index] == NOTIFY_PENDING;
+                if received {
+                    (*task).notify_value[index] &= !clear_exit;
+                }
+                (*task).notify_state[index] = NOTIFY_IDLE;
+                return (Step::Done(if received { pdPASS } else { pdFAIL }), value);
+            }
+            return (Step::Done(0), value);
         }
         let pending = (*task).notify_state[index] == NOTIFY_PENDING;
         let ready = if take {
@@ -385,7 +400,7 @@ fn notify_wait_step(
         } else {
             pending
         };
-        if !(*task).waiting_notify && !take {
+        if !pending && wait != 0 && !(*task).waiting_notify && !take {
             (*task).notify_value[index] &= !clear_entry;
         }
         if ready || (*task).notify_state[index] == NOTIFY_PENDING && !take {
@@ -407,6 +422,11 @@ fn notify_wait_step(
         }
     }
     if wait == 0 {
+        if !take && !out.is_null() {
+            unsafe {
+                *out = (*task).notify_value[index];
+            }
+        }
         return (Step::Done(if take { 0 } else { pdFAIL }), 0);
     }
     unsafe {
@@ -1293,6 +1313,8 @@ pub extern "C" fn xTaskGenericNotifyWait(
     wait: TickType_t,
 ) -> BaseType_t {
     let Some(index) = notify_index(index) else {
+        super::run::pend_assert();
+        super::run::flush_assert();
         return pdFAIL;
     };
     loop {
@@ -1307,6 +1329,29 @@ pub extern "C" fn xTaskGenericNotifyWait(
             super::queue::Step::Blocked => super::run::reschedule(),
         }
     }
+}
+
+/// @relation(SRS-NTF-003)
+///
+/// Wait on one entry of the notification array. This is the indexed name of
+/// [`xTaskNotifyWait`](xTaskNotifyWait).
+///
+/// # Examples
+///
+/// ```
+/// let mut value = 0;
+/// let code = oxide_rtos::xTaskNotifyWaitIndexed(0, 0, 0, &mut value, 0);
+/// assert_eq!(code, oxide_rtos::pdFAIL);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTaskNotifyWaitIndexed(
+    index: UBaseType_t,
+    clear_entry: u32,
+    clear_exit: u32,
+    out: *mut u32,
+    wait: TickType_t,
+) -> BaseType_t {
+    xTaskGenericNotifyWait(index, clear_entry, clear_exit, out, wait)
 }
 
 /// @relation(SRS-NTF-004)

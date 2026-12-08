@@ -7,7 +7,7 @@
 //! carries its own requirement trace.
 
 use core::ffi::{c_void, CStr};
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::*;
 
 /// Marks a record slot that the test application did not write.
@@ -279,4 +279,107 @@ fn std_ntf_002_05_notify_without_overwrite() {
     assert_eq!(got(7), 3, "the waiter reads the first value");
     assert_eq!(got(8), pdPASS as u32, "a call after the wait returns pdPASS");
     assert_eq!(got(9), 4, "a call after the wait stores the value");
+}
+
+static WAITER: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+static ORDER: AtomicU32 = AtomicU32::new(0);
+
+/// Returns the next place in the order of events. The first event gets 1.
+fn next_place() -> u32 {
+    ORDER.fetch_add(1, Ordering::SeqCst) + 1
+}
+
+extern "C" fn wait_app(_arg: *mut c_void) {
+    let me = xTaskGetCurrentTaskHandle();
+    let mut waited = 0u32;
+    // Run 1: entry mask 0x0F and exit mask 0xF0 on a value of 0xFF. The other task notifies.
+    preset(0xFF);
+    put(0, next_place());
+    put(1, xTaskNotifyWait(0x0F, 0xF0, &mut waited, portMAX_DELAY) as u32);
+    put(2, next_place());
+    put(3, waited);
+    put(4, value_of(me));
+    // Run 2: a timeout of 6 ticks and no notify.
+    waited = 0;
+    let start = xTaskGetTickCount();
+    put(5, xTaskNotifyWait(0, 0, &mut waited, 6) as u32);
+    put(6, xTaskGetTickCount().wrapping_sub(start));
+    put(7, waited);
+    // A zero timeout with nothing pending returns the timeout result at once.
+    let start = xTaskGetTickCount();
+    put(8, xTaskNotifyWait(0, 0, core::ptr::null_mut(), 0) as u32);
+    put(9, xTaskGetTickCount().wrapping_sub(start));
+    // A notification that is already pending is taken without blocking. The reference does not
+    // clear the entry bits in that case. The exit bits are cleared.
+    preset(0xFF);
+    let _ = xTaskNotify(me, 0, eNotifyAction::eNoAction);
+    let start = xTaskGetTickCount();
+    put(10, xTaskNotifyWaitIndexed(0, 0x0F, 0xF0, &mut waited, 6) as u32);
+    put(11, xTaskGetTickCount().wrapping_sub(start));
+    put(12, waited);
+    put(13, value_of(me));
+    // An index past the array runs the assertion hook.
+    let before = asserts();
+    put(14, xTaskNotifyWaitIndexed(PAST, 0, 0, core::ptr::null_mut(), 0) as u32);
+    put(15, asserts().wrapping_sub(before));
+    vTaskEndScheduler();
+}
+
+extern "C" fn wait_notifier(_arg: *mut c_void) {
+    let waiter = WAITER.load(Ordering::SeqCst) as TaskHandle_t;
+    put(16, next_place());
+    put(17, eTaskGetState(waiter) as u32);
+    put(18, value_of(waiter));
+    put(19, xTaskNotify(waiter, 0x100, eNotifyAction::eSetBits) as u32);
+    put(20, next_place());
+}
+
+/// STD-NTF-003: Wait for notification
+/// @relation(SRS-NTF-003)
+#[test]
+fn std_ntf_003_wait_for_notification() {
+    let _guard = test_lock();
+    clear_record();
+    ORDER.store(0, Ordering::SeqCst);
+    let mut waiter: TaskHandle_t = core::ptr::null_mut();
+    spawn(Some(wait_app), c"ntf-003-wait", 2, &mut waiter);
+    WAITER.store(waiter, Ordering::SeqCst);
+    spawn(Some(wait_notifier), c"ntf-003-notify", 1, core::ptr::null_mut());
+    vTaskStartScheduler();
+    // Run 1.
+    assert_eq!(got(0), 1, "the waiter calls the wait first");
+    assert_eq!(got(16), 2, "the notifier runs while the waiter is in the wait");
+    assert_eq!(
+        got(17),
+        eTaskState::eBlocked as u32,
+        "the waiter is blocked before the notification"
+    );
+    assert_eq!(got(18), 0xF0, "the entry bits are clear before the block");
+    assert_eq!(got(19), pdPASS as u32);
+    assert_eq!(got(2), 3, "the waiter returns when the notification arrives");
+    assert_eq!(got(20), 4, "the notifier goes on after the waiter");
+    assert_eq!(got(1), pdTRUE as u32, "the notified wait returns pdTRUE");
+    assert_eq!(got(3), 0x1F0, "the waited value is the value before the exit clear");
+    assert_eq!(got(4), 0x100, "the exit bits are clear afterward");
+    // Run 2.
+    assert_eq!(got(5), pdFALSE as u32, "the timeout returns pdFALSE");
+    assert_eq!(got(6), 6, "the timeout lasts 6 ticks");
+    assert_eq!(got(7), 0x100, "the timeout leaves the value");
+    // Boundary and abnormal inputs.
+    assert_eq!(
+        got(8),
+        pdFALSE as u32,
+        "a zero timeout with nothing pending returns pdFALSE"
+    );
+    assert_eq!(got(9), 0, "a zero timeout does not block");
+    assert_eq!(got(10), pdTRUE as u32, "a pending notification is found");
+    assert_eq!(got(11), 0, "a pending notification does not block");
+    assert_eq!(
+        got(12),
+        0xFF,
+        "the entry bits are not cleared while a notification is pending"
+    );
+    assert_eq!(got(13), 0x0F, "the exit bits are clear afterward");
+    assert_eq!(got(14), pdFALSE as u32, "an index past the array does not succeed");
+    assert_eq!(got(15), 1, "an index past the array runs the assertion hook once");
 }
