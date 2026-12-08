@@ -271,11 +271,17 @@ fn event_wait_step(
     (Step::Blocked, 0)
 }
 
+/// @relation(SRS-NTF-001)
+///
+/// Map a notification index into the task array of `configTASK_NOTIFICATION_ARRAY_ENTRIES` entries.
+/// An index outside the array pends the assertion hook, as `configASSERT` does in the reference.
+/// The caller runs the hook after it leaves the kernel.
 fn notify_index(index: UBaseType_t) -> Option<usize> {
     let index = index as usize;
     if index < config::configTASK_NOTIFICATION_ARRAY_ENTRIES {
         Some(index)
     } else {
+        super::run::pend_assert();
         None
     }
 }
@@ -1181,6 +1187,7 @@ pub extern "C" fn xTaskGenericNotifyFromISR(
         };
         (code, k.yield_pending)
     });
+    super::run::flush_assert();
     if !woken.is_null() && higher {
         unsafe {
             *woken = pdTRUE;
@@ -1224,6 +1231,7 @@ pub extern "C" fn xTaskGenericNotifyWait(
     wait: TickType_t,
 ) -> BaseType_t {
     let Some(index) = notify_index(index) else {
+        super::run::flush_assert();
         return pdFAIL;
     };
     loop {
@@ -1266,6 +1274,7 @@ pub extern "C" fn ulTaskNotifyTake(clear: BaseType_t, wait: TickType_t) -> u32 {
 #[no_mangle]
 pub extern "C" fn ulTaskGenericNotifyTake(index: UBaseType_t, clear: BaseType_t, wait: TickType_t) -> u32 {
     let Some(index) = notify_index(index) else {
+        super::run::flush_assert();
         return 0;
     };
     loop {
@@ -1308,7 +1317,7 @@ pub extern "C" fn xTaskNotifyStateClear(task: TaskHandle_t) -> BaseType_t {
 /// ```
 #[no_mangle]
 pub extern "C" fn xTaskGenericNotifyStateClear(task: TaskHandle_t, index: UBaseType_t) -> BaseType_t {
-    super::run::with_kernel(|k| {
+    let code = super::run::with_kernel(|k| {
         let Some(index) = notify_index(index) else {
             return pdFAIL;
         };
@@ -1324,7 +1333,9 @@ pub extern "C" fn xTaskGenericNotifyStateClear(task: TaskHandle_t, index: UBaseT
                 pdFAIL
             }
         }
-    })
+    });
+    super::run::flush_assert();
+    code
 }
 
 /// @relation(SRS-NTF-005)
@@ -1352,7 +1363,7 @@ pub extern "C" fn ulTaskNotifyValueClear(task: TaskHandle_t, bits: u32) -> u32 {
 /// ```
 #[no_mangle]
 pub extern "C" fn ulTaskGenericNotifyValueClear(task: TaskHandle_t, index: UBaseType_t, bits: u32) -> u32 {
-    super::run::with_kernel(|k| {
+    let previous = super::run::with_kernel(|k| {
         let Some(index) = notify_index(index) else {
             return 0;
         };
@@ -1365,7 +1376,9 @@ pub extern "C" fn ulTaskGenericNotifyValueClear(task: TaskHandle_t, index: UBase
             (*task).notify_value[index] &= !bits;
             previous
         }
-    })
+    });
+    super::run::flush_assert();
+    previous
 }
 
 /// @relation(SRS-NTF-002)

@@ -250,7 +250,13 @@ struct Task {
     pub stack_owned: *mut u8,
     pub sp: u64,
     pub mutexes_held: u32,
+    /// @relation(SRS-NTF-001)
+    ///
+    /// Notification values, one per entry of the task notification array.
     pub notify_value: [u32; config::configTASK_NOTIFICATION_ARRAY_ENTRIES],
+    /// @relation(SRS-NTF-001)
+    ///
+    /// Notification states, one per entry of the task notification array.
     pub notify_state: [u8; config::configTASK_NOTIFICATION_ARRAY_ENTRIES],
     pub notify_wait: u8,
     pub event_wait: u32,
