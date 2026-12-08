@@ -31,7 +31,7 @@ TITLE: System overview
 
 [TEXT]
 STATEMENT: >>>
-OxideRTOS is a hard real-time operating system. Application tasks call it through the FreeRTOS Kernel V11.3.3 names. Functional results of those calls follow that kernel's API reference. Execution time of kernel services is bounded where that reference permits unbounded work. The qualified configuration is a single core, uses fixed-priority preemptive scheduling, creates kernel objects with static allocation, and uses priority-inheritance mutexes.
+OxideRTOS is a hard real-time operating system. Application tasks call it through the FreeRTOS Kernel V11.3.3 names. Functional results of those calls follow that kernel's API reference. Execution time of kernel services is bounded where that reference permits unbounded work. Supported execution models are single-core, symmetric multiprocessing (SMP), asymmetric multiprocessing (AMP), and heterogeneous AMP. The safety-oriented configuration uses fixed-priority preemptive scheduling, creates kernel objects with static allocation, and uses priority-inheritance mutexes. Single-core execution remains a supported configuration of that safety-oriented profile.
 <<<
 
 [[/SECTION]]
@@ -63,7 +63,7 @@ DI-IPSC-81433, Software Requirements Specification, 5 December 1994.
 
 DI-IPSC-81434, Interface Requirements Specification, 5 December 1994.
 
-FreeRTOS Kernel V11.3.3, tag V11.3.3, repository FreeRTOS/FreeRTOS-Kernel, commit 8959280, 30 October 2026, and the API reference published for that kernel. This reference is normative for functional behavior of kernel services. It is not normative for execution-time bounds.
+FreeRTOS Kernel V11.3.3, tag V11.3.3, repository FreeRTOS/FreeRTOS-Kernel, commit 89592801dd8b73329a7583719b7e3567b50910e5, frozen 8 December 2026, and the API reference published for that kernel. This reference is normative for functional behavior of kernel services. It is not normative for execution-time bounds.
 
 OxideRTOS Software Requirements Specification, UID DOC-SRS.
 
@@ -77,7 +77,7 @@ TITLE: Requirements
 
 [TEXT]
 STATEMENT: >>>
-This section specifies the system requirements. Each requirement has a project-unique identifier. A requirement is stated so that an objective qualification method can be applied. Co-routines, symmetric-multiprocessing affinity, FreeRTOS+TCP, FreeRTOS+FAT, and the FreeRTOS command-line interface are not allocated to OxideRTOS.
+This section specifies the system requirements. Each requirement has a project-unique identifier. A requirement is stated so that an objective qualification method can be applied. Co-routines, FreeRTOS+TCP, FreeRTOS+FAT, and the FreeRTOS command-line interface are not allocated to OxideRTOS. Multicore scheduling, task affinity, and inter-core communication are allocated.
 <<<
 
 [[SECTION]]
@@ -252,9 +252,9 @@ Adaptation parameters use the FreeRTOSConfig.h names of FreeRTOS Kernel V11.3.3.
 
 [REQUIREMENT]
 UID: SSS-QUAL-001
-TITLE: Single core
-STATEMENT: The qualified configuration of OxideRTOS shall execute on one core.
-RATIONALE: The hard-real-time claim is made for uniprocessor fixed-priority scheduling. Symmetric multiprocessing is not allocated.
+TITLE: Single-core configuration
+STATEMENT: OxideRTOS shall support a single-core configuration in which configNUMBER_OF_CORES equals 1 and the kernel executes on one logical processing core.
+RATIONALE: Single-core execution remains a supported safety-oriented configuration. It is a configuration choice, not an architectural limit of the product.
 QUALIFICATION_METHOD: Inspection
 CRITICALITY: High
 APPLICABLE_STATES: Any
@@ -262,6 +262,172 @@ STATUS: Draft
 RELATIONS:
 - TYPE: Parent
   VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SSS-MC-001
+TITLE: Symmetric multiprocessing
+STATEMENT: OxideRTOS shall support symmetric multiprocessing across architecturally compatible cores under a single scheduler instance when configNUMBER_OF_CORES is greater than 1 and the SMP configuration is selected.
+RATIONALE: Compatible multi-core silicon must schedule tasks with affinity and migration rules without treating incompatible cores as interchangeable.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SSS-MC-002
+TITLE: Asymmetric multiprocessing
+STATEMENT: OxideRTOS shall support asymmetric multiprocessing in which independent kernel instances run on separate cores with private schedulers, private kernel state, and a defined inter-core communication interface.
+RATIONALE: Heterogeneous and partitioned systems require fault containment between kernel instances.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
+
+[REQUIREMENT]
+UID: SSS-MC-003
+TITLE: Heterogeneous AMP
+STATEMENT: OxideRTOS shall support heterogeneous asymmetric multiprocessing in which AMP kernel instances run on cores with different architectural capabilities without migrating a task onto a core that lacks required instruction-set, context, or protection facilities.
+RATIONALE: Mixing e200z4-class and e200z2-class cores, or other unequal cores, must not invent architectural equivalence.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-002
+
+[REQUIREMENT]
+UID: SSS-MC-004
+TITLE: Combined SMP and AMP domains
+STATEMENT: OxideRTOS shall support concurrent operation of an SMP domain on compatible cores together with an independent AMP kernel instance on a distinct core when the platform provides those cores.
+RATIONALE: Primary multicore targets such as MPC5748G combine a compatible SMP pair with a third unequal core.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-001
+- TYPE: Parent
+  VALUE: SSS-MC-003
+
+[REQUIREMENT]
+UID: SSS-MC-005
+TITLE: Task affinity and migration
+STATEMENT: OxideRTOS shall provide task affinity masks and shall permit unrestricted migration between compatible cores when affinity allows, and shall refuse migration onto an incompatible core.
+RATIONALE: Affinity and migration are part of the FreeRTOS multicore model and are required for bounded multicore scheduling analysis.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, BeforeSchedulerStart
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-001
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SSS-MC-006
+TITLE: Inter-core communication
+STATEMENT: OxideRTOS shall provide a portable inter-core communication interface with static buffers, defined ownership, memory-ordering rules, flow control, timeout behavior, and peer-failure detection for AMP instances.
+RATIONALE: AMP instances must not share arbitrary kernel objects across cores.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-002
+
+[REQUIREMENT]
+UID: SSS-PORT-001
+TITLE: Primary physical target
+STATEMENT: OxideRTOS shall support the DEVKIT-MPC5744P as a primary physical development and verification target for the PowerPC e200 port.
+RATIONALE: The project selected DEVKIT-MPC5744P as the primary physical path.
+QUALIFICATION_METHOD: Test, Demonstration
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-ENV-001
+
+[REQUIREMENT]
+UID: SSS-PORT-002
+TITLE: Primary multicore target
+STATEMENT: OxideRTOS shall support the DEVKIT-MPC5748G as a primary multicore development and verification target for combined SMP and heterogeneous AMP configurations.
+RATIONALE: The project selected DEVKIT-MPC5748G as the primary multicore path.
+QUALIFICATION_METHOD: Test, Demonstration
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-004
+
+[REQUIREMENT]
+UID: SSS-PORT-003
+TITLE: ARM Cortex-M4F port
+STATEMENT: OxideRTOS shall provide an architecture port for ARM Cortex-M4F using the thumbv7em-none-eabihf Rust target, including integer and floating-point context preservation and interrupt integration.
+RATIONALE: Cortex-M4F is the initial ARM portability target.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-ENV-001
+
+[REQUIREMENT]
+UID: SSS-PORT-004
+TITLE: RISC-V RV32IMAC port
+STATEMENT: OxideRTOS shall provide an architecture port for RV32IMAC with the ILP32 ABI using the riscv32imac-unknown-none-elf Rust target, with explicit privilege, interrupt, and platform-timer requirements stated in the software requirements.
+RATIONALE: RV32IMAC is the initial RISC-V portability target and includes atomics for multicore synchronization.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-ENV-001
+
+[REQUIREMENT]
+UID: SSS-PORT-005
+TITLE: Host x86-64 verification target
+STATEMENT: OxideRTOS shall support x86-64 host execution for algorithm and concurrency verification without claiming that host results are physical target timing evidence.
+RATIONALE: Host verification must remain available while physical boards are absent from the agent environment.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-ENV-001
+
+[REQUIREMENT]
+UID: SSS-LOCK-001
+TITLE: Hardware lockstep as one logical core
+STATEMENT: OxideRTOS shall treat a hardware lockstep pair as one logical processing core for scheduling and shall not count redundant lockstep execution units as independent scheduler targets.
+RATIONALE: Lockstep comparator behavior is a platform responsibility outside the kernel scheduler model.
+QUALIFICATION_METHOD: Inspection, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-QUAL-001
+- TYPE: Parent
+  VALUE: SSS-MC-001
 
 [REQUIREMENT]
 UID: SSS-QUAL-002
