@@ -26,6 +26,9 @@ static KERNEL: Slot = Slot(UnsafeCell::new(Kernel::empty()));
 static READY: AtomicBool = AtomicBool::new(false);
 static PENDING_ASSERT: AtomicBool = AtomicBool::new(false);
 static OVERFLOW: AtomicPtr<Task> = AtomicPtr::new(ptr::null_mut());
+/// @relation(SRS-STATE-002)
+#[cfg(feature = "test-hooks")]
+static OMIT_IDLE_MEMORY: AtomicBool = AtomicBool::new(false);
 
 const _: () = assert!(core::mem::size_of::<Task>() <= core::mem::size_of::<StaticTask_t>());
 
@@ -1377,6 +1380,10 @@ fn idle_memory() -> (*mut StaticTask_t, *mut StackType_t, u32) {
     let mut tcb = ptr::null_mut();
     let mut stack = ptr::null_mut();
     let mut words = 0;
+    #[cfg(feature = "test-hooks")]
+    if OMIT_IDLE_MEMORY.load(Ordering::SeqCst) {
+        return (tcb, stack, words);
+    }
     crate::hooks::vApplicationGetIdleTaskMemory(&mut tcb, &mut stack, &mut words);
     (tcb, stack, words)
 }
@@ -1430,6 +1437,7 @@ pub mod test_support {
             with_kernel(Kernel::reset);
             PENDING_ASSERT.store(false, Ordering::SeqCst);
             OVERFLOW.store(ptr::null_mut(), Ordering::SeqCst);
+            OMIT_IDLE_MEMORY.store(false, Ordering::SeqCst);
             LOCK.store(false, Ordering::SeqCst);
         }
     }
@@ -1552,6 +1560,22 @@ pub mod test_support {
     pub fn vPortSimulateInterruptExit() {
         with_kernel(|kernel| kernel.in_isr = false);
         reschedule();
+    }
+
+    /// @relation(SRS-STATE-002)
+    ///
+    /// Choose whether the host image omits the idle-task memory, as the alternate image of STD-STATE-002 does.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let _guard = oxide_rtos::test_lock();
+    /// oxide_rtos::omit_idle_task_memory(true);
+    /// oxide_rtos::vTaskStartScheduler();
+    /// assert_eq!(oxide_rtos::xTaskGetSchedulerState(), oxide_rtos::taskSCHEDULER_NOT_STARTED);
+    /// ```
+    pub fn omit_idle_task_memory(omit: bool) {
+        OMIT_IDLE_MEMORY.store(omit, Ordering::SeqCst);
     }
 
     #[cfg(feature = "default-hooks")]
