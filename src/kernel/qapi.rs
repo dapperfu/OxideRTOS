@@ -201,6 +201,7 @@ pub extern "C" fn xQueueOverwrite(queue: QueueHandle_t, item: *const c_void) -> 
 }
 
 /// @relation(SRS-QUEUE-005)
+/// @relation(LLR-QUEUE-005-01)
 ///
 /// Copy the oldest item out of a queue.
 ///
