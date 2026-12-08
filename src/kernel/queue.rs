@@ -345,6 +345,7 @@ fn aborted_or_timeout(k: &mut Kernel) -> Option<Step> {
 }
 
 /// @relation(LLR-QUEUE-005-01)
+/// @relation(LLR-QUEUE-005-02)
 pub(super) fn queue_recv_step(
     k: &mut Kernel,
     queue: *mut Queue,
@@ -361,9 +362,7 @@ pub(super) fn queue_recv_step(
         }
         if (*queue).count > 0 {
             copy_out(queue, item, !peek);
-            if !peek {
-                wake_one(k, queue, true);
-            }
+            wake_one(k, queue, !peek);
             return Step::Done(pdPASS);
         }
     }

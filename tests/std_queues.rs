@@ -7,10 +7,10 @@ use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use oxide_rtos::{
     errQUEUE_FULL, pdPASS, portMAX_DELAY, pvPortMalloc, queueSEND_TO_BACK, test_lock, uxQueueMessagesWaiting,
-    vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskEndScheduler, vTaskStartScheduler, xQueueAddToSet,
-    xQueueCreate, xQueueCreateSet, xQueueCreateStatic, xQueueGenericSendFromISR, xQueueOverwrite, xQueueReceive,
-    xQueueReceiveFromISR, xQueueSend, xQueueSendToBack, xQueueSendToFront, xTaskCreate, xTaskGetTickCount,
-    QueueHandle_t, StaticQueue_t, TaskHandle_t, ASSERT_HITS,
+    vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler,
+    xQueueAddToSet, xQueueCreate, xQueueCreateSet, xQueueCreateStatic, xQueueGenericSendFromISR, xQueueOverwrite,
+    xQueuePeek, xQueueReceive, xQueueReceiveFromISR, xQueueSend, xQueueSendToBack, xQueueSendToFront, xTaskCreate,
+    xTaskGetTickCount, QueueHandle_t, StaticQueue_t, TaskHandle_t, ASSERT_HITS,
 };
 
 /// Values the test application stores for the case under test, in the order it stored them.
@@ -284,7 +284,7 @@ extern "C" fn late_sender(_arg: *mut c_void) {
     let _ = xQueueSend(shared_queue(), item_in(&ITEM_C), 0);
     let _ = xQueueSend(shared_queue(), item_in(&ITEM_D), 0);
     loop {
-        oxide_rtos::vTaskDelay(portMAX_DELAY);
+        vTaskDelay(portMAX_DELAY);
     }
 }
 
@@ -319,4 +319,75 @@ fn std_queue_005_01_receive_removes_the_oldest_item() {
     run_in_task(receive_app);
     let pass = pdPASS as u32;
     assert_eq!(recorded(), [2, pass, ITEM_A, 1, ITEM_B, 0, pass, ITEM_C]);
+}
+
+extern "C" fn waiting_peeker(_arg: *mut c_void) {
+    let mut out = 0u32;
+    if xQueuePeek(shared_queue(), item_out(&mut out), portMAX_DELAY) == pdPASS {
+        record(0x100 | out);
+    }
+    loop {
+        vTaskDelay(portMAX_DELAY);
+    }
+}
+
+extern "C" fn waiting_receiver(_arg: *mut c_void) {
+    let mut out = 0u32;
+    if xQueueReceive(shared_queue(), item_out(&mut out), portMAX_DELAY) == pdPASS {
+        record(0x200 | out);
+    }
+    loop {
+        vTaskDelay(portMAX_DELAY);
+    }
+}
+
+fn peek_app() {
+    // Inputs: a queue holding A then B.
+    let queue = xQueueCreate(2, 4);
+    let _ = xQueueSend(queue, item_in(&ITEM_A), 0);
+    let _ = xQueueSend(queue, item_in(&ITEM_B), 0);
+    record(uxQueueMessagesWaiting(queue));
+    // Step 1: peek twice. Step 2: record both items and both counts.
+    for _ in 0..2 {
+        let mut out = 0u32;
+        record(xQueuePeek(queue, item_out(&mut out), 0) as u32);
+        record(out);
+        record(uxQueueMessagesWaiting(queue));
+    }
+    // The order is unchanged: the receives still return A then B.
+    record(receive_now(queue));
+    record(receive_now(queue));
+
+    // A peek that waited leaves the item in the queue, so a waiting receive also gets it.
+    share_queue(queue);
+    spawn(waiting_peeker, c"std-peek", 4);
+    spawn(waiting_receiver, c"std-recv", 3);
+    let _ = xQueueSend(queue, item_in(&ITEM_C), 0);
+    record(uxQueueMessagesWaiting(queue));
+}
+
+/// STD-QUEUE-005-02: Peek leaves the oldest item
+/// @relation(LLR-QUEUE-005-02)
+#[test]
+fn std_queue_005_02_peek_leaves_the_oldest_item() {
+    let _guard = test_lock();
+    run_in_task(peek_app);
+    let pass = pdPASS as u32;
+    assert_eq!(
+        recorded(),
+        [
+            2,
+            pass,
+            ITEM_A,
+            2,
+            pass,
+            ITEM_A,
+            2,
+            ITEM_A,
+            ITEM_B,
+            0x100 | ITEM_C,
+            0x200 | ITEM_C,
+            0
+        ]
+    );
 }
