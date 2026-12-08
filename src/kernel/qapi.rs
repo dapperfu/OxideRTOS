@@ -565,6 +565,7 @@ fn make_sem(length: usize, initial: usize, kind: u8) -> QueueHandle_t {
 }
 
 /// @relation(SRS-SEM-001)
+/// @relation(LLR-SEM-001-01)
 ///
 /// Create a binary semaphore. It is empty until a give.
 ///
