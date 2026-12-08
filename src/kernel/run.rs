@@ -874,6 +874,7 @@ pub extern "C" fn uxTaskGetStackHighWaterMark(task: TaskHandle_t) -> UBaseType_t
 }
 
 /// @relation(SRS-TASK-011)
+/// @relation(LLR-TASK-011-02)
 ///
 /// Return the task name stored in the task record.
 ///
