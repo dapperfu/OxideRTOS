@@ -842,6 +842,7 @@ pub extern "C" fn eTaskGetState(task: TaskHandle_t) -> eTaskState {
 }
 
 /// @relation(SRS-TASK-011)
+/// @relation(LLR-TASK-011-01)
 ///
 /// Return unused stack words below the high-water mark. The stack is painted with `0xA5`.
 ///
