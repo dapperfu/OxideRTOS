@@ -563,7 +563,7 @@ pub extern "C" fn xSemaphoreCreateBinary() -> SemaphoreHandle_t {
     make_sem(1, 0, Q_BINARY)
 }
 
-/// @relation(SRS-SEM-001)
+/// @relation(LLR-SEM-001-02)
 ///
 /// Create a binary semaphore in caller storage.
 ///

@@ -37,3 +37,35 @@ fn std_sem_001_01_binary_creation_without_memory_returns_null() {
     assert!(made > 0 && made < 4096);
     assert!(hook_runs >= 1);
 }
+
+/// True when the handle points into the caller-provided storage.
+fn in_storage(handle: SemaphoreHandle_t, storage: &StaticQueue_t) -> bool {
+    let start = storage as *const StaticQueue_t as usize;
+    let at = handle as usize;
+    at >= start && at < start + core::mem::size_of::<StaticQueue_t>()
+}
+
+/// STD-SEM-001-02: Create a static binary semaphore
+/// @relation(LLR-SEM-001-02)
+#[test]
+fn std_sem_001_02_create_a_static_binary_semaphore() {
+    let _guard = test_lock();
+    let mut storage = StaticQueue_t { bytes: [0; 768] };
+    let hook_before = MALLOC_FAIL_HITS.load(Ordering::SeqCst);
+    let heap_before = xPortGetFreeHeapSize();
+    let handle = xSemaphoreCreateBinaryStatic(&mut storage);
+    assert!(!handle.is_null());
+    assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hook_before);
+    assert_eq!(xPortGetFreeHeapSize(), heap_before);
+    assert!(in_storage(handle, &storage));
+}
+
+/// STD-SEM-001-02: Create a static binary semaphore (no storage provided)
+/// @relation(LLR-SEM-001-02)
+#[test]
+fn std_sem_001_02_static_binary_without_storage_returns_null() {
+    let _guard = test_lock();
+    let hook_before = MALLOC_FAIL_HITS.load(Ordering::SeqCst);
+    assert!(xSemaphoreCreateBinaryStatic(core::ptr::null_mut()).is_null());
+    assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hook_before);
+}
