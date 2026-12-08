@@ -3,7 +3,7 @@ REQS := reqs
 STAGING := .strictdoc-export
 STRICTDOC ?= strictdoc
 
-.PHONY: help pages serve clean requirements-html build run test test-verbose test-doc test-coverage lint lint-fix format fmt-check check qualified devkit
+.PHONY: help pages serve clean requirements-html build run test test-verbose test-doc test-coverage lint lint-fix format fmt-check check qualified devkit flash
 
 .DEFAULT_GOAL := pages
 
@@ -27,7 +27,8 @@ help:
 	@echo "fmt-check          cargo fmt --check"
 	@echo "check              cargo check"
 	@echo "qualified          cargo build without verification hooks"
-	@echo "devkit             development VLE archive and ELF for the DEVKIT-MPC5744P"
+	@echo "devkit             development VLE archive, ELF, and Intel HEX for the DEVKIT-MPC5744P"
+	@echo "flash              program that HEX with OpenSDA"
 
 pages: $(DOCS)/index.html requirements-html
 	mkdir -p $(DOCS)
@@ -93,8 +94,10 @@ qualified:
 # powerpc-unknown-eabi-clang is a development compiler. It needs qualification
 # before it is used on a certification build. This target is not that build.
 # `make qualified` does not invoke it.
-# The image is $(DEVKIT_OUT)/devkit-mpc5744p.elf. Cargo also links a Book E
-# example while emitting bitcode. That file is removed so it is not the image.
+# The image is $(DEVKIT_OUT)/devkit-mpc5744p.elf and the Intel HEX beside it.
+# Cargo also links a Book E example while emitting bitcode. That file is
+# removed so it is not the image. `make flash` programs the HEX with OpenSDA.
+# That programmer is a development tool. `make qualified` does not invoke it.
 E200_BIN := /opt/e200-toolchain/bin
 E200_CLANG := $(E200_BIN)/powerpc-unknown-eabi-clang
 E200_LLC := $(E200_BIN)/powerpc-unknown-eabi-llc
@@ -102,6 +105,12 @@ E200_OPT := $(E200_BIN)/powerpc-unknown-eabi-opt
 E200_AR := $(E200_BIN)/powerpc-unknown-eabi-llvm-ar
 E200_NM := $(E200_BIN)/powerpc-unknown-eabi-llvm-nm
 E200_OBJDUMP := $(E200_BIN)/powerpc-unknown-eabi-llvm-objdump
+E200_OBJCOPY := $(E200_BIN)/powerpc-unknown-eabi-llvm-objcopy
+# PATH, then the e200 toolchain bin, then the NXP OpenSDA tree.
+OPENSDA ?= $(shell if command -v opensda >/dev/null 2>&1; then command -v opensda; elif test -x /opt/e200-toolchain/bin/opensda; then echo /opt/e200-toolchain/bin/opensda; else echo /opt/nxp/opensda/bin/opensda; fi)
+# Optional. When empty, flash picks a free local port and starts its own server.
+# A fixed port is used only when you set OPENSDA_PORT.
+OPENSDA_PORT ?=
 DEVKIT_JSON := targets/powerpc-mpc5744p-none-eabi.json
 DEVKIT_TRIPLE := powerpc-mpc5744p-none-eabi
 CARGO_TARGET_DIR ?= target
@@ -155,6 +164,20 @@ devkit:
 	$(E200_OBJDUMP) -d --disassemble-symbols=_start $(DEVKIT_OUT)/devkit-mpc5744p.elf | grep -q e_stwu; \
 	$(E200_NM) $(DEVKIT_OUT)/devkit-mpc5744p.elf | grep -q ' T oxide_on_tick'; \
 	$(E200_NM) $(DEVKIT_OUT)/devkit-mpc5744p.elf | grep -q ' T xTaskDelayUntil'; \
+	$(E200_OBJCOPY) -O ihex $(DEVKIT_OUT)/devkit-mpc5744p.elf $(DEVKIT_OUT)/devkit-mpc5744p.hex; \
+	grep -q ':08000000015A0000' $(DEVKIT_OUT)/devkit-mpc5744p.hex; \
 	rm -f $(DEVKIT_RELEASE)/examples/devkit_mpc5744p; \
 	find $(DEVKIT_RELEASE)/build -type f -name devkit_mpc5744p -delete; \
-	echo "devkit image $(DEVKIT_OUT)/devkit-mpc5744p.elf"
+	echo "devkit image $(DEVKIT_OUT)/devkit-mpc5744p.elf"; \
+	echo "devkit hex $(DEVKIT_OUT)/devkit-mpc5744p.hex"
+
+# Program the development HEX. OpenSDA erases the whole flash module.
+# The programmer treats any listener on its port as a GDB server, so flash
+# uses a free port unless OPENSDA_PORT is set, and that starts opensda-server.
+flash: devkit
+	test -x "$(OPENSDA)"
+	port="$(OPENSDA_PORT)"; \
+	if [ -z "$$port" ]; then \
+		port=$$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'); \
+	fi; \
+	"$(OPENSDA)" flash --port "$$port" $(DEVKIT_OUT)/devkit-mpc5744p.hex
