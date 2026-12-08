@@ -606,6 +606,7 @@ fn stream_need(stream: *mut Stream, len: usize) -> usize {
 }
 
 /// @relation(SRS-BUF-002)
+/// @relation(SRS-BUF-003)
 ///
 /// Store what fits and wake the waiting reader.
 fn stream_put(k: &mut Kernel, stream: *mut Stream, data: *const u8, len: usize) -> usize {
@@ -2075,7 +2076,7 @@ pub extern "C" fn xMessageBufferReceive(
     xStreamBufferReceive(message.cast(), data, len, wait)
 }
 
-/// @relation(SRS-BUF-004)
+/// @relation(SRS-BUF-003)
 ///
 /// Return the trigger level. A request of 0 was stored as 1.
 ///

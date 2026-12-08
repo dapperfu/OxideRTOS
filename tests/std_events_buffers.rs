@@ -12,9 +12,9 @@ use oxide_rtos::{
     vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler,
     xEventGroupClearBits, xEventGroupCreate, xEventGroupCreateStatic, xEventGroupSetBits, xEventGroupSetBitsFromISR,
     xEventGroupSync, xEventGroupWaitBits, xPortGetFreeHeapSize, xStreamBufferCreate, xStreamBufferCreateStatic,
-    xStreamBufferReceive, xStreamBufferSend, xTaskCreate, xTaskGetTickCount, BaseType_t, EventGroupHandle_t,
-    StaticEventGroup_t, StaticStreamBuffer_t, StreamBufferHandle_t, TaskFunction_t, TaskHandle_t, ASSERT_HITS,
-    MALLOC_FAIL_HITS,
+    xStreamBufferReceive, xStreamBufferSend, xStreamBufferSendFromISR, xTaskCreate, xTaskGetTickCount, BaseType_t,
+    EventGroupHandle_t, StaticEventGroup_t, StaticStreamBuffer_t, StreamBufferHandle_t, TaskFunction_t, TaskHandle_t,
+    ASSERT_HITS, MALLOC_FAIL_HITS,
 };
 
 /// Recorded values. These stand in for the pins and the stored returns of the bench cases.
@@ -756,4 +756,128 @@ fn std_buf_002_send_wait_is_limited_to_the_supplied_tick_count() {
         "the send did not complete when room for the whole request appeared"
     );
     assert_eq!(get(4), 2, "the send did not complete on the tick that made room");
+}
+
+extern "C" fn buf003_reader(_arg: *mut c_void) {
+    let mut out = [0u8; 8];
+    put(0, receive_bytes(stream(), &mut out, portMAX_DELAY) as u32);
+    put(1, pack(&out[..4]));
+    put(2, 1);
+    // Second round, for the send from an interrupt.
+    let mut out = [0u8; 8];
+    put(3, receive_bytes(stream(), &mut out, portMAX_DELAY) as u32);
+    put(2, 2);
+}
+
+extern "C" fn buf003_writer(_arg: *mut c_void) {
+    // Step 2: three bytes leave the reader blocked.
+    let mut early = 0;
+    for byte in [1u8, 2, 3] {
+        send_bytes(stream(), &[byte], 0);
+        early += get(2);
+    }
+    put(4, early);
+    // Step 3: the fourth byte wakes the reader.
+    send_bytes(stream(), &[4], 0);
+    put(5, get(2));
+    // The same level applies to bytes stored from an interrupt.
+    let mut woken: BaseType_t = pdFALSE;
+    vPortSimulateInterruptEnter();
+    let data = [5u8, 6, 7];
+    xStreamBufferSendFromISR(stream(), data.as_ptr().cast(), 3, &mut woken);
+    put(6, woken as u32);
+    vPortSimulateInterruptExit();
+    put(7, get(2));
+    let mut woken: BaseType_t = pdFALSE;
+    vPortSimulateInterruptEnter();
+    let data = [8u8];
+    xStreamBufferSendFromISR(stream(), data.as_ptr().cast(), 1, &mut woken);
+    put(8, woken as u32);
+    vPortSimulateInterruptExit();
+    put(9, get(2));
+    vTaskEndScheduler();
+}
+
+/// STD-BUF-003: Stream trigger level
+/// @relation(SRS-BUF-003)
+#[test]
+fn std_buf_003_reader_wakes_on_the_fourth_byte_and_not_before() {
+    let _guard = test_lock();
+    clear_records();
+    new_stream(16, 4);
+    spawn(Some(buf003_reader), c"reader", 2);
+    spawn(Some(buf003_writer), c"writer", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(4), 0, "the reader woke before the fourth byte");
+    assert_eq!(get(5), 1, "the reader did not wake when the fourth byte was stored");
+    assert_eq!(get(0), 4);
+    assert_eq!(get(1), 0x0102_0304);
+    assert_eq!(
+        get(6),
+        pdFALSE as u32,
+        "three bytes from an interrupt reported a woken task"
+    );
+    assert_eq!(get(7), 1, "the reader woke on three bytes stored from an interrupt");
+    assert_eq!(
+        get(8),
+        pdTRUE as u32,
+        "the fourth byte from an interrupt did not report the woken reader"
+    );
+    assert_eq!(
+        get(9),
+        2,
+        "the reader did not run after the interrupt that stored the fourth byte"
+    );
+    assert_eq!(get(3), 4);
+}
+
+extern "C" fn buf003_timed_reader(_arg: *mut c_void) {
+    let mut out = [0u8; 8];
+    let start = xTaskGetTickCount();
+    put(0, receive_bytes(stream(), &mut out, 5) as u32);
+    put(1, xTaskGetTickCount().wrapping_sub(start));
+    put(2, pack(&out[..3]));
+    vTaskEndScheduler();
+}
+
+extern "C" fn buf003_short_writer(_arg: *mut c_void) {
+    send_bytes(stream(), &[1, 2, 3], 0);
+}
+
+/// STD-BUF-003: Stream trigger level
+/// @relation(SRS-BUF-003)
+#[test]
+fn std_buf_003_reader_below_the_trigger_level_stays_blocked_until_its_timeout() {
+    let _guard = test_lock();
+    clear_records();
+    new_stream(16, 4);
+    spawn(Some(buf003_timed_reader), c"reader", 2);
+    spawn(Some(buf003_short_writer), c"writer", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(1), 5, "three bytes woke a reader whose trigger level is 4");
+    assert_eq!(get(0), 3);
+    assert_eq!(get(2), 0x01_0203);
+}
+
+extern "C" fn buf003_burst_writer(_arg: *mut c_void) {
+    put(4, get(2));
+    send_bytes(stream(), &[1, 2, 3, 4, 5], 0);
+    put(5, get(2));
+    vTaskEndScheduler();
+}
+
+/// STD-BUF-003: Stream trigger level
+/// @relation(SRS-BUF-003)
+#[test]
+fn std_buf_003_one_send_that_reaches_the_trigger_level_wakes_the_reader() {
+    let _guard = test_lock();
+    clear_records();
+    new_stream(16, 4);
+    spawn(Some(buf003_reader), c"reader", 2);
+    spawn(Some(buf003_burst_writer), c"writer", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(4), 0);
+    assert_eq!(get(5), 1);
+    assert_eq!(get(0), 5);
+    assert_eq!(get(1), 0x0102_0304);
 }
