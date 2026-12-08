@@ -294,6 +294,7 @@ fn notify_apply(task: *mut Task, index: usize, action: eNotifyAction, value: u32
             eNotifyAction::eNoAction => {}
             // @relation(LLR-NTF-002-02)
             eNotifyAction::eSetBits => (*task).notify_value[index] |= value,
+            // @relation(LLR-NTF-002-03)
             eNotifyAction::eIncrement => {
                 (*task).notify_value[index] = (*task).notify_value[index].wrapping_add(1);
             }
