@@ -16,8 +16,10 @@ SemaphoreHandle_t xSemaphoreCreateBinary(void);
 /* @relation(LLR-SEM-001-02) */
 SemaphoreHandle_t xSemaphoreCreateBinaryStatic(StaticQueue_t *pxStaticSemaphore);
 /* @relation(LLR-SEM-001-03) */
+/* @relation(SRS-SEM-004) */
 SemaphoreHandle_t xSemaphoreCreateCounting(UBaseType_t uxMaxCount, UBaseType_t uxInitialCount);
 /* @relation(LLR-SEM-001-04) */
+/* @relation(SRS-SEM-004) */
 SemaphoreHandle_t xSemaphoreCreateCountingStatic(UBaseType_t uxMaxCount, UBaseType_t uxInitialCount, StaticQueue_t *pxStaticSemaphore);
 /* @relation(LLR-SEM-001-05) */
 SemaphoreHandle_t xSemaphoreCreateMutex(void);

@@ -590,6 +590,7 @@ pub extern "C" fn xSemaphoreCreateBinaryStatic(storage: *mut StaticQueue_t) -> S
 }
 
 /// @relation(LLR-SEM-001-03)
+/// @relation(SRS-SEM-004)
 ///
 /// Create a counting semaphore.
 ///
@@ -609,6 +610,7 @@ pub extern "C" fn xSemaphoreCreateCounting(max: UBaseType_t, initial: UBaseType_
 }
 
 /// @relation(LLR-SEM-001-04)
+/// @relation(SRS-SEM-004)
 ///
 /// Create a counting semaphore in caller storage.
 ///

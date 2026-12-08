@@ -536,3 +536,86 @@ fn std_sem_003_mutex_is_taken_once_after_an_earlier_blocked_take() {
         "the mutex is not available for a second take"
     );
 }
+
+extern "C" fn sem_004_task(_arg: *mut c_void) {
+    put(0, i64::from(xSemaphoreGive(sem())));
+    put(1, i64::from(xSemaphoreGive(sem())));
+    put(2, i64::from(xSemaphoreGive(sem())));
+    put(3, i64::from(xSemaphoreTake(sem(), 0)));
+    put(4, i64::from(xSemaphoreTake(sem(), 0)));
+    put(5, i64::from(xTaskGetTickCount()));
+    put(6, i64::from(xSemaphoreTake(sem(), 3)));
+    put(7, i64::from(xTaskGetTickCount()));
+    vTaskEndScheduler();
+}
+
+/// STD-SEM-004: Counting semaphore maximum
+/// @relation(SRS-SEM-004)
+#[test]
+fn std_sem_004_counting_semaphore_maximum() {
+    let _guard = test_lock();
+    clear_results();
+    SEM.store(xSemaphoreCreateCounting(2, 0), Ordering::SeqCst);
+    assert!(!sem().is_null());
+    WATCHED.store(spawn(sem_004_task, c"counter", 2), Ordering::SeqCst);
+    spawn(tick_task, c"tick", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(0), i64::from(pdPASS), "the first give passes");
+    assert_eq!(get(1), i64::from(pdPASS), "the second give passes");
+    assert_eq!(get(2), i64::from(errQUEUE_FULL), "the third give fails");
+    assert_eq!(get(3), i64::from(pdPASS), "a take passes");
+    assert_eq!(
+        get(4),
+        i64::from(pdPASS),
+        "the count stopped at 2, so a second take passes"
+    );
+    assert_eq!(get(6), i64::from(errQUEUE_EMPTY), "a take at count zero fails");
+    assert_eq!(get(7) - get(5), 3, "a take at count zero blocks for the timeout");
+    assert_eq!(get(SEEN_BLOCKED), 3, "the task is blocked during those ticks");
+}
+
+extern "C" fn sem_004_initial_count_task(_arg: *mut c_void) {
+    put(0, i64::from(xSemaphoreTake(sem(), 0)));
+    put(1, i64::from(xSemaphoreTake(sem(), 0)));
+    put(2, i64::from(xSemaphoreGive(sem())));
+    put(3, i64::from(xSemaphoreGive(sem())));
+    put(4, i64::from(xSemaphoreGive(sem())));
+    put(5, i64::from(xSemaphoreGive(sem())));
+    put(6, i64::from(xSemaphoreGive(aux())));
+    put(7, i64::from(xSemaphoreTake(aux(), 0)));
+    put(8, i64::from(xSemaphoreGive(aux())));
+    put(9, i64::from(xSemaphoreGive(aux())));
+    vTaskEndScheduler();
+}
+
+/// STD-SEM-004: Counting semaphore maximum (initial counts and static storage)
+/// @relation(SRS-SEM-004)
+#[test]
+fn std_sem_004_counting_semaphore_maximum_with_initial_counts() {
+    let _guard = test_lock();
+    clear_results();
+    let mut storage = StaticQueue_t { bytes: [0; 768] };
+    SEM.store(xSemaphoreCreateCountingStatic(3, 1, &mut storage), Ordering::SeqCst);
+    AUX.store(xSemaphoreCreateCounting(2, 2), Ordering::SeqCst);
+    assert!(!sem().is_null() && !aux().is_null());
+    spawn(sem_004_initial_count_task, c"counter", 2);
+    vTaskStartScheduler();
+    assert_eq!(get(0), i64::from(pdPASS), "the initial count of 1 allows one take");
+    assert_eq!(
+        get(1),
+        i64::from(errQUEUE_EMPTY),
+        "a take with no wait fails at count zero"
+    );
+    assert_eq!(get(2), i64::from(pdPASS));
+    assert_eq!(get(3), i64::from(pdPASS));
+    assert_eq!(get(4), i64::from(pdPASS), "three gives fit under the maximum of 3");
+    assert_eq!(get(5), i64::from(errQUEUE_FULL), "the fourth give fails");
+    assert_eq!(
+        get(6),
+        i64::from(errQUEUE_FULL),
+        "a give at an initial count equal to the maximum fails"
+    );
+    assert_eq!(get(7), i64::from(pdPASS));
+    assert_eq!(get(8), i64::from(pdPASS), "a give passes again after a take");
+    assert_eq!(get(9), i64::from(errQUEUE_FULL));
+}
