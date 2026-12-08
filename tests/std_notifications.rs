@@ -164,3 +164,42 @@ fn std_ntf_002_02_notify_by_setting_bits() {
     assert_eq!(got(7), pdTRUE as u32);
     assert_eq!(got(8), 0xFFFF_FFFF, "all notified bits are set");
 }
+
+extern "C" fn increment_app(_arg: *mut c_void) {
+    let me = xTaskGetCurrentTaskHandle();
+    preset(7);
+    put(0, xTaskNotify(me, 99, eNotifyAction::eIncrement) as u32);
+    let mut waited = 0u32;
+    put(1, xTaskNotifyWait(0, 0, &mut waited, 0) as u32);
+    put(2, waited);
+    // The largest value, through the indexed name.
+    preset(0xFFFF_FFFF);
+    put(3, xTaskNotifyIndexed(me, 0, 0, eNotifyAction::eIncrement) as u32);
+    put(4, xTaskNotifyWait(0, 0, &mut waited, 0) as u32);
+    put(5, waited);
+    // xTaskNotifyGive uses the same action.
+    preset(7);
+    put(6, xTaskNotifyGive(me) as u32);
+    put(7, xTaskNotifyWait(0, 0, &mut waited, 0) as u32);
+    put(8, waited);
+    vTaskEndScheduler();
+}
+
+/// STD-NTF-002-03: Notify by increment
+/// @relation(LLR-NTF-002-03)
+#[test]
+fn std_ntf_002_03_notify_by_increment() {
+    let _guard = test_lock();
+    clear_record();
+    spawn(Some(increment_app), c"ntf-002-03", 1, core::ptr::null_mut());
+    vTaskStartScheduler();
+    assert_eq!(got(0), pdPASS as u32, "eIncrement returns pdPASS");
+    assert_eq!(got(1), pdTRUE as u32, "the wait finds the notification");
+    assert_eq!(got(2), 8, "the waited value is 8");
+    assert_eq!(got(3), pdPASS as u32);
+    assert_eq!(got(4), pdTRUE as u32);
+    assert_eq!(got(5), 0, "one added to the largest value wraps to zero");
+    assert_eq!(got(6), pdPASS as u32, "xTaskNotifyGive returns pdPASS");
+    assert_eq!(got(7), pdTRUE as u32);
+    assert_eq!(got(8), 8, "xTaskNotifyGive adds one");
+}
