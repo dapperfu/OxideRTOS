@@ -6,12 +6,12 @@
 //! analyzer, these checks record order and tick counts in atomics instead.
 
 use core::ffi::c_void;
-use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
-    omit_idle_task_memory, taskSCHEDULER_NOT_STARTED, taskSCHEDULER_RUNNING, taskSCHEDULER_SUSPENDED, test_lock,
-    vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler,
-    vTaskSuspendAll, xTaskCreateStatic, xTaskGetSchedulerState, xTaskGetTickCount, xTaskResumeAll, StackType_t,
-    StaticTask_t,
+    errQUEUE_EMPTY, omit_idle_task_memory, taskSCHEDULER_NOT_STARTED, taskSCHEDULER_RUNNING, taskSCHEDULER_SUSPENDED,
+    test_lock, vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler,
+    vTaskStartScheduler, vTaskSuspendAll, xQueueCreate, xQueueReceive, xTaskCreateStatic, xTaskGetSchedulerState,
+    xTaskGetTickCount, xTaskResumeAll, QueueHandle_t, StackType_t, StaticTask_t, ASSERT_HITS,
 };
 
 const STACK_WORDS: u32 = 2048;
@@ -145,4 +145,125 @@ fn std_state_002_start_returns_when_idle_memory_is_missing() {
     assert!(START_RETURNED.load(Ordering::SeqCst));
     assert!(!TASK_PIN.load(Ordering::SeqCst));
     assert_eq!(xTaskGetSchedulerState(), taskSCHEDULER_NOT_STARTED);
+}
+
+static QUEUE: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+static CODE: AtomicI32 = AtomicI32::new(UNSET);
+static ELAPSED: AtomicU32 = AtomicU32::new(u32::MAX);
+static ASSERTS: AtomicU32 = AtomicU32::new(u32::MAX);
+static REACHED_END: AtomicBool = AtomicBool::new(false);
+
+fn reset_blocking_records() {
+    CODE.store(UNSET, Ordering::SeqCst);
+    ELAPSED.store(u32::MAX, Ordering::SeqCst);
+    ASSERTS.store(u32::MAX, Ordering::SeqCst);
+    REACHED_END.store(false, Ordering::SeqCst);
+}
+
+/// An empty queue of one 4-byte item, stored for the task under check.
+fn make_empty_queue() -> QueueHandle_t {
+    let queue = xQueueCreate(1, 4);
+    assert!(!queue.is_null());
+    QUEUE.store(queue, Ordering::SeqCst);
+    queue
+}
+
+fn receive_from_empty_queue(ticks: u32) -> i32 {
+    let mut item = 0u32;
+    let queue = QUEUE.load(Ordering::SeqCst) as QueueHandle_t;
+    xQueueReceive(queue, (&raw mut item).cast(), ticks)
+}
+
+extern "C" fn receive_five_task(_arg: *mut c_void) {
+    let begin = xTaskGetTickCount();
+    let code = receive_from_empty_queue(5);
+    ELAPSED.store(xTaskGetTickCount().wrapping_sub(begin), Ordering::SeqCst);
+    CODE.store(code, Ordering::SeqCst);
+    REACHED_END.store(true, Ordering::SeqCst);
+    vTaskEndScheduler();
+}
+
+fn delay_five_ticks() {
+    vTaskDelay(5);
+}
+
+extern "C" fn delay_in_interrupt_task(_arg: *mut c_void) {
+    let asserts = ASSERT_HITS.load(Ordering::SeqCst);
+    let begin = xTaskGetTickCount();
+    gpio_interrupt(delay_five_ticks);
+    ELAPSED.store(xTaskGetTickCount().wrapping_sub(begin), Ordering::SeqCst);
+    ASSERTS.store(
+        ASSERT_HITS.load(Ordering::SeqCst).wrapping_sub(asserts),
+        Ordering::SeqCst,
+    );
+    REACHED_END.store(true, Ordering::SeqCst);
+    vTaskEndScheduler();
+}
+
+extern "C" fn block_while_suspended_task(_arg: *mut c_void) {
+    let asserts = ASSERT_HITS.load(Ordering::SeqCst);
+    vTaskSuspendAll();
+    vTaskDelay(5);
+    let code = receive_from_empty_queue(5);
+    ASSERTS.store(
+        ASSERT_HITS.load(Ordering::SeqCst).wrapping_sub(asserts),
+        Ordering::SeqCst,
+    );
+    xTaskResumeAll();
+    CODE.store(code, Ordering::SeqCst);
+    REACHED_END.store(true, Ordering::SeqCst);
+    vTaskEndScheduler();
+}
+
+/// STD-STATE-003: Blocking only in task context
+/// @relation(SRS-STATE-003)
+#[test]
+fn std_state_003_task_blocks_for_the_timeout() {
+    let _guard = test_lock();
+    reset_blocking_records();
+    make_empty_queue();
+    spawn_static(receive_five_task, c"recv5", 1);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    assert_eq!(CODE.load(Ordering::SeqCst), errQUEUE_EMPTY);
+    assert_eq!(ELAPSED.load(Ordering::SeqCst), 5);
+}
+
+/// STD-STATE-003: Blocking only in task context
+/// @relation(SRS-STATE-003)
+#[test]
+fn std_state_003_delay_in_interrupt_asserts_without_blocking() {
+    let _guard = test_lock();
+    reset_blocking_records();
+    spawn_static(delay_in_interrupt_task, c"irqdelay", 1);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    assert_eq!(ASSERTS.load(Ordering::SeqCst), 1);
+    assert_eq!(ELAPSED.load(Ordering::SeqCst), 0);
+}
+
+/// STD-STATE-003: Blocking only in task context
+/// @relation(SRS-STATE-003)
+#[test]
+fn std_state_003_blocking_call_while_suspended_asserts_without_blocking() {
+    let _guard = test_lock();
+    reset_blocking_records();
+    make_empty_queue();
+    spawn_static(block_while_suspended_task, c"susblock", 1);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    assert_eq!(ASSERTS.load(Ordering::SeqCst), 2);
+    assert_eq!(CODE.load(Ordering::SeqCst), errQUEUE_EMPTY);
+}
+
+/// STD-STATE-003: Blocking only in task context
+/// @relation(SRS-STATE-003)
+#[test]
+fn std_state_003_blocking_call_before_start_does_not_block() {
+    let _guard = test_lock();
+    make_empty_queue();
+    vTaskDelay(5);
+    assert_eq!(receive_from_empty_queue(5), errQUEUE_EMPTY);
+    assert_eq!(xTaskGetSchedulerState(), taskSCHEDULER_NOT_STARTED);
+    assert_eq!(xTaskGetTickCount(), 0);
 }

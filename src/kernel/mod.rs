@@ -414,6 +414,7 @@ impl Kernel {
     }
 
     /// @relation(SRS-STATE-001)
+    /// @relation(SRS-STATE-003)
     pub(super) fn task_context(&self) -> bool {
         self.running && self.suspend == 0 && !self.in_isr && !self.current.is_null()
     }
