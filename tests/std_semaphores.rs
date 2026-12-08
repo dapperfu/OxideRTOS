@@ -308,3 +308,231 @@ fn std_sem_002_binary_semaphore_starts_empty_before_scheduler_start() {
     assert_eq!(xSemaphoreGive(handle), pdPASS);
     assert_eq!(xSemaphoreTake(handle, 0), pdPASS);
 }
+
+/// Next order number handed out by `mark`.
+static ORDER: AtomicI64 = AtomicI64::new(0);
+/// Second object used by a case, for example a start signal.
+static AUX: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+/// Task that another test task resumes or samples.
+static PEER: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+
+fn aux() -> SemaphoreHandle_t {
+    AUX.load(Ordering::SeqCst)
+}
+
+fn peer() -> TaskHandle_t {
+    PEER.load(Ordering::SeqCst)
+}
+
+/// Store the next order number in a slot. This stands in for a pin edge on the analyzer.
+fn mark(slot: usize) {
+    put(slot, ORDER.fetch_add(1, Ordering::SeqCst));
+}
+
+fn blocked(task: TaskHandle_t) -> i64 {
+    i64::from(eTaskGetState(task) == eTaskState::eBlocked)
+}
+
+extern "C" fn sem_003_taker(_arg: *mut c_void) {
+    put(0, i64::from(xSemaphoreTake(sem(), 10)));
+    mark(1);
+    put(2, i64::from(xTaskGetTickCount()));
+    vTaskSuspend(core::ptr::null_mut());
+}
+
+extern "C" fn sem_003_giver(_arg: *mut c_void) {
+    xPortSysTickHandler();
+    xPortSysTickHandler();
+    put(3, blocked(peer()));
+    put(4, get(0));
+    mark(5);
+    put(6, i64::from(xSemaphoreGive(sem())));
+    mark(7);
+    put(8, i64::from(xSemaphoreGive(sem())));
+    put(9, i64::from(xSemaphoreGive(sem())));
+    put(10, i64::from(xSemaphoreTake(sem(), 0)));
+    put(11, i64::from(xSemaphoreTake(sem(), 0)));
+    vTaskEndScheduler();
+}
+
+/// STD-SEM-003: Take and give
+/// @relation(SRS-SEM-003)
+#[test]
+fn std_sem_003_take_and_give() {
+    let _guard = test_lock();
+    clear_results();
+    SEM.store(xSemaphoreCreateBinary(), Ordering::SeqCst);
+    assert!(!sem().is_null());
+    PEER.store(spawn(sem_003_taker, c"taker", 2), Ordering::SeqCst);
+    spawn(sem_003_giver, c"giver", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(3), 1, "the taker is blocked before the give");
+    assert_eq!(get(4), UNSET, "the take has not returned before the give");
+    assert_eq!(get(6), i64::from(pdPASS), "the give passes");
+    assert_eq!(get(0), i64::from(pdPASS), "the blocked take passes");
+    assert!(get(5) < get(1) && get(1) < get(7), "the taker runs on the give");
+    assert_eq!(get(2), 2, "the take ends at the give, before its 10 tick timeout");
+    assert_eq!(get(8), i64::from(pdPASS), "a give of the empty semaphore passes");
+    assert_eq!(
+        get(9),
+        i64::from(errQUEUE_FULL),
+        "a give of an available binary semaphore fails"
+    );
+    assert_eq!(get(10), i64::from(pdPASS), "the semaphore is still available");
+    assert_eq!(get(11), i64::from(errQUEUE_EMPTY), "the semaphore holds one give only");
+}
+
+extern "C" fn sem_003_mutex_waiter(_arg: *mut c_void) {
+    let _ = xSemaphoreTake(aux(), portMAX_DELAY);
+    put(0, i64::from(xSemaphoreTake(sem(), 0)));
+    put(1, i64::from(xSemaphoreTake(sem(), portMAX_DELAY)));
+    mark(2);
+    put(3, i64::from(xSemaphoreGive(sem())));
+    vTaskSuspend(core::ptr::null_mut());
+}
+
+extern "C" fn sem_003_mutex_holder(_arg: *mut c_void) {
+    put(4, i64::from(xSemaphoreTake(sem(), 0)));
+    let _ = xSemaphoreGive(aux());
+    put(5, blocked(peer()));
+    put(6, get(1));
+    mark(7);
+    put(8, i64::from(xSemaphoreGive(sem())));
+    mark(9);
+    put(10, i64::from(xSemaphoreTake(sem(), 0)));
+    put(11, i64::from(xSemaphoreGive(sem())));
+    vTaskEndScheduler();
+}
+
+/// STD-SEM-003: Take and give (a mutex)
+/// @relation(SRS-SEM-003)
+#[test]
+fn std_sem_003_take_and_give_a_mutex() {
+    let _guard = test_lock();
+    clear_results();
+    SEM.store(xSemaphoreCreateMutex(), Ordering::SeqCst);
+    AUX.store(xSemaphoreCreateBinary(), Ordering::SeqCst);
+    assert!(!sem().is_null() && !aux().is_null());
+    PEER.store(spawn(sem_003_mutex_waiter, c"waiter", 2), Ordering::SeqCst);
+    spawn(sem_003_mutex_holder, c"holder", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(4), i64::from(pdPASS), "the first take of the mutex passes");
+    assert_eq!(
+        get(0),
+        i64::from(pdFAIL),
+        "a take with no wait fails while another task holds it"
+    );
+    assert_eq!(get(5), 1, "the second taker is blocked");
+    assert_eq!(get(6), UNSET, "the blocked take has not returned before the give");
+    assert_eq!(get(8), i64::from(pdPASS), "the give passes");
+    assert_eq!(get(1), i64::from(pdPASS), "the blocked take passes");
+    assert!(get(7) < get(2) && get(2) < get(9), "the waiter runs on the give");
+    assert_eq!(get(3), i64::from(pdPASS), "the waiter gives the mutex back");
+    assert_eq!(get(10), i64::from(pdPASS), "the mutex can be taken again");
+    assert_eq!(get(11), i64::from(pdPASS));
+}
+
+extern "C" fn sem_003_mutex_retaker(_arg: *mut c_void) {
+    let asserts = ASSERT_HITS.load(Ordering::SeqCst);
+    put(0, i64::from(xSemaphoreTake(sem(), 0)));
+    put(1, i64::from(xSemaphoreTake(sem(), 0)));
+    put(2, i64::from(xTaskGetTickCount()));
+    put(3, i64::from(xSemaphoreTake(sem(), 2)));
+    put(4, i64::from(xTaskGetTickCount()));
+    put(5, i64::from(ASSERT_HITS.load(Ordering::SeqCst).wrapping_sub(asserts)));
+    put(6, i64::from(xSemaphoreGive(sem())));
+    put(7, i64::from(xSemaphoreTake(sem(), 0)));
+    vTaskEndScheduler();
+}
+
+/// STD-SEM-003: Take and give (a take of a mutex that is not available times out)
+/// @relation(SRS-SEM-003)
+#[test]
+fn std_sem_003_take_of_a_held_mutex_times_out() {
+    let _guard = test_lock();
+    clear_results();
+    SEM.store(xSemaphoreCreateMutex(), Ordering::SeqCst);
+    assert!(!sem().is_null());
+    spawn(sem_003_mutex_retaker, c"retaker", 2);
+    spawn(tick_task, c"tick", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(0), i64::from(pdPASS), "the first take passes");
+    assert_eq!(get(1), i64::from(pdFAIL), "a take with no wait fails at once");
+    assert_eq!(get(3), i64::from(pdFAIL), "a take with a timeout fails");
+    assert_eq!(get(4) - get(2), 2, "the failed take waits its 2 ticks");
+    assert_eq!(get(5), 0, "a timed-out take does not run the assertion hook");
+    assert_eq!(get(6), i64::from(pdPASS), "the holder gives the mutex");
+    assert_eq!(get(7), i64::from(pdPASS), "the mutex can be taken again");
+}
+
+extern "C" fn sem_003_late_giver(_arg: *mut c_void) {
+    vTaskSuspend(core::ptr::null_mut());
+    xPortSysTickHandler();
+    xPortSysTickHandler();
+    put(0, i64::from(xSemaphoreGive(sem())));
+    vTaskSuspend(core::ptr::null_mut());
+}
+
+extern "C" fn sem_003_twice_taker(_arg: *mut c_void) {
+    put(1, i64::from(xSemaphoreTake(sem(), 2)));
+    put(2, i64::from(xTaskGetTickCount()));
+    put(3, i64::from(xSemaphoreTake(sem(), 3)));
+    put(4, i64::from(xTaskGetTickCount()));
+    vTaskEndScheduler();
+}
+
+extern "C" fn sem_003_resumer(_arg: *mut c_void) {
+    vTaskResume(peer());
+    tick_task(core::ptr::null_mut());
+}
+
+/// STD-SEM-003: Take and give (each take blocks up to its own tick count)
+/// @relation(SRS-SEM-003)
+#[test]
+fn std_sem_003_each_take_blocks_up_to_its_own_tick_count() {
+    let _guard = test_lock();
+    clear_results();
+    SEM.store(xSemaphoreCreateBinary(), Ordering::SeqCst);
+    assert!(!sem().is_null());
+    PEER.store(spawn(sem_003_late_giver, c"giver", 3), Ordering::SeqCst);
+    spawn(sem_003_twice_taker, c"taker", 2);
+    spawn(sem_003_resumer, c"resumer", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(0), i64::from(pdPASS), "the give passes");
+    assert_eq!(get(1), i64::from(pdPASS), "the first take gets the give");
+    assert_eq!(get(2), 2);
+    assert_eq!(get(3), i64::from(errQUEUE_EMPTY), "the second take fails");
+    assert_eq!(get(4) - get(2), 3, "the second take waits its 3 ticks");
+}
+
+extern "C" fn sem_003_woken_taker(_arg: *mut c_void) {
+    put(0, i64::from(xSemaphoreTake(aux(), portMAX_DELAY)));
+    put(1, i64::from(xSemaphoreTake(sem(), 0)));
+    put(2, i64::from(xSemaphoreTake(sem(), 0)));
+    vTaskEndScheduler();
+}
+
+extern "C" fn sem_003_waker(_arg: *mut c_void) {
+    let _ = xSemaphoreGive(aux());
+}
+
+/// STD-SEM-003: Take and give (a mutex is taken once, also after an earlier blocked take)
+/// @relation(SRS-SEM-003)
+#[test]
+fn std_sem_003_mutex_is_taken_once_after_an_earlier_blocked_take() {
+    let _guard = test_lock();
+    clear_results();
+    SEM.store(xSemaphoreCreateMutex(), Ordering::SeqCst);
+    AUX.store(xSemaphoreCreateBinary(), Ordering::SeqCst);
+    assert!(!sem().is_null() && !aux().is_null());
+    spawn(sem_003_woken_taker, c"taker", 2);
+    spawn(sem_003_waker, c"waker", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(0), i64::from(pdPASS), "the blocked take passes on the give");
+    assert_eq!(get(1), i64::from(pdPASS), "the first take of the mutex passes");
+    assert_eq!(
+        get(2),
+        i64::from(pdFAIL),
+        "the mutex is not available for a second take"
+    );
+}

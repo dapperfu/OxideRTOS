@@ -713,7 +713,7 @@ pub extern "C" fn xSemaphoreCreateRecursiveMutexStatic(storage: *mut StaticQueue
     })
 }
 
-/// @relation(SRS-SEM-005)
+/// @relation(SRS-SEM-003)
 ///
 /// Take a semaphore or mutex.
 ///
@@ -726,10 +726,20 @@ pub extern "C" fn xSemaphoreCreateRecursiveMutexStatic(storage: *mut StaticQueue
 /// ```
 #[no_mangle]
 pub extern "C" fn xSemaphoreTake(sem: SemaphoreHandle_t, wait: TickType_t) -> BaseType_t {
+    super::run::with_kernel(|kernel| {
+        if kernel.task_context() {
+            // SAFETY: in task context `current` is the live calling task. A wake result left
+            // by an earlier blocking call must not decide this take.
+            unsafe {
+                (*kernel.current).event_ok = false;
+                (*kernel.current).timed_out = false;
+            }
+        }
+    });
     xQueueReceive(sem, ptr::null_mut(), wait)
 }
 
-/// @relation(SRS-SEM-005)
+/// @relation(SRS-SEM-003)
 ///
 /// Give a semaphore or mutex.
 ///

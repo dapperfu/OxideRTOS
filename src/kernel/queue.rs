@@ -395,6 +395,7 @@ fn finite_wake(k: &Kernel, wait: TickType_t) -> Option<u32> {
     }
 }
 
+/// @relation(SRS-SEM-003)
 fn mutex_give(k: &mut Kernel, queue: *mut Queue) -> Step {
     let current = k.current;
     unsafe {
@@ -427,6 +428,7 @@ fn mutex_give(k: &mut Kernel, queue: *mut Queue) -> Step {
     Step::Done(pdPASS)
 }
 
+/// @relation(SRS-SEM-003)
 fn mutex_take(k: &mut Kernel, queue: *mut Queue, wait: TickType_t) -> Step {
     let current = k.current;
     if current.is_null() {
@@ -449,8 +451,6 @@ fn mutex_take(k: &mut Kernel, queue: *mut Queue, wait: TickType_t) -> Step {
                 (*queue).recurse = (*queue).recurse.saturating_add(1);
                 return Step::Done(pdPASS);
             }
-            k.asserts_fire();
-            return Step::Done(pdFAIL);
         }
         if (*current).timed_out {
             (*current).timed_out = false;
