@@ -726,6 +726,7 @@ pub extern "C" fn vTaskPrioritySet(task: TaskHandle_t, priority: UBaseType_t) {
 }
 
 /// @relation(SRS-TASK-008)
+/// @relation(LLR-TASK-008-02)
 ///
 /// Return the effective priority of a task. A null handle names the calling task.
 ///
