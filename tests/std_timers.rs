@@ -585,3 +585,46 @@ fn std_tmr_003_05_delete_a_timer() {
     // A null handle is not queued.
     assert_eq!(code(3), oxide_rtos::pdFAIL);
 }
+
+const TMR_004_PERIOD: TickType_t = 4;
+
+extern "C" fn tmr_004_app(_arg: *mut c_void) {
+    // Step 1: start both timers once. Pin 0 is auto-reload and pin 1 is one-shot.
+    NOTES[0].store(xTaskGetTickCount(), SEQ);
+    CODES[0].store(xTimerStart(timer(0), 0), SEQ);
+    CODES[1].store(xTimerStart(timer(1), 0), SEQ);
+    // Step 2: capture three periods.
+    vTaskDelay(3 * TMR_004_PERIOD + 1);
+    NOTES[1].store(edges(0), SEQ);
+    NOTES[2].store(edges(1), SEQ);
+    CODES[2].store(oxide_rtos::xTimerIsTimerActive(timer(0)), SEQ);
+    CODES[3].store(oxide_rtos::xTimerIsTimerActive(timer(1)), SEQ);
+    vTaskEndScheduler();
+}
+
+/// STD-TMR-004: One-shot and auto-reload
+/// @relation(SRS-TMR-004)
+#[test]
+fn std_tmr_004_one_shot_and_auto_reload() {
+    let _guard = test_lock();
+    clear_records();
+    create(0, TMR_004_PERIOD, pdTRUE);
+    create(1, TMR_004_PERIOD, pdFALSE);
+    spawn(Some(tmr_004_app), c"app", 1);
+    vTaskStartScheduler();
+
+    assert_eq!(code(0), pdPASS);
+    assert_eq!(code(1), pdPASS);
+    let started = note(0);
+    // The auto-reload callback repeats at the period.
+    assert_eq!(note(1), 3);
+    assert_eq!(edge_tick(0, 0), started + TMR_004_PERIOD);
+    assert_eq!(edge_tick(0, 1), started + 2 * TMR_004_PERIOD);
+    assert_eq!(edge_tick(0, 2), started + 3 * TMR_004_PERIOD);
+    // The one-shot callback occurs once.
+    assert_eq!(note(2), 1);
+    assert_eq!(edge_tick(1, 0), started + TMR_004_PERIOD);
+    // The auto-reload timer is still running and the one-shot timer is stopped.
+    assert_eq!(code(2), pdTRUE);
+    assert_eq!(code(3), pdFALSE);
+}

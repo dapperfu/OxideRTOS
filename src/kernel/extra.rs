@@ -774,6 +774,7 @@ impl Kernel {
     }
 
     /// @relation(SRS-TMR-001)
+    /// @relation(SRS-TMR-004)
     fn pop_one_due(&mut self) -> Option<Fire> {
         if self.due_links.is_null() {
             if let Some(when) = self.timer_trie.next_tick() {
