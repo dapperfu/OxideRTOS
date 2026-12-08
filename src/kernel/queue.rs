@@ -280,6 +280,7 @@ pub(super) enum Step {
 
 /// @relation(LLR-QUEUE-003-01)
 /// @relation(LLR-QUEUE-003-02)
+/// @relation(SRS-QUEUE-004)
 pub(super) fn queue_send_step(
     k: &mut Kernel,
     queue: *mut Queue,
@@ -304,7 +305,6 @@ pub(super) fn queue_send_step(
         }
         if overwrite && (*queue).count == 1 {
             (*queue).count = 0;
-            (*queue).set_posted = false;
         }
         if (*queue).count < (*queue).length || overwrite {
             copy_in(queue, item, to_front);

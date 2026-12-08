@@ -6,10 +6,11 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use oxide_rtos::{
-    pdPASS, pvPortMalloc, queueSEND_TO_BACK, test_lock, vPortSimulateInterruptEnter, vPortSimulateInterruptExit,
-    vTaskEndScheduler, vTaskStartScheduler, xQueueCreate, xQueueCreateStatic, xQueueGenericSendFromISR, xQueueReceive,
-    xQueueReceiveFromISR, xQueueSend, xQueueSendToBack, xQueueSendToFront, xTaskCreate, QueueHandle_t, StaticQueue_t,
-    TaskHandle_t,
+    errQUEUE_FULL, pdPASS, pvPortMalloc, queueSEND_TO_BACK, test_lock, uxQueueMessagesWaiting,
+    vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskEndScheduler, vTaskStartScheduler, xQueueAddToSet,
+    xQueueCreate, xQueueCreateSet, xQueueCreateStatic, xQueueGenericSendFromISR, xQueueOverwrite, xQueueReceive,
+    xQueueReceiveFromISR, xQueueSend, xQueueSendToBack, xQueueSendToFront, xTaskCreate, xTaskGetTickCount,
+    QueueHandle_t, StaticQueue_t, TaskHandle_t, ASSERT_HITS,
 };
 
 /// Values the test application stores for the case under test, in the order it stored them.
@@ -223,4 +224,48 @@ fn std_queue_003_02_send_to_front() {
     run_in_task(send_to_front_app);
     let pass = pdPASS as u32;
     assert_eq!(recorded(), [pass, pass, ITEM_B, ITEM_A, ITEM_C, ITEM_D, ITEM_B, ITEM_A]);
+}
+
+fn overwrite_app() {
+    // Step 1: prime the length-one queue with 1.
+    let queue = xQueueCreate(1, 4);
+    record(xQueueSend(queue, item_in(&1), 0) as u32);
+    // Step 2: overwrite with 2 and receive. The tick count shows the call did not wait.
+    let before = xTaskGetTickCount();
+    record(xQueueOverwrite(queue, item_in(&2)) as u32);
+    record(xTaskGetTickCount().wrapping_sub(before));
+    record(uxQueueMessagesWaiting(queue));
+    record(receive_now(queue));
+
+    // Boundary: overwrite of an empty length-one queue stores the item.
+    record(xQueueOverwrite(queue, item_in(&3)) as u32);
+    record(receive_now(queue));
+
+    // A member of a queue set that already holds an item is replaced, not reported a second time.
+    let set = xQueueCreateSet(2);
+    let member = xQueueCreate(1, 4);
+    record(xQueueAddToSet(member, set) as u32);
+    let _ = xQueueSend(member, item_in(&1), 0);
+    let _ = xQueueOverwrite(member, item_in(&2));
+    record(uxQueueMessagesWaiting(set));
+    record(receive_now(member));
+
+    // Abnormal: a queue longer than one item. The constraint is reported through the assert hook.
+    let longer = xQueueCreate(2, 4);
+    let _ = xQueueSend(longer, item_in(&1), 0);
+    let hits = ASSERT_HITS.load(Ordering::SeqCst);
+    let code = xQueueOverwrite(longer, item_in(&2));
+    record(u32::from(code == errQUEUE_FULL));
+    record(ASSERT_HITS.load(Ordering::SeqCst).wrapping_sub(hits));
+    record(receive_now(longer));
+}
+
+/// STD-QUEUE-004: Overwrite a length-one queue
+/// @relation(SRS-QUEUE-004)
+#[test]
+fn std_queue_004_overwrite_a_length_one_queue() {
+    let _guard = test_lock();
+    run_in_task(overwrite_app);
+    let pass = pdPASS as u32;
+    assert_eq!(recorded(), [pass, pass, 0, 1, 2, pass, 3, pass, 1, 2, 1, 1, 1]);
 }

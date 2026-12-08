@@ -116,6 +116,7 @@ pub extern "C" fn xQueueCreateStatic(
 
 /// @relation(LLR-QUEUE-003-01)
 /// @relation(LLR-QUEUE-003-02)
+/// @relation(SRS-QUEUE-004)
 ///
 /// Copy an item into a queue. `position` is back, front, or overwrite.
 ///
