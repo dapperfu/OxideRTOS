@@ -26,7 +26,7 @@ const NOTIFY_PENDING: u8 = 2;
 pub const tmrCOMMAND_EXECUTE_CALLBACK: BaseType_t = -1;
 /// @relation(LLR-TMR-003-01)
 pub const tmrCOMMAND_START: BaseType_t = 1;
-/// @relation(SRS-TMR-003)
+/// @relation(LLR-TMR-003-03)
 pub const tmrCOMMAND_RESET: BaseType_t = 2;
 /// @relation(LLR-TMR-003-02)
 pub const tmrCOMMAND_STOP: BaseType_t = 3;
@@ -36,7 +36,7 @@ pub const tmrCOMMAND_CHANGE_PERIOD: BaseType_t = 4;
 pub const tmrCOMMAND_DELETE: BaseType_t = 5;
 /// @relation(LLR-TMR-003-01)
 pub const tmrCOMMAND_START_FROM_ISR: BaseType_t = 6;
-/// @relation(SRS-TMR-003)
+/// @relation(LLR-TMR-003-03)
 pub const tmrCOMMAND_RESET_FROM_ISR: BaseType_t = 7;
 /// @relation(LLR-TMR-003-02)
 pub const tmrCOMMAND_STOP_FROM_ISR: BaseType_t = 8;
@@ -88,6 +88,7 @@ pub(super) struct Timer {
 
 /// @relation(LLR-TMR-003-01)
 /// @relation(LLR-TMR-003-02)
+/// @relation(LLR-TMR-003-03)
 #[repr(C)]
 pub(super) struct TimerCmd {
     kind: u32,
@@ -814,11 +815,13 @@ impl Kernel {
 
 /// @relation(LLR-TMR-003-01)
 /// @relation(LLR-TMR-003-02)
+/// @relation(LLR-TMR-003-03)
 fn timer_from_handle(handle: TimerHandle_t) -> *mut Timer {
     handle.cast()
 }
 
 /// @relation(LLR-TMR-003-01)
+/// @relation(LLR-TMR-003-03)
 fn arm(k: &mut Kernel, timer: *mut Timer, period: u32) {
     unsafe {
         if !(*timer).live {
@@ -835,6 +838,7 @@ fn arm(k: &mut Kernel, timer: *mut Timer, period: u32) {
 
 /// @relation(LLR-TMR-003-01)
 /// @relation(LLR-TMR-003-02)
+/// @relation(LLR-TMR-003-03)
 fn apply_cmd(k: &mut Kernel, cmd: &TimerCmd) -> Option<Fire> {
     let timer = cmd.timer;
     match cmd.kind as BaseType_t {
@@ -2045,6 +2049,7 @@ pub extern "C" fn xTimerCreateStatic(
 
 /// @relation(LLR-TMR-003-01)
 /// @relation(LLR-TMR-003-02)
+/// @relation(LLR-TMR-003-03)
 ///
 /// Queue a command to the timer service task.
 ///
@@ -2169,7 +2174,7 @@ pub extern "C" fn xTimerStopFromISR(timer: TimerHandle_t, woken: *mut BaseType_t
     xTimerGenericCommand(timer, tmrCOMMAND_STOP_FROM_ISR, 0, woken, 0)
 }
 
-/// @relation(SRS-TMR-004)
+/// @relation(LLR-TMR-003-03)
 ///
 /// Queue a reset command. The expiry is relative to when the timer task processes it.
 ///
@@ -2183,6 +2188,21 @@ pub extern "C" fn xTimerStopFromISR(timer: TimerHandle_t, woken: *mut BaseType_t
 #[no_mangle]
 pub extern "C" fn xTimerReset(timer: TimerHandle_t, wait: TickType_t) -> BaseType_t {
     xTimerGenericCommand(timer, tmrCOMMAND_RESET, 0, ptr::null_mut(), wait)
+}
+
+/// @relation(LLR-TMR-003-03)
+///
+/// Queue a reset command from an interrupt. The call does not block.
+///
+/// # Examples
+///
+/// ```
+/// let mut woken = oxide_rtos::pdFALSE;
+/// assert_eq!(oxide_rtos::xTimerResetFromISR(core::ptr::null_mut(), &mut woken), oxide_rtos::pdFAIL);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTimerResetFromISR(timer: TimerHandle_t, woken: *mut BaseType_t) -> BaseType_t {
+    xTimerGenericCommand(timer, tmrCOMMAND_RESET_FROM_ISR, 0, woken, 0)
 }
 
 /// @relation(SRS-TMR-004)

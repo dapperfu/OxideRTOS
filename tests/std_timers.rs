@@ -420,3 +420,60 @@ fn std_tmr_003_02_stop_a_timer() {
     // A null handle is not queued.
     assert_eq!(code(5), oxide_rtos::pdFAIL);
 }
+
+const TMR_003_03_PERIOD: TickType_t = 10;
+const TMR_003_03_RESET_AFTER: TickType_t = 4;
+
+extern "C" fn tmr_003_03_app(_arg: *mut c_void) {
+    // Step 1: start the timer. The stored tick is the stimulus.
+    NOTES[0].store(xTaskGetTickCount(), SEQ);
+    CODES[0].store(xTimerStart(timer(0), 0), SEQ);
+    // Step 2: reset it 4 ticks later.
+    vTaskDelay(TMR_003_03_RESET_AFTER);
+    NOTES[1].store(xTaskGetTickCount(), SEQ);
+    CODES[1].store(oxide_rtos::xTimerReset(timer(0), 0), SEQ);
+    // One tick after the period of the original start has passed.
+    vTaskDelay(TMR_003_03_PERIOD - TMR_003_03_RESET_AFTER + 1);
+    NOTES[2].store(edges(0), SEQ);
+    vTaskDelay(TMR_003_03_RESET_AFTER);
+    NOTES[3].store(edges(0), SEQ);
+    // Interrupt Context is an applicable state: start again, then reset from an interrupt.
+    CODES[2].store(xTimerStart(timer(0), 0), SEQ);
+    vTaskDelay(TMR_003_03_RESET_AFTER);
+    let mut woken: BaseType_t = pdFALSE;
+    vPortSimulateInterruptEnter();
+    CODES[3].store(oxide_rtos::xTimerResetFromISR(timer(0), &mut woken), SEQ);
+    vPortSimulateInterruptExit();
+    NOTES[4].store(xTaskGetTickCount(), SEQ);
+    vTaskDelay(TMR_003_03_PERIOD + 1);
+    // Abnormal input: a null handle.
+    CODES[4].store(oxide_rtos::xTimerReset(ptr::null_mut(), 0), SEQ);
+    vTaskEndScheduler();
+}
+
+/// STD-TMR-003-03: Reset a timer
+/// @relation(LLR-TMR-003-03)
+#[test]
+fn std_tmr_003_03_reset_a_timer() {
+    let _guard = test_lock();
+    clear_records();
+    create(0, TMR_003_03_PERIOD, pdFALSE);
+    spawn(Some(tmr_003_03_app), c"app", 1);
+    vTaskStartScheduler();
+
+    assert_eq!(code(0), pdPASS);
+    assert_eq!(code(1), pdPASS);
+    assert_eq!(note(1), note(0) + TMR_003_03_RESET_AFTER);
+    // No callback 10 ticks after the original start.
+    assert_eq!(note(2), 0);
+    // One callback, 10 ticks after the reset.
+    assert_eq!(note(3), 1);
+    assert_eq!(edge_tick(0, 0), note(1) + TMR_003_03_PERIOD);
+    // The same holds for the reset from an interrupt.
+    assert_eq!(code(2), pdPASS);
+    assert_eq!(code(3), pdPASS);
+    assert_eq!(edges(0), 2);
+    assert_eq!(edge_tick(0, 1), note(4) + TMR_003_03_PERIOD);
+    // A null handle is not queued.
+    assert_eq!(code(4), oxide_rtos::pdFAIL);
+}
