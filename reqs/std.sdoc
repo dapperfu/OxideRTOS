@@ -65,7 +65,7 @@ OxideRTOS Software Requirements Specification, UID DOC-SRS.
 
 OxideRTOS Interface Requirements Specification, UID DOC-IRS.
 
-FreeRTOS Kernel V11.3.3, tag V11.3.3, commit 8959280, 30 October 2026. The API reference is used to score return values and ordering. It is not copied into this description.
+FreeRTOS Kernel V11.3.3, tag V11.3.3, commit 89592801dd8b73329a7583719b7e3567b50910e5, frozen 8 December 2026. The API reference is used to score return values and ordering. It is not copied into this description.
 <<<
 
 [[/SECTION]]
@@ -145,6 +145,12 @@ FILE: std/kernel.sdoc
 
 [DOCUMENT_FROM_FILE]
 FILE: std/adaptation.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/multicore.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/ports.sdoc
 
 [DOCUMENT_FROM_FILE]
 FILE: std/interface.sdoc

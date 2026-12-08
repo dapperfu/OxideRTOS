@@ -39,15 +39,15 @@ RELATIONS:
 
 [TEST_CASE]
 UID: STD-ADP-002
-TITLE: Qualified core count
+TITLE: Configurable core count
 OBJECTIVE: Qualify SRS-ADP-002 on the HIL bench or by the inspection this case names.
 PRECONDITIONS: >>>
-The public headers and the qualified FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
+The public headers and FreeRTOSConfig.h are available. Where this case names source, the CSCI source tree is available. The HIL bench is required only if the procedure uses the analyzer.
 <<<
-INPUTS: The qualified FreeRTOSConfig.h.
-EXPECTED_RESULTS: configNUMBER_OF_CORES is 1.
-PROCEDURE: 1. Read the macro and store the value under STD-ADP-002.
-EVALUATION_CRITERIA: Pass when the value is 1.
+INPUTS: FreeRTOSConfig.h for the single-core configuration and, when present, a multicore configuration image.
+EXPECTED_RESULTS: configNUMBER_OF_CORES equals 1 in the single-core configuration, and equals a documented value greater than 1 in a multicore configuration when that configuration is built.
+PROCEDURE: 1. Read the macro in each available configuration and store the values under STD-ADP-002.
+EVALUATION_CRITERIA: Pass when the single-core image reports 1 and each multicore image reports its documented core count greater than or equal to 1.
 STATUS: Draft
 RELATIONS:
 - TYPE: Parent

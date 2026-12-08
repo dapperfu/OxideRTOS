@@ -1,0 +1,121 @@
+[DOCUMENT]
+TITLE: Architecture port tests
+UID: DOC-STD-PORT
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify architecture port requirements. Physical target steps remain BLOCKED when hardware is not attached; host and inspection steps still run.
+<<<
+
+[TEST_CASE]
+UID: STD-PORT-001
+TITLE: DEVKIT-MPC5744P port presence
+OBJECTIVE: Qualify SRS-PORT-001.
+PRECONDITIONS: The e200 toolchain at /opt/e200-toolchain/ is installed.
+INPUTS: make devkit build of the DEVKIT example.
+EXPECTED_RESULTS: The development ELF and HEX build succeed and export the context-switch and tick symbols required by the port.
+PROCEDURE: Run make devkit; inspect symbols; store the build log under STD-PORT-001.
+EVALUATION_CRITERIA: Pass when the image builds and required symbols are present.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TOOL-002
+TITLE: Development HEX and flash target
+OBJECTIVE: Qualify SRS-TOOL-002.
+PRECONDITIONS: The e200 toolchain is installed. OpenSDA hardware may be absent.
+INPUTS: make devkit and make flash Makefile targets.
+EXPECTED_RESULTS: make devkit produces an Intel HEX beside the ELF. make flash is present as a development aid and is not invoked by make qualified.
+PROCEDURE: Inspect the Makefile; run make devkit; attempt make flash only when a programmer is present; record BLOCKED if hardware is absent.
+EVALUATION_CRITERIA: Pass when HEX generation works and flash remains outside the qualified build path. Record BLOCKED for programming when hardware is absent.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TOOL-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PORT-002
+TITLE: MPC5748G multicore configuration presence
+OBJECTIVE: Qualify SRS-PORT-002.
+PRECONDITIONS: Requirements and port scaffolding for MPC5748G are available. Physical board may be absent.
+INPUTS: Build or design artifacts for z4 SMP and z2 AMP configurations.
+EXPECTED_RESULTS: Documented configurations exist for independent cores, z4 SMP, z2 AMP, and combined operation; physical execution may be BLOCKED.
+PROCEDURE: Inspect targets and requirements; run available builds; record BLOCKED for physical steps without hardware.
+EVALUATION_CRITERIA: Pass on inspection/build completeness; physical demonstration may remain BLOCKED.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PORT-003
+TITLE: Cortex-M4F target build
+OBJECTIVE: Qualify SRS-PORT-003.
+PRECONDITIONS: Rust target thumbv7em-none-eabihf is installable.
+INPUTS: Cortex-M4F port crate configuration.
+EXPECTED_RESULTS: The port builds for thumbv7em-none-eabihf or the absence is recorded as NOT_RUN until the port lands.
+PROCEDURE: Attempt the target build after the port exists; store the log under STD-PORT-003.
+EVALUATION_CRITERIA: Pass when the port build succeeds.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PORT-004
+TITLE: RV32IMAC target build
+OBJECTIVE: Qualify SRS-PORT-004.
+PRECONDITIONS: Rust target riscv32imac-unknown-none-elf is installable.
+INPUTS: RV32IMAC port crate configuration and documented privilege/timer notes.
+EXPECTED_RESULTS: The port builds and states privilege, interrupt, and timer assumptions.
+PROCEDURE: Attempt the target build after the port exists; store the log under STD-PORT-004.
+EVALUATION_CRITERIA: Pass when the port build succeeds and the assumptions are recorded.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PORT-005
+TITLE: Host x86-64 scheduler independence
+OBJECTIVE: Qualify SRS-PORT-005.
+PRECONDITIONS: Host cargo test environment is available.
+INPUTS: Host boot and behavior tests that start the OxideRTOS scheduler.
+EXPECTED_RESULTS: Tasks switch under OxideRTOS without requiring a host OS thread per task.
+PROCEDURE: Run cargo test for boot and behavior suites; store results under STD-PORT-005.
+EVALUATION_CRITERIA: Pass when the host suites pass.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-005
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-TOOL-001
+TITLE: e200 toolchain path inspection
+OBJECTIVE: Qualify SRS-TOOL-001.
+PRECONDITIONS: Repository Makefiles are available.
+INPUTS: Makefile E200_BIN setting.
+EXPECTED_RESULTS: E200_BIN points at /opt/e200-toolchain/bin and comments state the toolchain is unqualified for certified builds.
+PROCEDURE: Inspect the Makefile; store the excerpt under STD-TOOL-001.
+EVALUATION_CRITERIA: Pass when the path and qualification caveat are present.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-TOOL-001
+  ROLE: Qualifies

@@ -1,0 +1,151 @@
+[DOCUMENT]
+TITLE: Multicore tests
+UID: DOC-STD-MC
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify multicore software requirements. Host or simulated evidence is acceptable when physical multicore hardware is unavailable; the result record shall name the environment.
+<<<
+
+[TEST_CASE]
+UID: STD-MC-001
+TITLE: Configurable core count symbol
+OBJECTIVE: Qualify SRS-MC-001.
+PRECONDITIONS: The CSCI source and FreeRTOSConfig.h are available.
+INPUTS: configNUMBER_OF_CORES definitions for single-core and multicore builds.
+EXPECTED_RESULTS: The kernel reads configNUMBER_OF_CORES and builds for value 1 and for a documented value greater than 1.
+PROCEDURE: Build the single-core image and a multicore configuration image; record macros under STD-MC-001.
+EVALUATION_CRITERIA: Pass when both builds succeed and the macros match the selected configurations.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-MC-003
+TITLE: Affinity mask restriction
+OBJECTIVE: Qualify SRS-MC-003.
+PRECONDITIONS: An SMP configuration build is available on host model or target.
+INPUTS: Two compatible cores, one task with affinity limited to core 0.
+EXPECTED_RESULTS: The task executes only on core 0 while the affinity mask remains unchanged.
+PROCEDURE: Create the task, start the scheduler, sample running-core identity, store the log under STD-MC-003.
+EVALUATION_CRITERIA: Pass when no sample shows execution on a disallowed core.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-MC-002
+TITLE: SMP ready-state selection
+OBJECTIVE: Qualify SRS-MC-002.
+PRECONDITIONS: An SMP configuration or host model is available.
+INPUTS: Two ready tasks of unequal priority on an SMP build.
+EXPECTED_RESULTS: The higher-priority ready task is selected on an available compatible core before the lower-priority task.
+PROCEDURE: Create both tasks, start the scheduler, record running order under STD-MC-002.
+EVALUATION_CRITERIA: Pass when fixed-priority selection is observed.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-MC-004
+TITLE: Compatible-core migration refusal
+OBJECTIVE: Qualify SRS-MC-004.
+PRECONDITIONS: A heterogeneous configuration or analysis model is available.
+INPUTS: A task that requires a facility absent on a candidate core.
+EXPECTED_RESULTS: Migration onto the incompatible core is refused.
+PROCEDURE: Attempt the migration or inspect the port guard; store the evidence under STD-MC-004.
+EVALUATION_CRITERIA: Pass when the incompatible migration cannot complete.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-MC-005
+TITLE: Inter-processor reschedule request
+OBJECTIVE: Qualify SRS-MC-005.
+PRECONDITIONS: An SMP build with a port IPI stub or hardware IPI is available.
+INPUTS: A remote-core wake condition.
+EXPECTED_RESULTS: The port requests a remote reschedule through the documented IPI or equivalent path.
+PROCEDURE: Trigger the wake; capture the IPI or stub call record under STD-MC-005.
+EVALUATION_CRITERIA: Pass when the remote reschedule request is observed.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-005
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-MC-006
+TITLE: Multicore critical section bound
+OBJECTIVE: Qualify SRS-MC-006.
+PRECONDITIONS: An SMP build is available.
+INPUTS: Contending cores entering a multicore critical section under the documented contention limit.
+EXPECTED_RESULTS: Shared kernel state remains consistent and acquisition completes within the documented bound or fails per the documented fault behavior.
+PROCEDURE: Run the contention scenario; store timing or model results under STD-MC-006.
+EVALUATION_CRITERIA: Pass when no unbounded spin is observed under the stated assumptions.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-006
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-AMP-001
+TITLE: Independent AMP instance state
+OBJECTIVE: Qualify SRS-AMP-001.
+PRECONDITIONS: Two AMP instances or a host model of two instances are available.
+INPUTS: Distinct private task sets on each instance.
+EXPECTED_RESULTS: Each instance retains private scheduler and task state.
+PROCEDURE: Create tasks on each instance; confirm absence of shared TCB ownership; store evidence under STD-AMP-001.
+EVALUATION_CRITERIA: Pass when private state is preserved.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-AMP-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-AMP-002
+TITLE: Inter-core communication endpoint
+OBJECTIVE: Qualify SRS-AMP-002.
+PRECONDITIONS: An AMP configuration or host model of ICC endpoints is available.
+INPUTS: A statically allocated endpoint pair, one valid message, one invalid message, and a peer-failure injection.
+EXPECTED_RESULTS: Valid messages transfer with documented ownership; invalid messages are rejected; peer failure is detected.
+PROCEDURE: Exercise send/receive, invalid framing, and peer-failure paths; store results under STD-AMP-002.
+EVALUATION_CRITERIA: Pass when each expected result is observed and recorded.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-AMP-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-AMP-003
+TITLE: Cross-instance object access refused
+OBJECTIVE: Qualify SRS-AMP-003.
+PRECONDITIONS: Two AMP instances are available.
+INPUTS: A handle belonging to instance A presented to a kernel service on instance B outside ICC.
+EXPECTED_RESULTS: The service rejects the foreign handle or the build makes the operation unavailable.
+PROCEDURE: Attempt the foreign-handle operation; store the result under STD-AMP-003.
+EVALUATION_CRITERIA: Pass when arbitrary cross-instance object access does not succeed.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-AMP-003
+  ROLE: Qualifies

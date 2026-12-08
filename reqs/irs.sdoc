@@ -57,7 +57,7 @@ MIL-STD-498, Software Development and Documentation, 5 December 1994.
 
 DI-IPSC-81434, Interface Requirements Specification, 5 December 1994.
 
-FreeRTOS Kernel V11.3.3, tag V11.3.3, repository FreeRTOS/FreeRTOS-Kernel, commit 8959280, 30 October 2026, and the public headers and API reference published for that kernel.
+FreeRTOS Kernel V11.3.3, tag V11.3.3, repository FreeRTOS/FreeRTOS-Kernel, commit 89592801dd8b73329a7583719b7e3567b50910e5, frozen 8 December 2026, and the public headers and API reference published for that kernel.
 
 OxideRTOS System/Subsystem Specification, UID DOC-SSS.
 
@@ -451,7 +451,7 @@ TITLE: Notes
 
 [TEXT]
 STATEMENT: >>>
-IF-API does not include co-routines, symmetric-multiprocessing affinity services, FreeRTOS+TCP, FreeRTOS+FAT, or the FreeRTOS command-line interface.
+IF-API does not include co-routines, FreeRTOS+TCP, FreeRTOS+FAT, or the FreeRTOS command-line interface. Multicore affinity and related FreeRTOS-named services are allocated when a multicore configuration is selected.
 
 This specification names the interface and the conformance rule. It does not copy the FreeRTOS manual and does not state a separate requirement for each public function.
 

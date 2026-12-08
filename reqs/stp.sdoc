@@ -96,7 +96,7 @@ TITLE: Software items
 
 [TEXT]
 STATEMENT: >>>
-The test team loads a qualified-configuration image. In that image FreeRTOSConfig.h sets configNUMBER_OF_CORES to 1, configUSE_PREEMPTION to 1, configSUPPORT_STATIC_ALLOCATION to 1, configUSE_MUTEXES to 1, and configUSE_TICK_HOOK to 1. After the scheduler starts, the qualified image does not depend on dynamic allocation.
+The test team loads a safety-oriented configuration image. In the single-core safety-oriented image FreeRTOSConfig.h sets configNUMBER_OF_CORES to 1, configUSE_PREEMPTION to 1, configSUPPORT_STATIC_ALLOCATION to 1, configUSE_MUTEXES to 1, and configUSE_TICK_HOOK to 1. Multicore images set configNUMBER_OF_CORES to the documented core count for that configuration. After the scheduler starts, the safety-oriented image does not depend on dynamic allocation.
 
 The public headers delivered with the image are FreeRTOS.h, task.h, queue.h, semphr.h, timers.h, event_groups.h, stream_buffer.h, message_buffer.h, and FreeRTOSConfig.h.
 
