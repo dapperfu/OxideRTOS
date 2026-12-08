@@ -605,7 +605,7 @@ pub extern "C" fn xSemaphoreCreateCounting(max: UBaseType_t, initial: UBaseType_
     make_sem(max as usize, initial as usize, Q_COUNT)
 }
 
-/// @relation(SRS-SEM-002)
+/// @relation(LLR-SEM-001-04)
 ///
 /// Create a counting semaphore in caller storage.
 ///

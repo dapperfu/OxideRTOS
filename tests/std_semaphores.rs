@@ -92,3 +92,28 @@ fn std_sem_001_03_counting_creation_without_memory_returns_null() {
     assert!(made > 0 && made < 4096);
     assert!(hook_runs >= 1);
 }
+
+/// STD-SEM-001-04: Create a static counting semaphore
+/// @relation(LLR-SEM-001-04)
+#[test]
+fn std_sem_001_04_create_a_static_counting_semaphore() {
+    let _guard = test_lock();
+    let mut storage = StaticQueue_t { bytes: [0; 768] };
+    let hook_before = MALLOC_FAIL_HITS.load(Ordering::SeqCst);
+    let heap_before = xPortGetFreeHeapSize();
+    let handle = xSemaphoreCreateCountingStatic(3, 1, &mut storage);
+    assert!(!handle.is_null());
+    assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hook_before);
+    assert_eq!(xPortGetFreeHeapSize(), heap_before);
+    assert!(in_storage(handle, &storage));
+}
+
+/// STD-SEM-001-04: Create a static counting semaphore (no storage provided)
+/// @relation(LLR-SEM-001-04)
+#[test]
+fn std_sem_001_04_static_counting_without_storage_returns_null() {
+    let _guard = test_lock();
+    let hook_before = MALLOC_FAIL_HITS.load(Ordering::SeqCst);
+    assert!(xSemaphoreCreateCountingStatic(3, 1, core::ptr::null_mut()).is_null());
+    assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hook_before);
+}
