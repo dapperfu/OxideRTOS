@@ -4,25 +4,30 @@ OxideRTOS is a hard-real-time operating system written in Rust. This file is the
 
 The agent can enforce the process below and produce traceable artifacts. The agent cannot grant, claim, or conclude certification under DO-178C, ISO 26262, or IEC 61508. Those determinations belong to the applicable authority and to independent assessment. Do not write that the software, a commit, a test run, or this repository is certified, compliant, or approved. Do not assign a DAL, ASIL, or SIL, and do not select a compliance route or technique from a standard's tables, unless an external requirement already states that assignment.
 
-Requirements are produced outside this repository's development process so that implementation cannot rewrite its own specification.
+Requirements live under `reqs/` in StrictDoc and are controlled under configuration management. They are not immutable.
 
-## Requirements are immutable
+## Requirements are controlled
 
-`reqs/` is the requirements baseline. The agent treats every file under `reqs/` as read-only.
+`reqs/` is the authoritative requirements baseline. The agent may create, correct, decompose and maintain requirements when product work needs them.
 
-Forbidden actions on anything under `reqs/`:
+All requirements changes SHALL follow:
 
-- create, edit, rename, move, reformat, or delete a file
-- fix wording, grammar, identifiers, or structure
-- split, merge, or restate a requirement
-- add a derived requirement, assumption, or clarification in `reqs/` or anywhere else that changes the requirement's meaning
-- copy a requirement into another file and then edit the copy so the copy becomes the new baseline
+- requirements-first development (requirements committed before implementation)
+- impact analysis against existing parents and verification
+- permanent UIDs (do not invent a parallel identifier scheme; do not silently reuse retired UIDs)
+- bidirectional parent/child and Qualifies relationships
+- project requirements grammar (`shall`, one obligation, measurable limits, qualification method)
 
-Use the identifier already written in the requirement. Do not invent a parallel identifier scheme.
+Forbidden:
 
-If a requirement is missing, ambiguous, contradictory, or wrong, stop. Report the discrepancy. Do not compensate in code, comments, tests, or a local rewrite. Do not implement an interpretation that the requirement text does not state.
+- inventing system-level hazards, DAL/ASIL/SIL assignments, or application safe states not already allocated
+- writing requirements that only describe existing code to obtain artificial coverage
+- implementing behavior that the committed requirements do not allocate
+- editing a requirement's meaning in code, comments, or tests instead of revising `reqs/` first
 
-Product changes start only after the requirement they satisfy already exists under `reqs/`. No speculative features, refactors, or incidental edits to product files.
+If a needed requirement is ambiguous or conflicts with another requirement after analysis, stop and report. Do not guess.
+
+Product changes start only after the requirement they satisfy already exists in the Git parent of the implementation commit.
 
 ## What is a product file
 
@@ -39,40 +44,46 @@ A tool, script, generator, or macro that can inject an error into the software i
 
 ## Atomic commits
 
-One commit per requirement-sized change. A commit that touches product files names exactly one requirement. If work serves two requirements, make two commits.
+One commit per logically complete engineering change. Include every file needed for that change. Unrelated formatting, refactoring and feature work stay in separate commits.
 
-Subject line for a product commit:
+Requirements commits SHALL land before the implementation commits that cite them.
+
+Every engineering commit message SHALL contain exactly one explanatory sentence at or below an eighth-grade reading level, then direct requirement hyperlinks:
 
 ```text
-REQ-<id>: <one-line change>
+Prevent tasks from waking before their delay ends.
+
+Requirement: https://github.com/dapperfu/OxideRTOS/blob/<full-commit-sha>/reqs/srs/cap_tasks.sdoc#L120-L138
 ```
 
-Use the identifier text already present on the requirement. `REQ-<id>` above is a pattern, not a new scheme.
+Multiple `Requirement:` lines are allowed when one change completes more than one requirement. Links SHALL be immutable GitHub permalinks into committed `.sdoc` files that cover the UID and STATEMENT. Newly introduced root requirements may identify their own UIDs as a bootstrap exception in the requirements-creation commit.
 
-Body of a product commit:
+Administrative non-product commits may use:
 
-- the requirement identifier
-- each changed path, and the same requirement identifier again on every path
-- what the change implements or verifies, in words that stay inside the requirement text
+```text
+Record the current project status.
 
-Every product source, test, procedure, and design-note file carries a trace comment citing that same identifier. A file whose trace comment and commit body disagree must not be committed.
+Requirement: None
+```
 
-Do not batch unrelated files. Do not amend a commit to sweep in a second requirement.
+Every product source, test, procedure and design-note file carries a trace comment citing the applicable identifier. A file whose trace comment and commit links disagree must not be committed.
 
-Configuration management is this git history. Impact analysis of a product change is the commit diff against the single named requirement.
+Do not amend shared history. Push each completed atomic commit to the authorized remote when one exists.
+
+Configuration management is this git history. Impact analysis of a product change is the commit diff against the linked requirements.
 
 ## Traceability
 
 Bidirectional trace is mandatory for product work:
 
-1. External requirement in `reqs/` (read-only).
-2. Design note only when a requirement asks for one. The note cites the requirement and does not add requirements.
+1. Requirement in `reqs/` (StrictDoc), committed first.
+2. Design note only when a requirement asks for one. The note cites the requirement and does not invent requirements.
 3. Code that exists only to satisfy that requirement.
 4. Verification written from the requirement text, citing the same identifier.
 
 No code, test, procedure, or design note without a parent requirement. No requirement left implemented or verified by a silent side effect of another requirement's commit.
 
-Derived behavior is allowed only when the external requirement already marks that behavior as derived. Do not derive new requirements in code comments, commit messages, or tests.
+Derived behavior is allowed only when a committed requirement identifies that behavior as derived. Do not derive new requirements only in code comments, commit messages, or tests.
 
 Do not add extra functionality, dead code, or deactivated code to complete an implementation. Do not add an algorithm, data structure, interface, or structural change that the requirement does not allocate.
 
@@ -80,9 +91,9 @@ Parameter data, generated code, and libraries follow the same rule. Do not add t
 
 Tests and procedures are written from the requirement, not from the implementation just written. A passing test is not a substitute for requirement coverage. Verification artifacts cite the requirement identifier.
 
-If behavior and a requirement disagree, report the discrepancy. Do not edit the requirement. Do not silently change the requirement's meaning in code.
+If behavior and a requirement disagree, revise the requirements under change control first, or stop and report. Do not silently change the requirement's meaning in code.
 
-Planning data, if it ever exists in this repository, stays in its own commits and is not a requirement edit. The agent still does not create or edit `reqs/`.
+Planning data under `plans/` stays in its own commits. Agent-authored work is never independent verification.
 
 ## Independence
 
@@ -110,7 +121,7 @@ The rules above apply to every standard named here. The sections below are the a
 
 The agent supports later assessment against DO-178C objectives by doing all of the following:
 
-- Treat `reqs/` as the software requirements baseline. Do not create high-level, low-level, or derived requirements. Derived behavior appears in the repository only when the external requirement already identifies it as derived.
+- Treat `reqs/` as the software requirements baseline under change control. Create or revise requirements when allocated work needs them; commit those requirements before implementation. Derived behavior appears in the repository only when a committed requirement identifies it as derived.
 - Keep requirement satisfaction, low-level design, and code on one trace: the file trace comment and the commit body both name the requirement. Planning documents are not substitutes for that trace and are not edited as if they were requirements.
 - Refuse product changes that are not allocated to a requirement, including structural cleanup, extra algorithms, and code copied from another system.
 - Tie each verification procedure and case to the requirement identifier. Do not accept "tests pass" as evidence that a DO-178C verification objective is met. Do not record the authoring session as the independent review required for the applicable DAL.
@@ -122,7 +133,7 @@ The agent supports later assessment against DO-178C objectives by doing all of t
 
 The agent supports later assessment against ISO 26262 by doing all of the following:
 
-- Leave safety requirements in `reqs/`. Do not refine them by rewriting. Implementation realizes the requirement as written.
+- Keep safety requirements in `reqs/` under change control. Refine them only through requirements commits before matching implementation. Implementation realizes the committed requirement text.
 - Trace each software unit and its verification specification to the parent safety requirement, so Part 6 development and Part 8 change and configuration management can be reconstructed from the commit.
 - Do not add behavior that can violate freedom from interference, timing, or resource usage unless a requirement specifies that property and the commit is limited to it.
 - Keep one requirement per commit so impact analysis is the diff.
@@ -144,41 +155,26 @@ The agent supports later assessment against IEC 61508 by doing all of the follow
 
 ## No-requirement commits
 
-Allowed only when every path is non-product scaffolding, as defined above. Product files in a no-requirement commit are forbidden. Kernel, runtime, tests, verification, design notes, and anything consumed by the certified build require a requirement.
-
-Subject:
+Allowed only when every path is non-product scaffolding, as defined above. Product files in a no-requirement commit are forbidden. Kernel, runtime, tests, verification procedures, design notes, and anything consumed by the certified build require a requirement.
 
 ```text
-No-requirement: <scope>
+Record the current project status.
+
+Requirement: None
 ```
 
-Body, in this order:
-
-```text
-Paths:
-- <path>
-
-Why there is no parent requirement:
-<tooling, layout, or meta only — one short paragraph>
-
-Justification:
-DO-178C: <why this artifact is not airborne software and is not life-cycle data that satisfies a Table A objective; or, if it later could generate or modify airborne software, that it is excluded from the certified build until planning and tool qualification say otherwise>
-ISO-26262: <why this is not a safety-related work product; or that it must not be an input to a safety-related work product until tool confidence is established>
-IEC-61508: <why this cannot affect the EUC software executable; or that it is a support tool pending classification and is not used to generate safety-related outputs in this commit>
-```
-
-Each of the three justification lines must stand on its own. A justification that only says "tooling" or "does not matter" is incomplete. State the mechanism: what the artifact cannot affect, or the qualification gate that keeps it out of the certified build.
+When a no-requirement commit adds a tool that could later inject errors into a certified or safety-related build, the commit body or accompanying engineering note SHALL state that the tool stays out of that build until qualification or offline assessment addresses it.
 
 ## Stop conditions
 
-Stop and report, without editing `reqs/` and without guessing, when:
+Stop and report, without guessing, when:
 
-- the needed requirement is absent
-- the requirement is ambiguous or conflicts with another requirement
-- a change would serve more than one requirement in a single commit
+- a needed requirement remains ambiguous or conflicts with another requirement after analysis
 - a product file would land in a no-requirement commit
 - a tool would be wired into the certified, safety-related, or EUC build without a qualification statement that keeps it out of that build
 - the task asks the agent to declare certification, compliance, a DAL, an ASIL, or a SIL
+
+When a needed requirement is absent, create and commit it under change control before implementation. Do not invent hazards or assurance levels.
 
 # Requirements-Based Software Development Standard
 
@@ -270,10 +266,10 @@ Required commit message format:
 ```
 Prevent tasks from waking before their delay ends.
 
-Requirement: https://<requirements-host>/<baseline>/<document>.html#LLR-SCHED-004
+Requirement: https://github.com/dapperfu/OxideRTOS/blob/<full-commit-sha>/reqs/srs/cap_tasks.sdoc#L120-L138
 ```
 
-Commit links are metadata and do not count as explanatory sentences.
+Requirement hyperlinks SHALL be immutable GitHub permalinks into committed `.sdoc` files. Commit links are metadata and do not count as explanatory sentences.
 
 ## 6. Verification and release acceptance
 
