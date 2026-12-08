@@ -61,7 +61,7 @@ DI-IPSC-81431, System/Subsystem Specification, 5 December 1994.
 
 DI-IPSC-81434, Interface Requirements Specification, 5 December 1994.
 
-FreeRTOS Kernel V11.3.3, tag V11.3.3, repository FreeRTOS/FreeRTOS-Kernel, commit 8959280, 30 October 2026, and the API reference published for that kernel. This reference is normative for functional behavior. It is not normative for execution-time bounds. This specification paraphrases that reference and does not reproduce the FreeRTOS manual.
+FreeRTOS Kernel V11.3.3, tag V11.3.3, repository FreeRTOS/FreeRTOS-Kernel, commit 89592801dd8b73329a7583719b7e3567b50910e5, frozen 8 December 2026, and the API reference published for that kernel. This reference is normative for functional behavior. It is not normative for execution-time bounds. This specification paraphrases that reference and does not reproduce the FreeRTOS manual.
 
 OxideRTOS System/Subsystem Specification, UID DOC-SSS.
 
@@ -115,6 +115,12 @@ FILE: srs/cap_notifications.sdoc
 
 [DOCUMENT_FROM_FILE]
 FILE: srs/cap_kernel.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/cap_multicore.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/cap_ports.sdoc
 
 [[/SECTION]]
 

@@ -32,16 +32,18 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SRS-ADP-002
-TITLE: Qualified core count
-STATEMENT: The qualified configuration of the OxideRTOS CSCI shall set configNUMBER_OF_CORES to 1.
-RATIONALE: The hard-real-time claim is uniprocessor. Symmetric multiprocessing and task affinity are not allocated.
-QUALIFICATION_METHOD: Inspection
+TITLE: Configurable core count in FreeRTOSConfig.h
+STATEMENT: The OxideRTOS CSCI shall read configNUMBER_OF_CORES from FreeRTOSConfig.h, shall treat the value 1 as the single-core configuration, and shall accept greater values when an SMP or multicore configuration is selected.
+RATIONALE: Single-core remains supported. Multicore is allocated by SSS-MC-001 through SSS-MC-006 and must be selectable through the FreeRTOS configuration name.
+QUALIFICATION_METHOD: Inspection, Test
 CRITICALITY: High
 APPLICABLE_STATES: Any
 STATUS: Draft
 RELATIONS:
 - TYPE: Parent
-  VALUE: SSS-HRT-001
+  VALUE: SSS-QUAL-001
+- TYPE: Parent
+  VALUE: SSS-MC-001
 
 [REQUIREMENT]
 UID: SRS-ADP-003
@@ -339,7 +341,7 @@ TITLE: Other requirements
 
 [TEXT]
 STATEMENT: >>>
-This paragraph contains no requirements. Co-routines, symmetric-multiprocessing task affinity, FreeRTOS+TCP, FreeRTOS+FAT, and the FreeRTOS command-line interface are not allocated to this CSCI.
+This paragraph contains no requirements in this location. Co-routines, FreeRTOS+TCP, FreeRTOS+FAT, and the FreeRTOS command-line interface are not allocated to this CSCI. Multicore affinity and scheduling requirements are allocated in the multicore capability inclusion.
 <<<
 
 [[/SECTION]]

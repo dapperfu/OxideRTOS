@@ -1,0 +1,143 @@
+[DOCUMENT]
+TITLE: Multicore capability requirements
+UID: DOC-SRS-MC
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These requirements allocate SMP, AMP, heterogeneous AMP, affinity, and inter-core communication to the OxideRTOS Kernel CSCI. Single-core operation remains available when configNUMBER_OF_CORES equals 1.
+<<<
+
+[REQUIREMENT]
+UID: SRS-MC-001
+TITLE: Configurable core count
+STATEMENT: The OxideRTOS CSCI shall take the number of logical cores from configNUMBER_OF_CORES and shall support values greater than or equal to 1.
+RATIONALE: Core count is an adaptation parameter of FreeRTOS Kernel V11.3.3 and must not be hard-wired to one.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-001
+- TYPE: Parent
+  VALUE: SSS-QUAL-001
+
+[REQUIREMENT]
+UID: SRS-MC-002
+TITLE: SMP ready-state management
+STATEMENT: When SMP is enabled, the OxideRTOS CSCI shall maintain per-core current-task and idle-task state and shall select ready tasks according to fixed-priority rules under documented global or partitioned ready-state management.
+RATIONALE: SMP scheduling must remain deterministic under stated contention assumptions.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-MC-003
+TITLE: Affinity masks
+STATEMENT: The OxideRTOS CSCI shall provide FreeRTOS-named task affinity services that restrict a task to the cores permitted by its affinity mask.
+RATIONALE: Affinity is required by SSS-MC-005 and by FreeRTOS multicore naming.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-005
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: SRS-MC-004
+TITLE: Compatible-core migration
+STATEMENT: The OxideRTOS CSCI shall migrate a task only onto a core that is both affinity-permitted and architecturally compatible with that task's required instruction set and context state.
+RATIONALE: Heterogeneous platforms must not execute unsupported context on an unequal core.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-005
+- TYPE: Parent
+  VALUE: SSS-MC-003
+
+[REQUIREMENT]
+UID: SRS-MC-005
+TITLE: Inter-processor rescheduling
+STATEMENT: When SMP is enabled, the OxideRTOS CSCI shall request a reschedule on a remote compatible core through an inter-processor interrupt or equivalent port mechanism with bounded latency under documented assumptions.
+RATIONALE: Cross-core wakeups require a defined signaling path.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-001
+
+[REQUIREMENT]
+UID: SRS-MC-006
+TITLE: Multicore critical sections
+STATEMENT: When SMP is enabled, the OxideRTOS CSCI shall provide multicore critical-section and memory-ordering guarantees sufficient to protect shared kernel state without unbounded spin under documented contention limits.
+RATIONALE: Shared SMP state requires bounded mutual exclusion.
+QUALIFICATION_METHOD: Analysis, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-AMP-001
+TITLE: Independent AMP instances
+STATEMENT: The OxideRTOS CSCI shall allow each AMP instance to own its scheduler, task state, idle task, interrupt masking state, kernel timing state, and private memory configuration.
+RATIONALE: Fault containment requires private kernel state per AMP instance.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-002
+
+[REQUIREMENT]
+UID: SRS-AMP-002
+TITLE: Inter-core communication endpoint
+STATEMENT: The OxideRTOS CSCI shall provide statically allocated inter-core communication endpoints with message framing, ownership transfer rules, flow control, timeout behavior, invalid-message rejection, and peer-failure detection.
+RATIONALE: SSS-MC-006 requires a portable ICC abstraction.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-006
+
+[REQUIREMENT]
+UID: SRS-AMP-003
+TITLE: No arbitrary cross-instance object access
+STATEMENT: The OxideRTOS CSCI shall not permit an AMP instance to operate on another AMP instance's private kernel objects except through the inter-core communication interface.
+RATIONALE: Cross-instance aliasing would defeat AMP fault containment.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-MC-002

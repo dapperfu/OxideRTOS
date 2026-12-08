@@ -1,0 +1,113 @@
+[DOCUMENT]
+TITLE: Architecture port requirements
+UID: DOC-SRS-PORT
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These requirements allocate architecture-specific ports. Support for one configuration does not claim support for an entire processor family.
+<<<
+
+[REQUIREMENT]
+UID: SRS-PORT-001
+TITLE: PowerPC e200 DEVKIT-MPC5744P port
+STATEMENT: The OxideRTOS CSCI shall provide a PowerPC e200 port for DEVKIT-MPC5744P that preserves required execution state across context switches, integrates the kernel tick and interrupt masking, and treats lockstep hardware as one logical core.
+RATIONALE: DEVKIT-MPC5744P is the primary physical target.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+- TYPE: Parent
+  VALUE: SSS-LOCK-001
+
+[REQUIREMENT]
+UID: SRS-PORT-002
+TITLE: DEVKIT-MPC5748G multicore port
+STATEMENT: The OxideRTOS CSCI shall support DEVKIT-MPC5748G configurations that include independent single-core images, SMP across compatible e200z4-class cores, an AMP instance on the e200z2-class core, and concurrent SMP-plus-AMP operation without illegal ISA migration.
+RATIONALE: DEVKIT-MPC5748G is the primary multicore target.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-002
+- TYPE: Parent
+  VALUE: SSS-MC-004
+
+[REQUIREMENT]
+UID: SRS-PORT-003
+TITLE: Cortex-M4F port
+STATEMENT: The OxideRTOS CSCI shall provide a Cortex-M4F port for thumbv7em-none-eabihf that preserves integer and floating-point context, integrates NVIC priorities, and documents privilege and MPU integration points.
+RATIONALE: Cortex-M4F is the initial ARM target.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-003
+
+[REQUIREMENT]
+UID: SRS-PORT-004
+TITLE: RV32IMAC port
+STATEMENT: The OxideRTOS CSCI shall provide an RV32IMAC ILP32 port for riscv32imac-unknown-none-elf that states the privileged architecture version, interrupt architecture, and platform timer used by the port.
+RATIONALE: An ISA string alone is not a complete RTOS port.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-004
+
+[REQUIREMENT]
+UID: SRS-PORT-005
+TITLE: x86-64 host port
+STATEMENT: The OxideRTOS CSCI shall provide an x86-64 host port for verification that does not rely on a host operating-system scheduler for OxideRTOS task switching in the qualified verification configuration.
+RATIONALE: Host checks must exercise the kernel scheduler, not the host OS scheduler.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-005
+- TYPE: Parent
+  VALUE: SRS-ENV-001
+
+[REQUIREMENT]
+UID: SRS-TOOL-001
+TITLE: e200 development toolchain path
+STATEMENT: The OxideRTOS development build for DEVKIT-MPC5744P shall use the toolchain installed at /opt/e200-toolchain/ and shall record that this toolchain is unqualified for certified builds.
+RATIONALE: The hyphenated path is the installed location; tool qualification remains open.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-TOOL-002
+TITLE: Development flash and HEX generation
+STATEMENT: The OxideRTOS development Makefile shall be able to produce an Intel HEX image for the DEVKIT-MPC5744P example and invoke OpenSDA flash programming as a development aid that is excluded from the qualified certified build path.
+RATIONALE: Owner-side physical programming must be reproducible without wiring flash tools into make qualified.
+QUALIFICATION_METHOD: Inspection, Demonstration
+CRITICALITY: Low
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-001
