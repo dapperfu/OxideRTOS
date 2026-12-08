@@ -573,3 +573,34 @@ fn std_state_005_tick_does_not_switch_while_suspended() {
     assert!(!PIN_AT_STIMULUS.load(Ordering::SeqCst));
     assert!(PIN_AFTER_RESUME.load(Ordering::SeqCst));
 }
+
+static STATE_BEFORE_START_SUSPENDED: AtomicI32 = AtomicI32::new(UNSET);
+
+/// STD-STATE-006: Scheduler state query
+/// @relation(SRS-STATE-006)
+///
+/// The reference values are those of `task.h` in the FreeRTOS Kernel V11.3.3 reference:
+/// suspended is 0, not started is 1, and running is 2.
+#[test]
+fn std_state_006_query_reports_the_reference_values() {
+    let _guard = test_lock();
+    STATE_IN_TASK.store(UNSET, Ordering::SeqCst);
+    STATE_SUSPENDED.store(UNSET, Ordering::SeqCst);
+    STATE_RESUMED.store(UNSET, Ordering::SeqCst);
+
+    let before_start = xTaskGetSchedulerState();
+    vTaskSuspendAll();
+    STATE_BEFORE_START_SUSPENDED.store(xTaskGetSchedulerState(), Ordering::SeqCst);
+    xTaskResumeAll();
+    spawn_static(four_states_task, c"query", 1);
+    vTaskStartScheduler();
+
+    assert_eq!(before_start, 1);
+    assert_eq!(STATE_BEFORE_START_SUSPENDED.load(Ordering::SeqCst), 1);
+    assert_eq!(STATE_IN_TASK.load(Ordering::SeqCst), 2);
+    assert_eq!(STATE_SUSPENDED.load(Ordering::SeqCst), 0);
+    assert_eq!(STATE_RESUMED.load(Ordering::SeqCst), 2);
+    assert_eq!(taskSCHEDULER_NOT_STARTED, 1);
+    assert_eq!(taskSCHEDULER_RUNNING, 2);
+    assert_eq!(taskSCHEDULER_SUSPENDED, 0);
+}

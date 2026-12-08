@@ -233,10 +233,16 @@ pub const errQUEUE_EMPTY: BaseType_t = 0;
 /// Dynamic allocation could not obtain the requested memory.
 pub const errCOULD_NOT_ALLOCATE_REQUIRED_MEMORY: BaseType_t = -1;
 
+/// @relation(SRS-STATE-006)
+///
 /// Scheduler is suspended.
 pub const taskSCHEDULER_SUSPENDED: BaseType_t = 0;
+/// @relation(SRS-STATE-006)
+///
 /// Scheduler has not been started.
 pub const taskSCHEDULER_NOT_STARTED: BaseType_t = 1;
+/// @relation(SRS-STATE-006)
+///
 /// Scheduler is running.
 pub const taskSCHEDULER_RUNNING: BaseType_t = 2;
 

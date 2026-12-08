@@ -136,6 +136,7 @@ impl Kernel {
     }
 
     /// @relation(SRS-STATE-001)
+    /// @relation(SRS-STATE-006)
     fn scheduler_state(&self) -> BaseType_t {
         if !self.running {
             taskSCHEDULER_NOT_STARTED
@@ -1139,6 +1140,7 @@ pub extern "C" fn xTaskResumeAll() -> BaseType_t {
 }
 
 /// @relation(SRS-STATE-001)
+/// @relation(SRS-STATE-006)
 ///
 /// Return whether the scheduler is running, suspended, or not started.
 ///
