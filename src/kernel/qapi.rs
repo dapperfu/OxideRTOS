@@ -657,6 +657,7 @@ pub extern "C" fn xSemaphoreCreateCountingStatic(
 }
 
 /// @relation(SRS-SEM-003)
+/// @relation(LLR-SEM-001-05)
 ///
 /// Create a mutex. It starts available.
 ///
