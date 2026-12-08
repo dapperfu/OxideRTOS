@@ -22,7 +22,9 @@ const NOTIFY_WAITING: u8 = 1;
 /// @relation(SRS-NTF-005)
 const NOTIFY_PENDING: u8 = 2;
 
-/// @relation(SRS-TMR-003)
+/// @relation(SRS-TMR-006)
+pub const tmrCOMMAND_EXECUTE_CALLBACK_FROM_ISR: BaseType_t = -2;
+/// @relation(SRS-TMR-006)
 pub const tmrCOMMAND_EXECUTE_CALLBACK: BaseType_t = -1;
 /// @relation(LLR-TMR-003-01)
 pub const tmrCOMMAND_START: BaseType_t = 1;
@@ -91,6 +93,7 @@ pub(super) struct Timer {
 /// @relation(LLR-TMR-003-03)
 /// @relation(LLR-TMR-003-04)
 /// @relation(LLR-TMR-003-05)
+/// @relation(SRS-TMR-006)
 #[repr(C)]
 pub(super) struct TimerCmd {
     kind: u32,
@@ -108,6 +111,7 @@ const _: () = assert!(core::mem::size_of::<Stream>() <= core::mem::size_of::<Sta
 const _: () = assert!(core::mem::size_of::<Timer>() <= core::mem::size_of::<StaticTimer_t>());
 
 /// @relation(SRS-TMR-001)
+/// @relation(SRS-TMR-006)
 struct Fire {
     callback: TimerCallbackFunction_t,
     handle: TimerHandle_t,
@@ -847,6 +851,7 @@ fn arm(k: &mut Kernel, timer: *mut Timer, period: u32) {
 /// @relation(LLR-TMR-003-03)
 /// @relation(LLR-TMR-003-04)
 /// @relation(LLR-TMR-003-05)
+/// @relation(SRS-TMR-006)
 fn apply_cmd(k: &mut Kernel, cmd: &TimerCmd) -> Option<Fire> {
     let timer = cmd.timer;
     match cmd.kind as BaseType_t {
@@ -887,7 +892,7 @@ fn apply_cmd(k: &mut Kernel, cmd: &TimerCmd) -> Option<Fire> {
             }
             None
         }
-        tmrCOMMAND_EXECUTE_CALLBACK => Some(Fire {
+        tmrCOMMAND_EXECUTE_CALLBACK | tmrCOMMAND_EXECUTE_CALLBACK_FROM_ISR => Some(Fire {
             callback: None,
             handle: ptr::null_mut(),
             func: cmd.func,
@@ -939,6 +944,7 @@ pub(super) fn timer_task_once() {
 }
 
 /// @relation(SRS-TMR-001)
+/// @relation(SRS-TMR-006)
 fn run_fire(fire: Option<Fire>) {
     if let Some(fire) = fire {
         if let Some(cb) = fire.callback {
@@ -2268,7 +2274,7 @@ pub extern "C" fn xTimerDelete(timer: TimerHandle_t, wait: TickType_t) -> BaseTy
     xTimerGenericCommand(timer, tmrCOMMAND_DELETE, 0, ptr::null_mut(), wait)
 }
 
-/// @relation(SRS-TMR-005)
+/// @relation(SRS-TMR-006)
 ///
 /// Queue a function to run in the timer service task.
 ///
@@ -2308,6 +2314,55 @@ pub extern "C" fn xTimerPendFunctionCall(
         super::run::reschedule();
         return code;
     }
+}
+
+/// @relation(SRS-TMR-006)
+///
+/// Queue a function from an interrupt to run in the timer service task. The call does not block.
+///
+/// # Examples
+///
+/// ```
+/// extern "C" fn job(_arg: *mut core::ffi::c_void, _n: u32) {}
+/// let mut woken = oxide_rtos::pdFALSE;
+/// oxide_rtos::vPortSimulateInterruptEnter();
+/// let code = oxide_rtos::xTimerPendFunctionCallFromISR(Some(job), core::ptr::null_mut(), 0, &mut woken);
+/// oxide_rtos::vPortSimulateInterruptExit();
+/// assert_eq!(code, oxide_rtos::pdPASS);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTimerPendFunctionCallFromISR(
+    func: PendedFunction_t,
+    arg: *mut c_void,
+    arg2: u32,
+    woken: *mut BaseType_t,
+) -> BaseType_t {
+    let (code, higher) = super::run::with_kernel(|k| {
+        if !k.in_isr {
+            k.asserts_fire();
+        }
+        let cmd = TimerCmd {
+            kind: tmrCOMMAND_EXECUTE_CALLBACK_FROM_ISR as u32,
+            timer: ptr::null_mut(),
+            value: 0,
+            func,
+            arg,
+            arg2,
+        };
+        let queue = core::ptr::addr_of_mut!(k.timer_queue);
+        match super::queue::queue_send_step(k, queue, (&cmd as *const TimerCmd).cast(), 0, queueSEND_TO_BACK) {
+            super::queue::Step::Done(code) => (code, k.yield_pending),
+            super::queue::Step::Blocked => (pdFAIL, false),
+        }
+    });
+    super::run::flush_assert();
+    if !woken.is_null() && higher {
+        unsafe {
+            *woken = pdTRUE;
+        }
+    }
+    super::run::reschedule();
+    code
 }
 
 /// @relation(SRS-TMR-002)

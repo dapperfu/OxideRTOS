@@ -669,3 +669,120 @@ fn std_tmr_005_timer_task_priority() {
     // Step 2: the stored priority equals configTIMER_TASK_PRIORITY.
     assert_eq!(note(0) as usize, oxide_rtos::configTIMER_TASK_PRIORITY);
 }
+
+const TMR_006_PARAMETER_2: u32 = 0xA5A5_0006;
+const TMR_006_ISR_PARAMETER_2: u32 = 0x5A5A_0006;
+
+/// Known first parameter of STD-TMR-006. Only its address is used.
+static TMR_006_PARAMETER_1: AtomicU32 = AtomicU32::new(0);
+/// First parameter seen by the last pended function call.
+static TMR_006_SEEN_1: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+/// Task handle seen by the last pended function call.
+static TMR_006_SEEN_TASK: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+
+fn tmr_006_parameter_1() -> *mut c_void {
+    ptr::from_ref(&TMR_006_PARAMETER_1).cast_mut().cast()
+}
+
+/// Pended function of STD-TMR-006. The call count stands in for the pin of the bench.
+extern "C" fn tmr_006_function(parameter_1: *mut c_void, parameter_2: u32) {
+    TMR_006_SEEN_1.store(parameter_1, SEQ);
+    TMR_006_SEEN_TASK.store(xTaskGetCurrentTaskHandle(), SEQ);
+    NOTES[0].store(parameter_2, SEQ);
+    NOTES[1].fetch_add(1, SEQ);
+    if IN_ISR.load(SEQ) {
+        EDGES_IN_ISR.fetch_add(1, SEQ);
+    }
+}
+
+extern "C" fn tmr_006_app(_arg: *mut c_void) {
+    record_task_handles();
+    // Step 1: pend the function from a task.
+    CODES[0].store(
+        oxide_rtos::xTimerPendFunctionCall(Some(tmr_006_function), tmr_006_parameter_1(), TMR_006_PARAMETER_2, 0),
+        SEQ,
+    );
+    vTaskDelay(1);
+    // Step 2: store the record for the comparison.
+    NOTES[2].store(NOTES[1].load(SEQ), SEQ);
+    NOTES[3].store(NOTES[0].load(SEQ), SEQ);
+    HANDLES[2].store(TMR_006_SEEN_TASK.load(SEQ), SEQ);
+    HANDLES[3].store(TMR_006_SEEN_1.load(SEQ), SEQ);
+    TMR_006_SEEN_1.store(ptr::null_mut(), SEQ);
+    TMR_006_SEEN_TASK.store(ptr::null_mut(), SEQ);
+
+    // Interrupt Context is an applicable state: pend from an interrupt. The command queue has
+    // room for its length only while the interrupt is active, and the call does not block.
+    let mut woken: BaseType_t = pdFALSE;
+    let mut passed = 0;
+    vPortSimulateInterruptEnter();
+    IN_ISR.store(true, SEQ);
+    for _ in 0..oxide_rtos::config::configTIMER_QUEUE_LENGTH {
+        let sent = oxide_rtos::xTimerPendFunctionCallFromISR(
+            Some(tmr_006_function),
+            tmr_006_parameter_1(),
+            TMR_006_ISR_PARAMETER_2,
+            &mut woken,
+        );
+        if sent == pdPASS {
+            passed += 1;
+        }
+    }
+    CODES[1].store(
+        oxide_rtos::xTimerPendFunctionCallFromISR(
+            Some(tmr_006_function),
+            tmr_006_parameter_1(),
+            TMR_006_ISR_PARAMETER_2,
+            &mut woken,
+        ),
+        SEQ,
+    );
+    CODES[2].store(woken, SEQ);
+    NOTES[4].store(passed, SEQ);
+    NOTES[5].store(NOTES[1].load(SEQ), SEQ);
+    IN_ISR.store(false, SEQ);
+    vPortSimulateInterruptExit();
+    vTaskDelay(1);
+    vTaskEndScheduler();
+}
+
+/// STD-TMR-006: Pended function
+/// @relation(SRS-TMR-006)
+#[test]
+fn std_tmr_006_pended_function() {
+    let _guard = test_lock();
+    clear_records();
+    TMR_006_SEEN_1.store(ptr::null_mut(), SEQ);
+    TMR_006_SEEN_TASK.store(ptr::null_mut(), SEQ);
+    spawn(Some(tmr_006_app), c"app", 1);
+    vTaskStartScheduler();
+
+    let commander = HANDLES[H_COMMANDER].load(SEQ);
+    let timer_task = HANDLES[H_TIMER_TASK].load(SEQ);
+    assert!(!commander.is_null());
+    assert!(!timer_task.is_null());
+    assert_ne!(commander, timer_task);
+
+    // The function pended from a task ran once, on the timer task and not on the caller,
+    // with the parameters passed in.
+    assert_eq!(code(0), pdPASS);
+    assert_eq!(note(2), 1);
+    assert_ne!(HANDLES[2].load(SEQ), commander);
+    assert_eq!(HANDLES[2].load(SEQ), timer_task);
+    assert_eq!(HANDLES[3].load(SEQ), tmr_006_parameter_1());
+    assert_eq!(note(3), TMR_006_PARAMETER_2);
+
+    // From an interrupt: the calls passed while the command queue had room and the next call
+    // failed without blocking. No function ran before the interrupt returned.
+    let length = oxide_rtos::config::configTIMER_QUEUE_LENGTH as u32;
+    assert_eq!(note(4), length);
+    assert_eq!(code(1), oxide_rtos::pdFAIL);
+    assert_eq!(code(2), pdTRUE);
+    assert_eq!(note(5), 1);
+    assert_eq!(EDGES_IN_ISR.load(SEQ), 0);
+    // Every queued function then ran on the timer task with the parameters passed in.
+    assert_eq!(note(1), 1 + length);
+    assert_eq!(TMR_006_SEEN_TASK.load(SEQ), timer_task);
+    assert_eq!(TMR_006_SEEN_1.load(SEQ), tmr_006_parameter_1());
+    assert_eq!(note(0), TMR_006_ISR_PARAMETER_2);
+}
