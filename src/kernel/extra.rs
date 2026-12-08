@@ -32,7 +32,7 @@ pub const tmrCOMMAND_RESET: BaseType_t = 2;
 pub const tmrCOMMAND_STOP: BaseType_t = 3;
 /// @relation(LLR-TMR-003-04)
 pub const tmrCOMMAND_CHANGE_PERIOD: BaseType_t = 4;
-/// @relation(SRS-TMR-003)
+/// @relation(LLR-TMR-003-05)
 pub const tmrCOMMAND_DELETE: BaseType_t = 5;
 /// @relation(LLR-TMR-003-01)
 pub const tmrCOMMAND_START_FROM_ISR: BaseType_t = 6;
@@ -90,6 +90,7 @@ pub(super) struct Timer {
 /// @relation(LLR-TMR-003-02)
 /// @relation(LLR-TMR-003-03)
 /// @relation(LLR-TMR-003-04)
+/// @relation(LLR-TMR-003-05)
 #[repr(C)]
 pub(super) struct TimerCmd {
     kind: u32,
@@ -818,6 +819,7 @@ impl Kernel {
 /// @relation(LLR-TMR-003-02)
 /// @relation(LLR-TMR-003-03)
 /// @relation(LLR-TMR-003-04)
+/// @relation(LLR-TMR-003-05)
 fn timer_from_handle(handle: TimerHandle_t) -> *mut Timer {
     handle.cast()
 }
@@ -843,6 +845,7 @@ fn arm(k: &mut Kernel, timer: *mut Timer, period: u32) {
 /// @relation(LLR-TMR-003-02)
 /// @relation(LLR-TMR-003-03)
 /// @relation(LLR-TMR-003-04)
+/// @relation(LLR-TMR-003-05)
 fn apply_cmd(k: &mut Kernel, cmd: &TimerCmd) -> Option<Fire> {
     let timer = cmd.timer;
     match cmd.kind as BaseType_t {
@@ -873,6 +876,7 @@ fn apply_cmd(k: &mut Kernel, cmd: &TimerCmd) -> Option<Fire> {
             if !timer.is_null() {
                 unsafe {
                     k.timer_trie.remove(&mut (*timer).wake);
+                    k.timer_trie.prune((*timer).expiry);
                     (*timer).active = false;
                     (*timer).live = false;
                     if !(*timer).static_alloc {
@@ -2055,6 +2059,7 @@ pub extern "C" fn xTimerCreateStatic(
 /// @relation(LLR-TMR-003-02)
 /// @relation(LLR-TMR-003-03)
 /// @relation(LLR-TMR-003-04)
+/// @relation(LLR-TMR-003-05)
 ///
 /// Queue a command to the timer service task.
 ///
@@ -2246,7 +2251,7 @@ pub extern "C" fn xTimerChangePeriodFromISR(
     xTimerGenericCommand(timer, tmrCOMMAND_CHANGE_PERIOD_FROM_ISR, period, woken, 0)
 }
 
-/// @relation(SRS-TMR-004)
+/// @relation(LLR-TMR-003-05)
 ///
 /// Queue a delete command.
 ///

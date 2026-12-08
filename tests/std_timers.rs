@@ -539,3 +539,49 @@ fn std_tmr_003_04_change_timer_period() {
     // A null handle is not queued.
     assert_eq!(code(3), oxide_rtos::pdFAIL);
 }
+
+const TMR_003_05_PERIOD: TickType_t = 2;
+
+extern "C" fn tmr_003_05_app(_arg: *mut c_void) {
+    // Input: a running auto-reload timer. Pin 1 is a second timer that keeps running as the
+    // time reference.
+    CODES[0].store(xTimerStart(timer(0), 0), SEQ);
+    CODES[1].store(xTimerStart(timer(1), 0), SEQ);
+    vTaskDelay(TMR_003_05_PERIOD + 1);
+    NOTES[0].store(edges(0), SEQ);
+    NOTES[1].store(edges(1), SEQ);
+    // Step 1: delete the timer. The handle is not used again.
+    CODES[2].store(oxide_rtos::xTimerDelete(timer(0), 0), SEQ);
+    // Step 2: capture three old periods.
+    vTaskDelay(3 * TMR_003_05_PERIOD);
+    NOTES[2].store(edges(0), SEQ);
+    NOTES[3].store(edges(1), SEQ);
+    // Abnormal input: a null handle.
+    CODES[3].store(oxide_rtos::xTimerDelete(ptr::null_mut(), 0), SEQ);
+    vTaskEndScheduler();
+}
+
+/// STD-TMR-003-05: Delete a timer
+/// @relation(LLR-TMR-003-05)
+#[test]
+fn std_tmr_003_05_delete_a_timer() {
+    let _guard = test_lock();
+    clear_records();
+    create(0, TMR_003_05_PERIOD, pdTRUE);
+    create(1, TMR_003_05_PERIOD, pdTRUE);
+    spawn(Some(tmr_003_05_app), c"app", 1);
+    vTaskStartScheduler();
+
+    // The timer was running.
+    assert_eq!(code(0), pdPASS);
+    assert_eq!(code(1), pdPASS);
+    assert_eq!(note(0), 1);
+    // The delete returned pdPASS and the callback did not run again in three old periods,
+    // while the reference timer showed three periods passing.
+    assert_eq!(code(2), pdPASS);
+    assert_eq!(note(2), 1);
+    assert_eq!(edges(0), 1);
+    assert_eq!(note(3), note(1) + 3);
+    // A null handle is not queued.
+    assert_eq!(code(3), oxide_rtos::pdFAIL);
+}
