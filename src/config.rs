@@ -27,6 +27,8 @@ pub const configUSE_RECURSIVE_MUTEXES: u32 = 1;
 /// Counting semaphores are present.
 pub const configUSE_COUNTING_SEMAPHORES: u32 = 1;
 /// Static allocation services are present.
+///
+/// @relation(SRS-ADP-004)
 pub const configSUPPORT_STATIC_ALLOCATION: u32 = 1;
 /// Dynamic allocation services are present.
 pub const configSUPPORT_DYNAMIC_ALLOCATION: u32 = 1;
