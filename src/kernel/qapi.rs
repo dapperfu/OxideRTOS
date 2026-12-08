@@ -696,6 +696,7 @@ pub extern "C" fn xSemaphoreCreateMutexStatic(storage: *mut StaticQueue_t) -> Se
 }
 
 /// @relation(SRS-SEM-004)
+/// @relation(LLR-SEM-001-07)
 ///
 /// Create a recursive mutex.
 ///
