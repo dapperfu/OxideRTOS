@@ -298,6 +298,7 @@ fn notify_apply(task: *mut Task, index: usize, action: eNotifyAction, value: u32
             eNotifyAction::eIncrement => {
                 (*task).notify_value[index] = (*task).notify_value[index].wrapping_add(1);
             }
+            // @relation(LLR-NTF-002-04)
             eNotifyAction::eSetValueWithOverwrite => (*task).notify_value[index] = value,
             eNotifyAction::eSetValueWithoutOverwrite => {
                 if pending {
