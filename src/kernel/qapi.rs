@@ -540,6 +540,7 @@ pub extern "C" fn xQueueSelectFromSet(set: QueueHandle_t, member: *mut QueueHand
 /// @relation(LLR-SEM-001-01)
 /// @relation(LLR-SEM-001-03)
 /// @relation(LLR-SEM-001-05)
+/// @relation(LLR-SEM-001-07)
 fn make_sem(length: usize, initial: usize, kind: u8) -> QueueHandle_t {
     let handle: SemaphoreHandle_t =
         super::run::with_kernel(|kernel| alloc_queue(kernel, length, 0, kind, initial).cast());
@@ -674,7 +675,7 @@ pub extern "C" fn xSemaphoreCreateMutexStatic(storage: *mut StaticQueue_t) -> Se
     })
 }
 
-/// @relation(SRS-SEM-004)
+/// @relation(LLR-SEM-001-07)
 ///
 /// Create a recursive mutex.
 ///

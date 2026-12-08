@@ -18,6 +18,7 @@ pub(super) const Q_BINARY: u8 = 1;
 pub(super) const Q_COUNT: u8 = 2;
 /// @relation(LLR-SEM-001-05)
 pub(super) const Q_MUTEX: u8 = 3;
+/// @relation(LLR-SEM-001-07)
 pub(super) const Q_RECURSIVE: u8 = 4;
 
 #[repr(C, align(16))]

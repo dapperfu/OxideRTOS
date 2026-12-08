@@ -161,3 +161,22 @@ fn std_sem_001_06_static_mutex_without_storage_returns_null() {
     assert!(xSemaphoreCreateMutexStatic(core::ptr::null_mut()).is_null());
     assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hook_before);
 }
+
+/// STD-SEM-001-07: Create a recursive mutex
+/// @relation(LLR-SEM-001-07)
+#[test]
+fn std_sem_001_07_create_a_recursive_mutex() {
+    let _guard = test_lock();
+    let handle = xSemaphoreCreateRecursiveMutex();
+    assert!(!handle.is_null());
+}
+
+/// STD-SEM-001-07: Create a recursive mutex (creation fails when no memory is left)
+/// @relation(LLR-SEM-001-07)
+#[test]
+fn std_sem_001_07_recursive_mutex_creation_without_memory_returns_null() {
+    let _guard = test_lock();
+    let (made, hook_runs) = create_until_null(xSemaphoreCreateRecursiveMutex);
+    assert!(made > 0 && made < 4096);
+    assert!(hook_runs >= 1);
+}
