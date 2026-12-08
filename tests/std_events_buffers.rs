@@ -11,10 +11,11 @@ use oxide_rtos::{
     configUSE_16_BIT_TICKS, pdFALSE, pdPASS, pdTRUE, portMAX_DELAY, pvPortMalloc, set_asserts, test_lock,
     vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler,
     xEventGroupClearBits, xEventGroupCreate, xEventGroupCreateStatic, xEventGroupSetBits, xEventGroupSetBitsFromISR,
-    xEventGroupSync, xEventGroupWaitBits, xPortGetFreeHeapSize, xStreamBufferCreate, xStreamBufferCreateStatic,
-    xStreamBufferReceive, xStreamBufferSend, xStreamBufferSendFromISR, xTaskCreate, xTaskGetTickCount, BaseType_t,
-    EventGroupHandle_t, StaticEventGroup_t, StaticStreamBuffer_t, StreamBufferHandle_t, TaskFunction_t, TaskHandle_t,
-    ASSERT_HITS, MALLOC_FAIL_HITS,
+    xEventGroupSync, xEventGroupWaitBits, xMessageBufferCreate, xMessageBufferReceive, xMessageBufferSend,
+    xPortGetFreeHeapSize, xStreamBufferCreate, xStreamBufferCreateStatic, xStreamBufferReceive, xStreamBufferSend,
+    xStreamBufferSendFromISR, xTaskCreate, xTaskGetTickCount, BaseType_t, EventGroupHandle_t, MessageBufferHandle_t,
+    StaticEventGroup_t, StaticStreamBuffer_t, StreamBufferHandle_t, TaskFunction_t, TaskHandle_t, ASSERT_HITS,
+    MALLOC_FAIL_HITS,
 };
 
 /// Recorded values. These stand in for the pins and the stored returns of the bench cases.
@@ -880,4 +881,173 @@ fn std_buf_003_one_send_that_reaches_the_trigger_level_wakes_the_reader() {
     assert_eq!(get(5), 1);
     assert_eq!(get(0), 5);
     assert_eq!(get(1), 0x0102_0304);
+}
+
+fn send_message(buffer: MessageBufferHandle_t, data: &[u8], wait: u32) -> usize {
+    xMessageBufferSend(buffer, data.as_ptr().cast(), data.len(), wait)
+}
+
+fn receive_message(buffer: MessageBufferHandle_t, out: &mut [u8], wait: u32) -> usize {
+    xMessageBufferReceive(buffer, out.as_mut_ptr().cast(), out.len(), wait)
+}
+
+/// STD-BUF-004: Message buffer messages
+/// @relation(SRS-BUF-004)
+#[test]
+fn std_buf_004_each_receive_returns_one_message_with_its_own_length() {
+    let _guard = test_lock();
+    let buffer = xMessageBufferCreate(32);
+    assert!(!buffer.is_null());
+
+    // Step 1: send both messages.
+    assert_eq!(send_message(buffer, &[0xA1, 0xA2], 0), 2);
+    assert_eq!(send_message(buffer, &[0xB1, 0xB2, 0xB3, 0xB4, 0xB5], 0), 5);
+
+    // Step 2: receive twice.
+    let mut first = [0u8; 16];
+    assert_eq!(
+        receive_message(buffer, &mut first, 0),
+        2,
+        "first receive did not return the 2-byte message"
+    );
+    assert_eq!(first[..2], [0xA1, 0xA2]);
+    assert_eq!(
+        first[2..],
+        [0u8; 14],
+        "bytes of the second message were merged into the first"
+    );
+    let mut second = [0u8; 16];
+    assert_eq!(
+        receive_message(buffer, &mut second, 0),
+        5,
+        "second receive did not return the 5-byte message"
+    );
+    assert_eq!(second[..5], [0xB1, 0xB2, 0xB3, 0xB4, 0xB5]);
+    assert_eq!(second[5..], [0u8; 11]);
+    let mut third = [0u8; 16];
+    assert_eq!(
+        receive_message(buffer, &mut third, 0),
+        0,
+        "a receive on the empty buffer returned a message"
+    );
+}
+
+/// STD-BUF-004: Message buffer messages
+/// @relation(SRS-BUF-004)
+#[test]
+fn std_buf_004_a_message_is_moved_whole_or_not_at_all() {
+    let _guard = test_lock();
+    let buffer = xMessageBufferCreate(16);
+    assert!(!buffer.is_null());
+
+    // A receive area smaller than the next message leaves that message in the buffer.
+    assert_eq!(send_message(buffer, &[1, 2, 3, 4, 5], 0), 5);
+    let mut small = [0u8; 4];
+    assert_eq!(receive_message(buffer, &mut small, 0), 0);
+    assert_eq!(
+        small, [0u8; 4],
+        "part of a message was copied into a receive area that is too small"
+    );
+
+    // A message that does not fit in the free space is not stored in part.
+    assert_eq!(send_message(buffer, &[6, 7, 8, 9, 10, 11, 12, 13], 0), 0);
+    let mut out = [0u8; 16];
+    assert_eq!(receive_message(buffer, &mut out, 0), 5);
+    assert_eq!(out[..5], [1, 2, 3, 4, 5]);
+    assert_eq!(
+        receive_message(buffer, &mut out, 0),
+        0,
+        "part of a message that did not fit was stored"
+    );
+}
+
+extern "C" fn buf004_timeouts(_arg: *mut c_void) {
+    let buffer: MessageBufferHandle_t = stream();
+    let mut out = [0u8; 16];
+    vTaskDelay(1);
+    // Receive on an empty message buffer.
+    let start = xTaskGetTickCount();
+    put(0, receive_message(buffer, &mut out, 3) as u32);
+    put(1, xTaskGetTickCount().wrapping_sub(start));
+    // Send when there is no room for the whole message.
+    put(2, send_message(buffer, &[1, 2, 3, 4, 5, 6], 0) as u32);
+    let start = xTaskGetTickCount();
+    put(3, send_message(buffer, &[7, 8, 9, 10, 11, 12], 3) as u32);
+    put(4, xTaskGetTickCount().wrapping_sub(start));
+    // A message larger than the whole buffer can never be sent, so the call does not wait.
+    let start = xTaskGetTickCount();
+    put(5, send_message(buffer, &[0u8; 32], 3) as u32);
+    put(6, xTaskGetTickCount().wrapping_sub(start));
+    put(7, receive_message(buffer, &mut out, 0) as u32);
+    put(8, pack(&out[..4]));
+    put(9, receive_message(buffer, &mut out, 0) as u32);
+    put(10, 1);
+    vTaskEndScheduler();
+}
+
+/// STD-BUF-004: Message buffer messages
+/// @relation(SRS-BUF-004)
+#[test]
+fn std_buf_004_message_send_and_receive_block_and_time_out() {
+    let _guard = test_lock();
+    clear_records();
+    let buffer = xMessageBufferCreate(16);
+    assert!(!buffer.is_null());
+    STREAM.store(buffer, Ordering::SeqCst);
+    spawn(Some(buf004_timeouts), c"msg", 2);
+    vTaskStartScheduler();
+    assert_eq!(get(10), 1);
+    assert_eq!(get(0), 0);
+    assert_eq!(
+        get(1),
+        3,
+        "a receive on an empty message buffer did not block for 3 ticks"
+    );
+    assert_eq!(get(2), 6);
+    assert_eq!(get(3), 0, "a message was stored without room for all of it");
+    assert_eq!(get(4), 3, "a send without room did not block for 3 ticks");
+    assert_eq!(get(5), 0);
+    assert_eq!(get(6), 0, "a send that can never fit waited");
+    assert_eq!(get(7), 6);
+    assert_eq!(get(8), 0x0102_0304);
+    assert_eq!(get(9), 0);
+}
+
+extern "C" fn buf004_reader(_arg: *mut c_void) {
+    let buffer: MessageBufferHandle_t = stream();
+    let mut out = [0u8; 16];
+    put(0, receive_message(buffer, &mut out, portMAX_DELAY) as u32);
+    put(1, pack(&out[..3]));
+    put(2, 1);
+}
+
+extern "C" fn buf004_writer(_arg: *mut c_void) {
+    let buffer: MessageBufferHandle_t = stream();
+    put(3, get(2));
+    put(4, send_message(buffer, &[9, 8, 7], 0) as u32);
+    put(5, get(2));
+    vTaskEndScheduler();
+}
+
+/// STD-BUF-004: Message buffer messages
+/// @relation(SRS-BUF-004)
+#[test]
+fn std_buf_004_blocked_receive_returns_the_message_when_it_is_sent() {
+    let _guard = test_lock();
+    clear_records();
+    let buffer = xMessageBufferCreate(16);
+    assert!(!buffer.is_null());
+    STREAM.store(buffer, Ordering::SeqCst);
+    spawn(Some(buf004_reader), c"reader", 2);
+    spawn(Some(buf004_writer), c"writer", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(3), 0);
+    assert_eq!(get(4), 3);
+    assert_eq!(
+        get(5),
+        1,
+        "the blocked receive did not return when the message was sent"
+    );
+    assert_eq!(get(0), 3);
+    assert_eq!(get(1), 0x09_0807);
 }

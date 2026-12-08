@@ -593,6 +593,7 @@ struct StreamCall {
 }
 
 /// @relation(SRS-BUF-002)
+/// @relation(SRS-BUF-004)
 ///
 /// Space a send needs before it can move the whole request.
 fn stream_need(stream: *mut Stream, len: usize) -> usize {
@@ -607,6 +608,7 @@ fn stream_need(stream: *mut Stream, len: usize) -> usize {
 
 /// @relation(SRS-BUF-002)
 /// @relation(SRS-BUF-003)
+/// @relation(SRS-BUF-004)
 ///
 /// Store what fits and wake the waiting reader.
 fn stream_put(k: &mut Kernel, stream: *mut Stream, data: *const u8, len: usize) -> usize {
@@ -632,6 +634,7 @@ fn stream_put(k: &mut Kernel, stream: *mut Stream, data: *const u8, len: usize) 
 }
 
 /// @relation(SRS-BUF-002)
+/// @relation(SRS-BUF-004)
 ///
 /// Remove what is stored, up to `len` bytes, and wake the waiting writer.
 fn stream_take(k: &mut Kernel, stream: *mut Stream, data: *mut u8, len: usize) -> usize {
@@ -1825,7 +1828,7 @@ pub extern "C" fn xStreamBufferCreateStatic(
     })
 }
 
-/// @relation(SRS-BUF-006)
+/// @relation(SRS-BUF-004)
 ///
 /// Create a message buffer. Each message is stored with a length prefix.
 ///
@@ -1841,6 +1844,7 @@ pub extern "C" fn xMessageBufferCreate(size: usize) -> MessageBufferHandle_t {
 }
 
 /// @relation(SRS-BUF-001)
+/// @relation(SRS-BUF-004)
 fn create_stream(size: usize, trigger: usize, message: bool) -> StreamBufferHandle_t {
     let handle: StreamBufferHandle_t = super::run::with_kernel(|k| {
         if size == 0 {
@@ -2032,7 +2036,7 @@ pub extern "C" fn xStreamBufferReceiveFromISR(
     got
 }
 
-/// @relation(SRS-BUF-006)
+/// @relation(SRS-BUF-004)
 ///
 /// Send one message. The call writes the message only when the length prefix and the bytes fit.
 ///
@@ -2053,7 +2057,7 @@ pub extern "C" fn xMessageBufferSend(
     xStreamBufferSend(message.cast(), data, len, wait)
 }
 
-/// @relation(SRS-BUF-006)
+/// @relation(SRS-BUF-004)
 ///
 /// Receive one message.
 ///
