@@ -335,6 +335,7 @@ pub extern "C" fn uxQueueMessagesWaiting(queue: QueueHandle_t) -> UBaseType_t {
 }
 
 /// @relation(SRS-QUEUE-006)
+/// @relation(LLR-QUEUE-007-02)
 ///
 /// Return how many more items the queue can store.
 ///
