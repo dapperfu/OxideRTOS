@@ -691,8 +691,10 @@ pub extern "C" fn xTaskResumeFromISR(task: TaskHandle_t, woken: *mut BaseType_t)
 }
 
 /// @relation(SRS-TASK-008)
+/// @relation(LLR-TASK-008-01)
 ///
-/// Set the base priority of a task. A null handle names the calling task.
+/// Set the base priority of a task. A null handle names the calling task. A task using an inherited
+/// priority keeps it unless the new priority is higher.
 ///
 /// # Examples
 ///
@@ -708,8 +710,9 @@ pub extern "C" fn vTaskPrioritySet(task: TaskHandle_t, priority: UBaseType_t) {
         }
         let priority = kernel.clamp_priority(priority as usize);
         unsafe {
+            let inherited = (*task).base_prio != (*task).eff_prio;
             (*task).base_prio = priority;
-            if (*task).mutexes_held == 0 || priority > (*task).eff_prio {
+            if !inherited || priority > (*task).eff_prio {
                 kernel.set_effective(task, priority);
             }
         }
