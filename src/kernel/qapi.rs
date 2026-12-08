@@ -358,6 +358,7 @@ pub extern "C" fn uxQueueSpacesAvailable(queue: QueueHandle_t) -> UBaseType_t {
 }
 
 /// @relation(SRS-QUEUE-007)
+/// @relation(LLR-QUEUE-008-01)
 ///
 /// Discard every stored item.
 ///
