@@ -37,6 +37,8 @@ pub const configTIMER_QUEUE_LENGTH: usize = 10;
 /// Task notifications are present.
 pub const configUSE_TASK_NOTIFICATIONS: u32 = 1;
 /// Entries in each task notification array.
+///
+/// @relation(SRS-NTF-001)
 pub const configTASK_NOTIFICATION_ARRAY_ENTRIES: usize = 1;
 /// Tick width. Zero selects a 32-bit tick.
 pub const configUSE_16_BIT_TICKS: u32 = 0;

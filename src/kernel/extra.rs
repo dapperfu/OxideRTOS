@@ -271,6 +271,7 @@ fn event_wait_step(
     (Step::Blocked, 0)
 }
 
+/// @relation(SRS-NTF-001)
 fn notify_index(index: UBaseType_t) -> Option<usize> {
     let index = index as usize;
     if index < config::configTASK_NOTIFICATION_ARRAY_ENTRIES {
@@ -1099,6 +1100,7 @@ pub extern "C" fn vEventGroupDelete(group: EventGroupHandle_t) {
 }
 
 /// @relation(SRS-NTF-002)
+/// @relation(SRS-NTF-001)
 ///
 /// Update one notification entry and wake the task when it is waiting on that entry.
 ///
@@ -1118,6 +1120,7 @@ pub extern "C" fn xTaskGenericNotify(
 ) -> BaseType_t {
     let code = super::run::with_kernel(|k| {
         let Some(index) = notify_index(index) else {
+            k.asserts_fire();
             return pdFAIL;
         };
         let task = k.resolve_task(task);
@@ -1137,6 +1140,27 @@ pub extern "C" fn xTaskGenericNotify(
     super::run::flush_assert();
     super::run::reschedule();
     code
+}
+
+/// @relation(SRS-NTF-001)
+///
+/// Notify one entry of the notification array of a task. The entry index is below
+/// `configTASK_NOTIFICATION_ARRAY_ENTRIES`.
+///
+/// # Examples
+///
+/// ```
+/// use oxide_rtos::{eNotifyAction, pdFAIL, xTaskNotifyIndexed};
+/// assert_eq!(xTaskNotifyIndexed(core::ptr::null_mut(), 0, 1, eNotifyAction::eSetBits), pdFAIL);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTaskNotifyIndexed(
+    task: TaskHandle_t,
+    index: UBaseType_t,
+    value: u32,
+    action: eNotifyAction,
+) -> BaseType_t {
+    xTaskGenericNotify(task, index, value, action, ptr::null_mut())
 }
 
 /// @relation(SRS-NTF-002)

@@ -1,0 +1,75 @@
+//! Host development checks for task notifications.
+//!
+//! These checks are written from the Software Test Description cases in
+//! `reqs/std/notifications.sdoc`. They run on the hosted build. They do not replace the bench
+//! procedure and they are not qualification evidence. Where a case uses a pin and an analyzer,
+//! these checks record order and tick counts in atomics instead. Each check names its case and
+//! carries its own requirement trace.
+
+use core::ffi::{c_void, CStr};
+use core::sync::atomic::{AtomicU32, Ordering};
+use oxide_rtos::{
+    configTASK_NOTIFICATION_ARRAY_ENTRIES, eNotifyAction, pdFAIL, pdPASS, test_lock, vTaskEndScheduler,
+    vTaskStartScheduler, xTaskCreate, xTaskGetCurrentTaskHandle, xTaskNotifyIndexed, TaskFunction_t, TaskHandle_t,
+    UBaseType_t, ASSERT_HITS,
+};
+
+/// Marks a record slot that the test application did not write.
+const UNSET: u32 = 0xDEAD_BEEF;
+
+static REC: [AtomicU32; 24] = [const { AtomicU32::new(UNSET) }; 24];
+
+fn put(slot: usize, value: u32) {
+    REC[slot].store(value, Ordering::SeqCst);
+}
+
+fn got(slot: usize) -> u32 {
+    REC[slot].load(Ordering::SeqCst)
+}
+
+fn asserts() -> u32 {
+    ASSERT_HITS.load(Ordering::SeqCst)
+}
+
+fn clear_record() {
+    for slot in &REC {
+        slot.store(UNSET, Ordering::SeqCst);
+    }
+}
+
+fn spawn(entry: TaskFunction_t, label: &CStr, priority: UBaseType_t, handle: *mut TaskHandle_t) {
+    let code = xTaskCreate(entry, label.as_ptr(), 2048, core::ptr::null_mut(), priority, handle);
+    assert_eq!(code, pdPASS);
+}
+
+/// The last legal index of the notification array.
+const LAST: UBaseType_t = (configTASK_NOTIFICATION_ARRAY_ENTRIES - 1) as UBaseType_t;
+/// The first index past the notification array.
+const PAST: UBaseType_t = configTASK_NOTIFICATION_ARRAY_ENTRIES as UBaseType_t;
+
+extern "C" fn array_length_app(_arg: *mut c_void) {
+    let me = xTaskGetCurrentTaskHandle();
+    let before = asserts();
+    put(0, xTaskNotifyIndexed(me, 0, 1, eNotifyAction::eSetBits) as u32);
+    put(1, xTaskNotifyIndexed(me, LAST, 1, eNotifyAction::eSetBits) as u32);
+    put(2, asserts().wrapping_sub(before));
+    let before = asserts();
+    put(3, xTaskNotifyIndexed(me, PAST, 1, eNotifyAction::eSetBits) as u32);
+    put(4, asserts().wrapping_sub(before));
+    vTaskEndScheduler();
+}
+
+/// STD-NTF-001: Notification array length
+/// @relation(SRS-NTF-001)
+#[test]
+fn std_ntf_001_notification_array_length() {
+    let _guard = test_lock();
+    clear_record();
+    spawn(Some(array_length_app), c"ntf-001", 1, core::ptr::null_mut());
+    vTaskStartScheduler();
+    assert_eq!(got(0), pdPASS as u32, "index 0 succeeds");
+    assert_eq!(got(1), pdPASS as u32, "index N minus 1 succeeds");
+    assert_eq!(got(2), 0, "the in-range indexes do not run the assertion hook");
+    assert_eq!(got(3), pdFAIL as u32, "index N does not succeed");
+    assert_eq!(got(4), 1, "index N runs the assertion hook once");
+}
