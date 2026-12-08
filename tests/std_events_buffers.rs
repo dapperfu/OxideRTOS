@@ -12,10 +12,10 @@ use oxide_rtos::{
     vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler,
     xEventGroupClearBits, xEventGroupCreate, xEventGroupCreateStatic, xEventGroupSetBits, xEventGroupSetBitsFromISR,
     xEventGroupSync, xEventGroupWaitBits, xMessageBufferCreate, xMessageBufferReceive, xMessageBufferSend,
-    xPortGetFreeHeapSize, xStreamBufferCreate, xStreamBufferCreateStatic, xStreamBufferReceive, xStreamBufferSend,
-    xStreamBufferSendFromISR, xTaskCreate, xTaskGetTickCount, BaseType_t, EventGroupHandle_t, MessageBufferHandle_t,
-    StaticEventGroup_t, StaticStreamBuffer_t, StreamBufferHandle_t, TaskFunction_t, TaskHandle_t, ASSERT_HITS,
-    MALLOC_FAIL_HITS,
+    xPortGetFreeHeapSize, xStreamBufferCreate, xStreamBufferCreateStatic, xStreamBufferReceive,
+    xStreamBufferReceiveFromISR, xStreamBufferSend, xStreamBufferSendFromISR, xTaskCreate, xTaskGetTickCount,
+    BaseType_t, EventGroupHandle_t, MessageBufferHandle_t, StaticEventGroup_t, StaticStreamBuffer_t,
+    StreamBufferHandle_t, TaskFunction_t, TaskHandle_t, ASSERT_HITS, MALLOC_FAIL_HITS,
 };
 
 /// Recorded values. These stand in for the pins and the stored returns of the bench cases.
@@ -1126,4 +1126,134 @@ fn std_buf_005_message_buffer_second_writer_runs_the_assertion_hook() {
     assert!(!buffer.is_null());
     STREAM.store(buffer, Ordering::SeqCst);
     run_buf005();
+}
+
+extern "C" fn buf006_reader(_arg: *mut c_void) {
+    // Step 1: block on the empty buffer.
+    put(0, receive_one(portMAX_DELAY));
+    put(1, 1);
+    // Let the writer fill the buffer and block.
+    vTaskDelay(2);
+    // Step 2: make space.
+    put(2, get(5));
+    put(3, receive_one(0));
+    put(4, xTaskGetTickCount());
+}
+
+extern "C" fn buf006_writer(_arg: *mut c_void) {
+    put(6, get(1));
+    put(7, send_bytes(stream(), &[0x41], 0) as u32);
+    put(8, get(1));
+    send_bytes(stream(), &[1, 2, 3, 4], 0);
+    put(9, send_bytes(stream(), &[5], portMAX_DELAY) as u32);
+    put(5, 1);
+    put(10, xTaskGetTickCount());
+    vTaskEndScheduler();
+}
+
+/// STD-BUF-006: Buffer wait completion
+/// @relation(SRS-BUF-006)
+#[test]
+fn std_buf_006_each_blocked_call_completes_on_the_counterpart_operation() {
+    let _guard = test_lock();
+    clear_records();
+    new_stream(4, 1);
+    spawn(Some(buf006_reader), c"reader", 3);
+    spawn(Some(buf006_writer), c"writer", 2);
+    vTaskStartScheduler();
+    assert_eq!(get(6), 0, "the reader returned before the send");
+    assert_eq!(get(7), 1);
+    assert_eq!(get(8), 1, "the blocked reader did not complete when the writer sent");
+    assert_eq!(get(0), 0x41);
+    assert_eq!(get(2), 0, "the writer returned before the reader made space");
+    assert_eq!(get(3), 1);
+    assert_eq!(get(5), 1, "the blocked writer did not complete");
+    assert_eq!(get(9), 1);
+    assert_eq!(
+        get(10),
+        get(4),
+        "the writer did not complete on the tick the reader made space"
+    );
+}
+
+extern "C" fn buf006_isr_reader(_arg: *mut c_void) {
+    put(0, receive_one(portMAX_DELAY));
+    put(1, 1);
+}
+
+extern "C" fn buf006_isr_writer(_arg: *mut c_void) {
+    vTaskDelay(2);
+    send_bytes(stream(), &[1, 2, 3], 0);
+    put(2, send_bytes(stream(), &[5], portMAX_DELAY) as u32);
+    put(3, 1);
+}
+
+extern "C" fn buf006_interrupts(_arg: *mut c_void) {
+    // An interrupt writer wakes the task reader.
+    let mut woken: BaseType_t = pdFALSE;
+    let byte = [0x42u8];
+    vPortSimulateInterruptEnter();
+    put(
+        4,
+        xStreamBufferSendFromISR(stream(), byte.as_ptr().cast(), 1, &mut woken) as u32,
+    );
+    put(5, get(1));
+    vPortSimulateInterruptExit();
+    put(6, get(1));
+    put(7, woken as u32);
+    // With no reader waiting, a send from an interrupt reports no woken task.
+    let mut woken: BaseType_t = pdFALSE;
+    vPortSimulateInterruptEnter();
+    xStreamBufferSendFromISR(stream(), byte.as_ptr().cast(), 1, &mut woken);
+    vPortSimulateInterruptExit();
+    put(8, woken as u32);
+    // The writer task fills the buffer and blocks. An interrupt reader then makes space.
+    vTaskDelay(4);
+    put(9, get(3));
+    let mut woken: BaseType_t = pdFALSE;
+    let mut out = [0u8; 1];
+    vPortSimulateInterruptEnter();
+    put(
+        10,
+        xStreamBufferReceiveFromISR(stream(), out.as_mut_ptr().cast(), 1, &mut woken) as u32,
+    );
+    put(11, get(3) | (u32::from(out[0]) << 8) | ((woken as u32) << 16));
+    vPortSimulateInterruptExit();
+    put(9, get(9) | (get(3) << 8));
+    vTaskEndScheduler();
+}
+
+/// STD-BUF-006: Buffer wait completion
+/// @relation(SRS-BUF-006)
+#[test]
+fn std_buf_006_interrupt_operations_complete_task_waits_without_blocking() {
+    let _guard = test_lock();
+    clear_records();
+    new_stream(4, 1);
+    spawn(Some(buf006_isr_reader), c"reader", 3);
+    spawn(Some(buf006_isr_writer), c"writer", 2);
+    spawn(Some(buf006_interrupts), c"irq", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(4), 1, "the send from the interrupt stored no byte");
+    assert_eq!(get(5), 0, "the reader ran inside the interrupt");
+    assert_eq!(get(6), 1, "the reader did not complete after the interrupt writer sent");
+    assert_eq!(get(0), 0x42);
+    assert_eq!(
+        get(7),
+        pdTRUE as u32,
+        "the interrupt send did not report the woken reader"
+    );
+    assert_eq!(get(8), pdFALSE as u32);
+    assert_eq!(get(10), 1, "the receive from the interrupt took no byte");
+    assert_eq!(
+        get(11),
+        (0x42 << 8) | ((pdTRUE as u32) << 16),
+        "the interrupt receive ran the writer early, took the wrong byte, or did not report the woken writer"
+    );
+    assert_eq!(
+        get(9),
+        1 << 8,
+        "the writer did not complete after the interrupt reader made space"
+    );
+    assert_eq!(get(2), 1);
 }

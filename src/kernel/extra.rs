@@ -575,6 +575,7 @@ fn stream_read(stream: *mut Stream, data: *mut u8, len: usize) -> usize {
 }
 
 /// @relation(SRS-BUF-002)
+/// @relation(SRS-BUF-006)
 fn wake_stream(k: &mut Kernel, task: *mut Task) {
     if task.is_null() {
         return;
@@ -610,6 +611,7 @@ fn stream_need(stream: *mut Stream, len: usize) -> usize {
 /// @relation(SRS-BUF-002)
 /// @relation(SRS-BUF-003)
 /// @relation(SRS-BUF-004)
+/// @relation(SRS-BUF-006)
 ///
 /// Store what fits and wake the waiting reader.
 fn stream_put(k: &mut Kernel, stream: *mut Stream, data: *const u8, len: usize) -> usize {
@@ -636,6 +638,7 @@ fn stream_put(k: &mut Kernel, stream: *mut Stream, data: *const u8, len: usize) 
 
 /// @relation(SRS-BUF-002)
 /// @relation(SRS-BUF-004)
+/// @relation(SRS-BUF-006)
 ///
 /// Remove what is stored, up to `len` bytes, and wake the waiting writer.
 fn stream_take(k: &mut Kernel, stream: *mut Stream, data: *mut u8, len: usize) -> usize {
@@ -1921,7 +1924,7 @@ pub extern "C" fn xStreamBufferSend(
     }
 }
 
-/// @relation(SRS-BUF-002)
+/// @relation(SRS-BUF-006)
 ///
 /// Send to a stream buffer from interrupt context. This does not block.
 ///
@@ -1944,15 +1947,11 @@ pub extern "C" fn xStreamBufferSendFromISR(
         if !k.in_isr {
             k.asserts_fire();
         }
-        let mut call = StreamCall {
-            resumed: false,
-            wake: None,
-        };
-        let (step, wrote) = stream_send_step(k, stream.cast(), data, len, 0, &mut call);
-        let wrote = match step {
-            super::queue::Step::Done(_) => wrote,
-            super::queue::Step::Blocked => 0,
-        };
+        let stream = stream.cast::<Stream>();
+        if stream.is_null() || unsafe { !(*stream).live } || data.is_null() {
+            return (0, false);
+        }
+        let wrote = stream_put(k, stream, data.cast(), len);
         (wrote, k.yield_pending)
     });
     if !woken.is_null() && higher {
@@ -2003,7 +2002,7 @@ pub extern "C" fn xStreamBufferReceive(
     }
 }
 
-/// @relation(SRS-BUF-003)
+/// @relation(SRS-BUF-006)
 ///
 /// Receive from a stream buffer from interrupt context. This does not block.
 ///
@@ -2026,15 +2025,11 @@ pub extern "C" fn xStreamBufferReceiveFromISR(
         if !k.in_isr {
             k.asserts_fire();
         }
-        let mut call = StreamCall {
-            resumed: false,
-            wake: None,
-        };
-        let (step, got) = stream_recv_step(k, stream.cast(), data, len, 0, &mut call);
-        let got = match step {
-            super::queue::Step::Done(_) => got,
-            super::queue::Step::Blocked => 0,
-        };
+        let stream = stream.cast::<Stream>();
+        if stream.is_null() || unsafe { !(*stream).live } {
+            return (0, false);
+        }
+        let got = stream_take(k, stream, data.cast(), len);
         (got, k.yield_pending)
     });
     if !woken.is_null() && higher {
