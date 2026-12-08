@@ -290,6 +290,7 @@ fn notify_apply(task: *mut Task, index: usize, action: eNotifyAction, value: u32
     unsafe {
         let pending = (*task).notify_state[index] == NOTIFY_PENDING;
         match action {
+            // @relation(LLR-NTF-002-01)
             eNotifyAction::eNoAction => {}
             eNotifyAction::eSetBits => (*task).notify_value[index] |= value,
             eNotifyAction::eIncrement => {
