@@ -477,3 +477,65 @@ fn std_tmr_003_03_reset_a_timer() {
     // A null handle is not queued.
     assert_eq!(code(4), oxide_rtos::pdFAIL);
 }
+
+const TMR_003_04_FIRST_PERIOD: TickType_t = 4;
+const TMR_003_04_NEW_PERIOD: TickType_t = 8;
+const TMR_003_04_ISR_PERIOD: TickType_t = 2;
+
+extern "C" fn tmr_003_04_app(_arg: *mut c_void) {
+    // Step 1: start the timer at 4 ticks.
+    NOTES[0].store(xTaskGetTickCount(), SEQ);
+    CODES[0].store(xTimerStart(timer(0), 0), SEQ);
+    vTaskDelay(TMR_003_04_FIRST_PERIOD + 1);
+    NOTES[1].store(edges(0), SEQ);
+    // Step 2: change the period to 8 ticks and capture three callbacks in all.
+    NOTES[2].store(xTaskGetTickCount(), SEQ);
+    CODES[1].store(oxide_rtos::xTimerChangePeriod(timer(0), TMR_003_04_NEW_PERIOD, 0), SEQ);
+    vTaskDelay(2 * TMR_003_04_NEW_PERIOD + 1);
+    NOTES[3].store(edges(0), SEQ);
+    // Interrupt Context is an applicable state: change the period from an interrupt.
+    let mut woken: BaseType_t = pdFALSE;
+    vPortSimulateInterruptEnter();
+    CODES[2].store(
+        oxide_rtos::xTimerChangePeriodFromISR(timer(0), TMR_003_04_ISR_PERIOD, &mut woken),
+        SEQ,
+    );
+    vPortSimulateInterruptExit();
+    NOTES[4].store(xTaskGetTickCount(), SEQ);
+    vTaskDelay(2 * TMR_003_04_ISR_PERIOD + 1);
+    NOTES[5].store(edges(0), SEQ);
+    // Abnormal input: a null handle.
+    CODES[3].store(
+        oxide_rtos::xTimerChangePeriod(ptr::null_mut(), TMR_003_04_NEW_PERIOD, 0),
+        SEQ,
+    );
+    vTaskEndScheduler();
+}
+
+/// STD-TMR-003-04: Change timer period
+/// @relation(LLR-TMR-003-04)
+#[test]
+fn std_tmr_003_04_change_timer_period() {
+    let _guard = test_lock();
+    clear_records();
+    create(0, TMR_003_04_FIRST_PERIOD, pdTRUE);
+    spawn(Some(tmr_003_04_app), c"app", 1);
+    vTaskStartScheduler();
+
+    // The timer ran at 4 ticks before the change.
+    assert_eq!(code(0), pdPASS);
+    assert_eq!(note(1), 1);
+    assert_eq!(edge_tick(0, 0), note(0) + TMR_003_04_FIRST_PERIOD);
+    // The change returned pdPASS. Three callbacks were captured and the later spacing is 8 ticks.
+    assert_eq!(code(1), pdPASS);
+    assert_eq!(note(3), 3);
+    assert_eq!(edge_tick(0, 1), note(2) + TMR_003_04_NEW_PERIOD);
+    assert_eq!(edge_tick(0, 2) - edge_tick(0, 1), TMR_003_04_NEW_PERIOD);
+    // The same holds for the change from an interrupt.
+    assert_eq!(code(2), pdPASS);
+    assert_eq!(note(5), 5);
+    assert_eq!(edge_tick(0, 3), note(4) + TMR_003_04_ISR_PERIOD);
+    assert_eq!(edge_tick(0, 4) - edge_tick(0, 3), TMR_003_04_ISR_PERIOD);
+    // A null handle is not queued.
+    assert_eq!(code(3), oxide_rtos::pdFAIL);
+}

@@ -30,7 +30,7 @@ pub const tmrCOMMAND_START: BaseType_t = 1;
 pub const tmrCOMMAND_RESET: BaseType_t = 2;
 /// @relation(LLR-TMR-003-02)
 pub const tmrCOMMAND_STOP: BaseType_t = 3;
-/// @relation(SRS-TMR-003)
+/// @relation(LLR-TMR-003-04)
 pub const tmrCOMMAND_CHANGE_PERIOD: BaseType_t = 4;
 /// @relation(SRS-TMR-003)
 pub const tmrCOMMAND_DELETE: BaseType_t = 5;
@@ -40,7 +40,7 @@ pub const tmrCOMMAND_START_FROM_ISR: BaseType_t = 6;
 pub const tmrCOMMAND_RESET_FROM_ISR: BaseType_t = 7;
 /// @relation(LLR-TMR-003-02)
 pub const tmrCOMMAND_STOP_FROM_ISR: BaseType_t = 8;
-/// @relation(SRS-TMR-003)
+/// @relation(LLR-TMR-003-04)
 pub const tmrCOMMAND_CHANGE_PERIOD_FROM_ISR: BaseType_t = 9;
 
 #[repr(C, align(16))]
@@ -89,6 +89,7 @@ pub(super) struct Timer {
 /// @relation(LLR-TMR-003-01)
 /// @relation(LLR-TMR-003-02)
 /// @relation(LLR-TMR-003-03)
+/// @relation(LLR-TMR-003-04)
 #[repr(C)]
 pub(super) struct TimerCmd {
     kind: u32,
@@ -816,12 +817,14 @@ impl Kernel {
 /// @relation(LLR-TMR-003-01)
 /// @relation(LLR-TMR-003-02)
 /// @relation(LLR-TMR-003-03)
+/// @relation(LLR-TMR-003-04)
 fn timer_from_handle(handle: TimerHandle_t) -> *mut Timer {
     handle.cast()
 }
 
 /// @relation(LLR-TMR-003-01)
 /// @relation(LLR-TMR-003-03)
+/// @relation(LLR-TMR-003-04)
 fn arm(k: &mut Kernel, timer: *mut Timer, period: u32) {
     unsafe {
         if !(*timer).live {
@@ -839,6 +842,7 @@ fn arm(k: &mut Kernel, timer: *mut Timer, period: u32) {
 /// @relation(LLR-TMR-003-01)
 /// @relation(LLR-TMR-003-02)
 /// @relation(LLR-TMR-003-03)
+/// @relation(LLR-TMR-003-04)
 fn apply_cmd(k: &mut Kernel, cmd: &TimerCmd) -> Option<Fire> {
     let timer = cmd.timer;
     match cmd.kind as BaseType_t {
@@ -2050,6 +2054,7 @@ pub extern "C" fn xTimerCreateStatic(
 /// @relation(LLR-TMR-003-01)
 /// @relation(LLR-TMR-003-02)
 /// @relation(LLR-TMR-003-03)
+/// @relation(LLR-TMR-003-04)
 ///
 /// Queue a command to the timer service task.
 ///
@@ -2205,7 +2210,7 @@ pub extern "C" fn xTimerResetFromISR(timer: TimerHandle_t, woken: *mut BaseType_
     xTimerGenericCommand(timer, tmrCOMMAND_RESET_FROM_ISR, 0, woken, 0)
 }
 
-/// @relation(SRS-TMR-004)
+/// @relation(LLR-TMR-003-04)
 ///
 /// Queue a period change. The value is the new period in ticks.
 ///
@@ -2219,6 +2224,26 @@ pub extern "C" fn xTimerResetFromISR(timer: TimerHandle_t, woken: *mut BaseType_
 #[no_mangle]
 pub extern "C" fn xTimerChangePeriod(timer: TimerHandle_t, period: TickType_t, wait: TickType_t) -> BaseType_t {
     xTimerGenericCommand(timer, tmrCOMMAND_CHANGE_PERIOD, period, ptr::null_mut(), wait)
+}
+
+/// @relation(LLR-TMR-003-04)
+///
+/// Queue a period change from an interrupt. The call does not block.
+///
+/// # Examples
+///
+/// ```
+/// let mut woken = oxide_rtos::pdFALSE;
+/// let code = oxide_rtos::xTimerChangePeriodFromISR(core::ptr::null_mut(), 8, &mut woken);
+/// assert_eq!(code, oxide_rtos::pdFAIL);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTimerChangePeriodFromISR(
+    timer: TimerHandle_t,
+    period: TickType_t,
+    woken: *mut BaseType_t,
+) -> BaseType_t {
+    xTimerGenericCommand(timer, tmrCOMMAND_CHANGE_PERIOD_FROM_ISR, period, woken, 0)
 }
 
 /// @relation(SRS-TMR-004)

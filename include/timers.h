@@ -32,6 +32,8 @@ BaseType_t xTimerReset(TimerHandle_t xTimer, TickType_t xTicksToWait);
 /* @relation(LLR-TMR-003-03) */
 BaseType_t xTimerResetFromISR(TimerHandle_t xTimer, BaseType_t *pxHigherPriorityTaskWoken);
 BaseType_t xTimerChangePeriod(TimerHandle_t xTimer, TickType_t xNewPeriod, TickType_t xTicksToWait);
+/* @relation(LLR-TMR-003-04) */
+BaseType_t xTimerChangePeriodFromISR(TimerHandle_t xTimer, TickType_t xNewPeriod, BaseType_t *pxHigherPriorityTaskWoken);
 BaseType_t xTimerDelete(TimerHandle_t xTimer, TickType_t xTicksToWait);
 BaseType_t xTimerPendFunctionCall(PendedFunction_t xFunctionToPend, void *pvParameter1, uint32_t ulParameter2, TickType_t xTicksToWait);
 BaseType_t xTimerIsTimerActive(TimerHandle_t xTimer);
