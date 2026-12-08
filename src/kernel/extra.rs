@@ -10,8 +10,10 @@ use core::ptr;
 
 const MAX_PRIO: usize = configMAX_PRIORITIES;
 /// @relation(SRS-NTF-003)
+/// @relation(SRS-NTF-004)
 const NOTIFY_IDLE: u8 = 0;
 /// @relation(SRS-NTF-003)
+/// @relation(SRS-NTF-004)
 const NOTIFY_WAITING: u8 = 1;
 /// @relation(LLR-NTF-002-01)
 /// @relation(LLR-NTF-002-04)
@@ -319,6 +321,7 @@ fn notify_apply(task: *mut Task, index: usize, action: eNotifyAction, value: u32
 /// @relation(LLR-NTF-002-04)
 /// @relation(LLR-NTF-002-05)
 /// @relation(SRS-NTF-003)
+/// @relation(SRS-NTF-004)
 fn notify_step(k: &mut Kernel, task: *mut Task, index: usize, action: eNotifyAction, value: u32) -> super::queue::Step {
     use super::queue::Step;
     if task.is_null() || unsafe { !(*task).live } {
@@ -337,6 +340,7 @@ fn notify_step(k: &mut Kernel, task: *mut Task, index: usize, action: eNotifyAct
 }
 
 /// @relation(SRS-NTF-003)
+/// @relation(SRS-NTF-004)
 fn notify_wait_step(
     k: &mut Kernel,
     index: usize,
@@ -392,7 +396,13 @@ fn notify_wait_step(
                 (*task).notify_state[index] = NOTIFY_IDLE;
                 return (Step::Done(if received { pdPASS } else { pdFAIL }), value);
             }
-            return (Step::Done(0), value);
+            if clear_count {
+                (*task).notify_value[index] = 0;
+            } else if value > 0 {
+                (*task).notify_value[index] = value - 1;
+            }
+            (*task).notify_state[index] = NOTIFY_IDLE;
+            return (Step::Done(value as BaseType_t), value);
         }
         let pending = (*task).notify_state[index] == NOTIFY_PENDING;
         let ready = if take {
@@ -425,6 +435,11 @@ fn notify_wait_step(
         if !take && !out.is_null() {
             unsafe {
                 *out = (*task).notify_value[index];
+            }
+        }
+        if take {
+            unsafe {
+                (*task).notify_state[index] = NOTIFY_IDLE;
             }
         }
         return (Step::Done(if take { 0 } else { pdFAIL }), 0);
@@ -1380,6 +1395,8 @@ pub extern "C" fn ulTaskNotifyTake(clear: BaseType_t, wait: TickType_t) -> u32 {
 #[no_mangle]
 pub extern "C" fn ulTaskGenericNotifyTake(index: UBaseType_t, clear: BaseType_t, wait: TickType_t) -> u32 {
     let Some(index) = notify_index(index) else {
+        super::run::pend_assert();
+        super::run::flush_assert();
         return 0;
     };
     loop {
@@ -1395,6 +1412,21 @@ pub extern "C" fn ulTaskGenericNotifyTake(index: UBaseType_t, clear: BaseType_t,
             super::queue::Step::Blocked => super::run::reschedule(),
         }
     }
+}
+
+/// @relation(SRS-NTF-004)
+///
+/// Take from one entry of the notification array. This is the indexed name of
+/// [`ulTaskNotifyTake`](ulTaskNotifyTake).
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::ulTaskNotifyTakeIndexed(0, 1, 0), 0);
+/// ```
+#[no_mangle]
+pub extern "C" fn ulTaskNotifyTakeIndexed(index: UBaseType_t, clear: BaseType_t, wait: TickType_t) -> u32 {
+    ulTaskGenericNotifyTake(index, clear, wait)
 }
 
 /// @relation(SRS-NTF-005)

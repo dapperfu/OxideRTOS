@@ -383,3 +383,97 @@ fn std_ntf_003_wait_for_notification() {
     assert_eq!(got(14), pdFALSE as u32, "an index past the array does not succeed");
     assert_eq!(got(15), 1, "an index past the array runs the assertion hook once");
 }
+
+extern "C" fn take_app(_arg: *mut c_void) {
+    let me = xTaskGetCurrentTaskHandle();
+    WAITER.store(me, Ordering::SeqCst);
+    preset(0);
+    // Step 1: store 3 and take with the clear argument true.
+    for _ in 0..3 {
+        let _ = xTaskNotifyGive(me);
+    }
+    put(0, ulTaskNotifyTake(pdTRUE, 0));
+    put(1, value_of(me));
+    // Step 2: store 3 and take with the clear argument false, twice.
+    for _ in 0..3 {
+        let _ = xTaskNotifyGive(me);
+    }
+    put(2, ulTaskNotifyTake(pdFALSE, 0));
+    put(3, value_of(me));
+    put(4, ulTaskNotifyTake(pdFALSE, 0));
+    put(5, value_of(me));
+    let _ = ulTaskNotifyTake(pdTRUE, 0);
+    // Step 3: take from zero with a timeout of 4 ticks.
+    put(6, value_of(me));
+    let start = xTaskGetTickCount();
+    put(7, ulTaskNotifyTake(pdTRUE, 4));
+    put(8, xTaskGetTickCount().wrapping_sub(start));
+    // A take from zero waits until another task makes the value non-zero.
+    spawn(Some(take_giver), c"ntf-004-give", 1, core::ptr::null_mut());
+    put(9, next_place());
+    put(10, ulTaskNotifyTakeIndexed(0, pdFALSE, portMAX_DELAY));
+    put(11, next_place());
+    put(12, value_of(me));
+    // A zero timeout from zero returns zero at once.
+    let start = xTaskGetTickCount();
+    put(13, ulTaskNotifyTake(pdFALSE, 0));
+    put(14, xTaskGetTickCount().wrapping_sub(start));
+    // The reference leaves no notification pending after a take.
+    let _ = xTaskNotify(me, 0, eNotifyAction::eNoAction);
+    put(15, ulTaskNotifyTake(pdTRUE, 0));
+    put(16, xTaskNotifyWait(0, 0, core::ptr::null_mut(), 0) as u32);
+    // An index past the array runs the assertion hook.
+    let before = asserts();
+    put(17, ulTaskNotifyTakeIndexed(PAST, pdTRUE, 0));
+    put(18, asserts().wrapping_sub(before));
+    vTaskEndScheduler();
+}
+
+extern "C" fn take_giver(_arg: *mut c_void) {
+    let taker = WAITER.load(Ordering::SeqCst) as TaskHandle_t;
+    put(19, next_place());
+    put(20, eTaskGetState(taker) as u32);
+    // The taker has the higher priority, so it runs on from here and ends the scheduler.
+    let _ = xTaskNotifyGive(taker);
+}
+
+/// STD-NTF-004: Notification take
+/// @relation(SRS-NTF-004)
+#[test]
+fn std_ntf_004_notification_take() {
+    let _guard = test_lock();
+    clear_record();
+    ORDER.store(0, Ordering::SeqCst);
+    spawn(Some(take_app), c"ntf-004-take", 2, core::ptr::null_mut());
+    vTaskStartScheduler();
+    // Step 1.
+    assert_eq!(got(0), 3, "the true argument returns the value");
+    assert_eq!(got(1), 0, "the true argument leaves zero");
+    // Step 2.
+    assert_eq!(got(2), 3, "the false argument returns the value");
+    assert_eq!(got(3), 2, "the false argument decrements the value");
+    assert_eq!(got(4), 2);
+    assert_eq!(got(5), 1, "the false argument decrements the value again");
+    // Step 3.
+    assert_eq!(got(6), 0, "the value is zero before the timed take");
+    assert_eq!(got(7), 0, "the timeout returns zero");
+    assert_eq!(got(8), 4, "the timeout lasts 4 ticks");
+    // Blocking take.
+    assert_eq!(got(9), 1, "the taker calls the take first");
+    assert_eq!(got(19), 2, "the giver runs while the taker is in the take");
+    assert_eq!(
+        got(20),
+        eTaskState::eBlocked as u32,
+        "the taker is blocked while the value is zero"
+    );
+    assert_eq!(got(11), 3, "the taker returns when the value is non-zero");
+    assert_eq!(got(10), 1, "the take returns the value");
+    assert_eq!(got(12), 0, "the false argument decrements the value to zero");
+    // Boundary and abnormal inputs.
+    assert_eq!(got(13), 0, "a zero timeout from zero returns zero");
+    assert_eq!(got(14), 0, "a zero timeout does not block");
+    assert_eq!(got(15), 0);
+    assert_eq!(got(16), pdFALSE as u32, "no notification is pending after a take");
+    assert_eq!(got(17), 0, "an index past the array returns zero");
+    assert_eq!(got(18), 1, "an index past the array runs the assertion hook once");
+}

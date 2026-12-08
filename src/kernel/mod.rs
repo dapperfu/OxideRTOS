@@ -232,6 +232,7 @@ struct Task {
     pub indefinite: bool,
     pub on_event: bool,
     /// @relation(SRS-NTF-003)
+    /// @relation(SRS-NTF-004)
     pub waiting_notify: bool,
     pub timed_out: bool,
     pub event_ok: bool,
@@ -256,6 +257,7 @@ struct Task {
     /// @relation(SRS-NTF-001)
     pub notify_state: [u8; config::configTASK_NOTIFICATION_ARRAY_ENTRIES],
     /// @relation(SRS-NTF-003)
+    /// @relation(SRS-NTF-004)
     pub notify_wait: u8,
     pub event_wait: u32,
     pub event_all: bool,
