@@ -246,7 +246,37 @@ fn wake_matching(k: &mut Kernel, group: *mut EventGroup) {
     }
 }
 
+/// @relation(SRS-EVT-004)
+fn event_sync_step(
+    k: &mut Kernel,
+    group: *mut EventGroup,
+    set: u32,
+    bits: u32,
+    wait: TickType_t,
+    resumed: bool,
+) -> (super::queue::Step, EventBits_t) {
+    use super::queue::Step;
+    if !resumed {
+        if group.is_null() || unsafe { !(*group).live } {
+            return (Step::Done(pdFAIL), 0);
+        }
+        let set = set & app_bits();
+        let bits = bits & app_bits();
+        unsafe {
+            let joined = (*group).bits | set;
+            (*group).bits = joined;
+            wake_matching(k, group);
+            if matched(joined, bits, true) {
+                (*group).bits &= !bits;
+                return (Step::Done(pdPASS), joined);
+            }
+        }
+    }
+    event_wait_step(k, group, bits, true, true, wait, resumed)
+}
+
 /// @relation(SRS-EVT-002)
+/// @relation(SRS-EVT-004)
 fn event_wait_step(
     k: &mut Kernel,
     group: *mut EventGroup,
@@ -1203,10 +1233,21 @@ pub extern "C" fn xEventGroupSync(
     bits: EventBits_t,
     wait: TickType_t,
 ) -> EventBits_t {
-    if set != 0 {
-        let _ = xEventGroupSetBits(group, set);
+    let mut resumed = false;
+    loop {
+        let (step, value) = super::run::with_kernel(|k| event_sync_step(k, group.cast(), set, bits, wait, resumed));
+        super::run::flush_assert();
+        match step {
+            super::queue::Step::Done(_) => {
+                super::run::reschedule();
+                return value;
+            }
+            super::queue::Step::Blocked => {
+                super::run::reschedule();
+                resumed = true;
+            }
+        }
     }
-    xEventGroupWaitBits(group, bits, pdTRUE, pdTRUE, wait)
 }
 
 /// @relation(SRS-EVT-001)

@@ -10,9 +10,9 @@ use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
     pdFALSE, pdPASS, pdTRUE, portMAX_DELAY, pvPortMalloc, test_lock, vPortSimulateInterruptEnter,
     vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xEventGroupClearBits,
-    xEventGroupCreate, xEventGroupCreateStatic, xEventGroupSetBits, xEventGroupSetBitsFromISR, xEventGroupWaitBits,
-    xPortGetFreeHeapSize, xTaskCreate, xTaskGetTickCount, BaseType_t, EventGroupHandle_t, StaticEventGroup_t,
-    TaskFunction_t, TaskHandle_t, MALLOC_FAIL_HITS,
+    xEventGroupCreate, xEventGroupCreateStatic, xEventGroupSetBits, xEventGroupSetBitsFromISR, xEventGroupSync,
+    xEventGroupWaitBits, xPortGetFreeHeapSize, xTaskCreate, xTaskGetTickCount, BaseType_t, EventGroupHandle_t,
+    StaticEventGroup_t, TaskFunction_t, TaskHandle_t, MALLOC_FAIL_HITS,
 };
 
 /// Recorded values. These stand in for the pins and the stored returns of the bench cases.
@@ -348,4 +348,57 @@ fn std_evt_003_set_wakes_every_waiter_whose_condition_is_met() {
     assert_eq!(get(5), 4, "a waiter whose condition was not met was woken by the set");
     assert_eq!(get(4), 0x2, "the unmet waiter did not time out with the bits then set");
     assert_eq!(get(9), 0xA, "set with no waiter did not return the group value");
+}
+
+extern "C" fn evt004_first(_arg: *mut c_void) {
+    put(0, xEventGroupSync(group(), 0x1, 0x3, portMAX_DELAY));
+    put(1, 1);
+}
+
+extern "C" fn evt004_second(_arg: *mut c_void) {
+    // Step 1: the first caller is still inside its sync.
+    put(2, get(1));
+    put(3, xEventGroupClearBits(group(), 0));
+    // Step 2: the second call completes the rendezvous for both callers.
+    put(4, xEventGroupSync(group(), 0x2, 0x3, portMAX_DELAY));
+    put(5, get(1));
+    put(6, xEventGroupClearBits(group(), 0));
+    // Step 3: a call made when the bits are already set does not wait.
+    xEventGroupSetBits(group(), 0x3);
+    let start = xTaskGetTickCount();
+    put(7, xEventGroupSync(group(), 0, 0x3, 5));
+    put(8, xTaskGetTickCount().wrapping_sub(start));
+    put(9, xEventGroupClearBits(group(), 0));
+    // A call that never meets its rendezvous waits for the supplied tick count.
+    let start = xTaskGetTickCount();
+    put(10, xEventGroupSync(group(), 0x1, 0x3, 4));
+    put(11, xTaskGetTickCount().wrapping_sub(start));
+    vTaskEndScheduler();
+}
+
+/// STD-EVT-004: Event rendezvous
+/// @relation(SRS-EVT-004)
+#[test]
+fn std_evt_004_sync_waits_for_both_callers() {
+    let _guard = test_lock();
+    clear_records();
+    new_group();
+    spawn(Some(evt004_first), c"first", 2);
+    spawn(Some(evt004_second), c"second", 1);
+    vTaskStartScheduler();
+    assert_eq!(
+        get(2),
+        0,
+        "first caller finished its sync before the second caller called"
+    );
+    assert_eq!(get(3), 0x1, "first caller's bit was not set while it waited");
+    assert_eq!(get(5), 1, "first caller did not finish when the second caller called");
+    assert_eq!(get(0) & 0x3, 0x3, "first caller did not return every rendezvous bit");
+    assert_eq!(get(4) & 0x3, 0x3, "second caller did not return every rendezvous bit");
+    assert_eq!(get(6), 0, "rendezvous bits were not cleared after the rendezvous");
+    assert_eq!(get(7) & 0x3, 0x3, "already-set call did not return the rendezvous bits");
+    assert_eq!(get(8), 0, "already-set call waited");
+    assert_eq!(get(9), 0);
+    assert_eq!(get(10), 0x1, "timed-out sync did not return the bits then set");
+    assert_eq!(get(11), 4, "unmet sync did not wait for the supplied tick count");
 }
