@@ -135,6 +135,7 @@ pub extern "C" fn xQueueGenericSend(
 }
 
 /// @relation(SRS-QUEUE-003)
+/// @relation(LLR-QUEUE-003-01)
 ///
 /// Copy an item to the back of a queue.
 ///
@@ -147,6 +148,22 @@ pub extern "C" fn xQueueGenericSend(
 /// ```
 #[no_mangle]
 pub extern "C" fn xQueueSend(queue: QueueHandle_t, item: *const c_void, wait: TickType_t) -> BaseType_t {
+    xQueueGenericSend(queue, item, wait, queueSEND_TO_BACK)
+}
+
+/// @relation(LLR-QUEUE-003-01)
+///
+/// Copy an item to the back of a queue, as [`xQueueSend`] does.
+///
+/// # Examples
+///
+/// ```
+/// let queue = oxide_rtos::xQueueCreate(1, 4);
+/// let item = 1u32;
+/// assert_eq!(oxide_rtos::xQueueSendToBack(queue, &item as *const _ as *const _, 0), oxide_rtos::pdPASS);
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueSendToBack(queue: QueueHandle_t, item: *const c_void, wait: TickType_t) -> BaseType_t {
     xQueueGenericSend(queue, item, wait, queueSEND_TO_BACK)
 }
 
