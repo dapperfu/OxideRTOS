@@ -438,6 +438,7 @@ impl Kernel {
         }
     }
 
+    /// @relation(LLR-KRN-006-05)
     fn raise_assert(&mut self) {
         pend_assert();
     }

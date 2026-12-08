@@ -24,6 +24,7 @@ unsafe impl Sync for Slot {}
 
 static KERNEL: Slot = Slot(UnsafeCell::new(Kernel::empty()));
 static READY: AtomicBool = AtomicBool::new(false);
+/// @relation(LLR-KRN-006-05)
 static PENDING_ASSERT: AtomicBool = AtomicBool::new(false);
 /// @relation(LLR-KRN-006-01)
 static OVERFLOW: AtomicPtr<Task> = AtomicPtr::new(ptr::null_mut());
@@ -45,12 +46,14 @@ pub(super) fn with_kernel<R>(body: impl FnOnce(&mut Kernel) -> R) -> R {
     }
 }
 
+/// @relation(LLR-KRN-006-05)
 pub(super) fn pend_assert() {
     PENDING_ASSERT.store(true, Ordering::SeqCst);
 }
 
+/// @relation(LLR-KRN-006-05)
 pub(super) fn flush_assert() {
-    if PENDING_ASSERT.swap(false, Ordering::SeqCst) {
+    if PENDING_ASSERT.swap(false, Ordering::SeqCst) && with_kernel(|kernel| kernel.asserts) {
         call_assert_hook();
     }
 }
@@ -1415,10 +1418,12 @@ fn call_malloc_hook() {
 }
 
 #[cfg(feature = "default-hooks")]
+/// @relation(LLR-KRN-006-05)
 fn call_assert_hook() {
     crate::hooks::vApplicationAssertHook();
 }
 #[cfg(not(feature = "default-hooks"))]
+/// @relation(LLR-KRN-006-05)
 fn call_assert_hook() {
     unsafe { vApplicationAssertHook() }
 }
@@ -1484,6 +1489,7 @@ extern "C" {
     fn vApplicationTickHook();
     /// @relation(LLR-KRN-006-04)
     fn vApplicationMallocFailedHook();
+    /// @relation(LLR-KRN-006-05)
     fn vApplicationAssertHook();
     /// @relation(LLR-KRN-006-01)
     fn vApplicationStackOverflowHook(task: TaskHandle_t, name: *mut c_char);

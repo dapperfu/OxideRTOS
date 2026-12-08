@@ -11,14 +11,14 @@ use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_void, CStr};
 use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
-    configCHECK_FOR_STACK_OVERFLOW, configTOTAL_HEAP_SIZE, configUSE_IDLE_HOOK, configUSE_MALLOC_FAILED_HOOK,
-    configUSE_TICK_HOOK, configUSE_TIMERS, pdFALSE, pdPASS, pdTRUE, pvPortMalloc, set_preemption,
-    taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS, test_lock, uxTaskGetNumberOfTasks, vTaskDelay, vTaskEndScheduler,
-    vTaskEnterCritical, vTaskExitCritical, vTaskResume, vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll,
-    xPortSysTickHandler, xTaskCreate, xTaskCreateStatic, xTaskGetCurrentTaskHandle, xTaskGetIdleTaskHandle,
-    xTaskGetTickCount, xTaskResumeAll, xTimerCreate, xTimerStart, StackType_t, StaticTask_t, TaskHandle_t,
-    TimerHandle_t, UBaseType_t, ASSERT_HITS, IDLE_HITS, IDLE_HOOK_TASK, MALLOC_FAIL_HITS, OVERFLOW_HITS, TICK_HITS,
-    TICK_HOOK_TICK,
+    configCHECK_FOR_STACK_OVERFLOW, configMAX_PRIORITIES, configTOTAL_HEAP_SIZE, configUSE_IDLE_HOOK,
+    configUSE_MALLOC_FAILED_HOOK, configUSE_TICK_HOOK, configUSE_TIMERS, pdFALSE, pdPASS, pdTRUE, pvPortMalloc,
+    set_asserts, set_preemption, taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS, test_lock, uxTaskGetNumberOfTasks,
+    uxTaskPriorityGet, vTaskDelay, vTaskEndScheduler, vTaskEnterCritical, vTaskExitCritical, vTaskResume,
+    vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll, xPortSysTickHandler, xTaskCreate, xTaskCreateStatic,
+    xTaskGetCurrentTaskHandle, xTaskGetIdleTaskHandle, xTaskGetTickCount, xTaskGetTickCountFromISR, xTaskResumeAll,
+    xTimerCreate, xTimerStart, StackType_t, StaticTask_t, TaskHandle_t, TimerHandle_t, UBaseType_t, ASSERT_HITS,
+    IDLE_HITS, IDLE_HOOK_TASK, MALLOC_FAIL_HITS, OVERFLOW_HITS, TICK_HITS, TICK_HOOK_TICK,
 };
 
 const SLOTS: usize = 16;
@@ -577,4 +577,42 @@ fn std_krn_006_04_malloc_failed_hook_zero_size() {
     let hits = malloc_fail_hits();
     assert!(pvPortMalloc(0).is_null());
     assert_eq!(malloc_fail_hits(), hits.wrapping_add(1));
+}
+
+extern "C" fn never_started_task(_arg: *mut c_void) {}
+
+fn assert_hits() -> u32 {
+    ASSERT_HITS.load(Ordering::SeqCst)
+}
+
+/// STD-KRN-006-05: Assertion hook
+/// @relation(LLR-KRN-006-05)
+#[test]
+fn std_krn_006_05_assertion_hook() {
+    let _guard = test_lock();
+    // Boundary: the highest legal priority passes the check, so the hook does not run.
+    let hits = assert_hits();
+    spawn(never_started_task, c"legal", (configMAX_PRIORITIES - 1) as UBaseType_t);
+    assert_eq!(assert_hits(), hits);
+    // Step 1: create the task at a priority equal to configMAX_PRIORITIES.
+    let handle = spawn(never_started_task, c"high", configMAX_PRIORITIES as UBaseType_t);
+    // Step 2: the assertion hook ran for that failed check.
+    assert_eq!(assert_hits(), hits.wrapping_add(1));
+    // The reference then caps the priority at the highest legal value.
+    assert_eq!(uxTaskPriorityGet(handle), (configMAX_PRIORITIES - 1) as UBaseType_t);
+}
+
+/// STD-KRN-006-05: Assertion hook
+/// @relation(LLR-KRN-006-05)
+///
+/// With configASSERT not enabled the same failed check does not call the hook.
+#[test]
+fn std_krn_006_05_assertion_hook_disabled() {
+    let _guard = test_lock();
+    set_asserts(false);
+    let hits = assert_hits();
+    spawn(never_started_task, c"high", configMAX_PRIORITIES as UBaseType_t);
+    // A second failed check: an interrupt-context service called outside an interrupt.
+    let _ = xTaskGetTickCountFromISR();
+    assert_eq!(assert_hits(), hits);
 }
