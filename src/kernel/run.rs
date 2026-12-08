@@ -55,6 +55,7 @@ pub(super) fn flush_assert() {
     }
 }
 
+/// @relation(LLR-KRN-006-04)
 pub(super) fn malloc_failed() {
     if configUSE_MALLOC_FAILED_HOOK != 0 {
         call_malloc_hook();
@@ -1317,6 +1318,7 @@ pub extern "C" fn xPortSysTickHandler() {
 }
 
 /// @relation(SRS-KRN-008)
+/// @relation(LLR-KRN-006-04)
 ///
 /// Allocate memory from the kernel heap. The time does not grow with earlier allocations.
 ///
@@ -1330,7 +1332,7 @@ pub extern "C" fn xPortSysTickHandler() {
 #[no_mangle]
 pub extern "C" fn pvPortMalloc(size: usize) -> *mut c_void {
     let ptr = with_kernel(|kernel| kernel.heap.alloc(size));
-    if ptr.is_null() && size != 0 {
+    if ptr.is_null() {
         malloc_failed();
     }
     ptr
@@ -1402,10 +1404,12 @@ fn call_tick_hook() {
 }
 
 #[cfg(feature = "default-hooks")]
+/// @relation(LLR-KRN-006-04)
 fn call_malloc_hook() {
     crate::hooks::vApplicationMallocFailedHook();
 }
 #[cfg(not(feature = "default-hooks"))]
+/// @relation(LLR-KRN-006-04)
 fn call_malloc_hook() {
     unsafe { vApplicationMallocFailedHook() }
 }
@@ -1478,6 +1482,7 @@ extern "C" {
     fn vApplicationIdleHook();
     /// @relation(LLR-KRN-006-03)
     fn vApplicationTickHook();
+    /// @relation(LLR-KRN-006-04)
     fn vApplicationMallocFailedHook();
     fn vApplicationAssertHook();
     /// @relation(LLR-KRN-006-01)

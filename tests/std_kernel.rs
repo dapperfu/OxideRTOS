@@ -11,12 +11,13 @@ use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_void, CStr};
 use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
-    configCHECK_FOR_STACK_OVERFLOW, configUSE_IDLE_HOOK, configUSE_TICK_HOOK, configUSE_TIMERS, pdFALSE, pdPASS,
-    pdTRUE, set_preemption, taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS, test_lock, uxTaskGetNumberOfTasks,
-    vTaskDelay, vTaskEndScheduler, vTaskEnterCritical, vTaskExitCritical, vTaskResume, vTaskStartScheduler,
-    vTaskSuspend, vTaskSuspendAll, xPortSysTickHandler, xTaskCreate, xTaskCreateStatic, xTaskGetCurrentTaskHandle,
-    xTaskGetIdleTaskHandle, xTaskGetTickCount, xTaskResumeAll, xTimerCreate, xTimerStart, StackType_t, StaticTask_t,
-    TaskHandle_t, TimerHandle_t, UBaseType_t, ASSERT_HITS, IDLE_HITS, IDLE_HOOK_TASK, OVERFLOW_HITS, TICK_HITS,
+    configCHECK_FOR_STACK_OVERFLOW, configTOTAL_HEAP_SIZE, configUSE_IDLE_HOOK, configUSE_MALLOC_FAILED_HOOK,
+    configUSE_TICK_HOOK, configUSE_TIMERS, pdFALSE, pdPASS, pdTRUE, pvPortMalloc, set_preemption,
+    taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS, test_lock, uxTaskGetNumberOfTasks, vTaskDelay, vTaskEndScheduler,
+    vTaskEnterCritical, vTaskExitCritical, vTaskResume, vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll,
+    xPortSysTickHandler, xTaskCreate, xTaskCreateStatic, xTaskGetCurrentTaskHandle, xTaskGetIdleTaskHandle,
+    xTaskGetTickCount, xTaskResumeAll, xTimerCreate, xTimerStart, StackType_t, StaticTask_t, TaskHandle_t,
+    TimerHandle_t, UBaseType_t, ASSERT_HITS, IDLE_HITS, IDLE_HOOK_TASK, MALLOC_FAIL_HITS, OVERFLOW_HITS, TICK_HITS,
     TICK_HOOK_TICK,
 };
 
@@ -530,4 +531,50 @@ fn std_krn_006_03_tick_hook() {
     assert_eq!(recorded(TICK_EDGES - 1), recorded(TICK_EDGES + 2));
     // The hook ran from tick processing: its interrupt-context service call was legal.
     assert_eq!(recorded(TICK_EDGES + 1), 0);
+}
+
+fn malloc_fail_hits() -> u32 {
+    MALLOC_FAIL_HITS.load(Ordering::SeqCst)
+}
+
+/// STD-KRN-006-04: Malloc-failed hook
+/// @relation(LLR-KRN-006-04)
+#[test]
+fn std_krn_006_04_malloc_failed_hook() {
+    let _guard = test_lock();
+    assert_eq!(configUSE_MALLOC_FAILED_HOOK, 1);
+    let hits = malloc_fail_hits();
+    // Step 1: allocate until pvPortMalloc returns null.
+    let mut successes = 0;
+    let mut exhausted = false;
+    for _ in 0..=configTOTAL_HEAP_SIZE {
+        let block = pvPortMalloc(1024);
+        if block.is_null() {
+            exhausted = true;
+            break;
+        }
+        successes += 1;
+        // The hook does not run on a success.
+        assert_eq!(malloc_fail_hits(), hits);
+    }
+    assert!(exhausted);
+    assert_ne!(successes, 0);
+    // Step 2: the hook ran on the failing allocation.
+    assert_eq!(malloc_fail_hits(), hits.wrapping_add(1));
+    // The next pvPortMalloc on the exhausted heap runs the hook again.
+    assert!(pvPortMalloc(1024).is_null());
+    assert_eq!(malloc_fail_hits(), hits.wrapping_add(2));
+}
+
+/// STD-KRN-006-04: Malloc-failed hook
+/// @relation(LLR-KRN-006-04)
+///
+/// Boundary input: a request for 0 bytes returns null, and the reference runs the hook for
+/// every null return.
+#[test]
+fn std_krn_006_04_malloc_failed_hook_zero_size() {
+    let _guard = test_lock();
+    let hits = malloc_fail_hits();
+    assert!(pvPortMalloc(0).is_null());
+    assert_eq!(malloc_fail_hits(), hits.wrapping_add(1));
 }
