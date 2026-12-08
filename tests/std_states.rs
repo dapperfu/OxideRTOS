@@ -10,10 +10,10 @@ use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
     errQUEUE_EMPTY, errQUEUE_FULL, omit_idle_task_memory, pdFALSE, pdPASS, pdTRUE, portMAX_DELAY,
     taskSCHEDULER_NOT_STARTED, taskSCHEDULER_RUNNING, taskSCHEDULER_SUSPENDED, test_lock, vPortSimulateInterruptEnter,
-    vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, vTaskSuspendAll, xQueueCreate,
-    xQueueReceive, xSemaphoreCreateBinary, xSemaphoreGiveFromISR, xSemaphoreTake, xTaskCreateStatic,
-    xTaskGetSchedulerState, xTaskGetTickCount, xTaskResumeAll, QueueHandle_t, SemaphoreHandle_t, StackType_t,
-    StaticTask_t, ASSERT_HITS,
+    vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, vTaskSuspendAll,
+    xPortSysTickHandler, xQueueCreate, xQueueReceive, xSemaphoreCreateBinary, xSemaphoreGive, xSemaphoreGiveFromISR,
+    xSemaphoreTake, xTaskCreateStatic, xTaskGetSchedulerState, xTaskGetTickCount, xTaskResumeAll, QueueHandle_t,
+    SemaphoreHandle_t, StackType_t, StaticTask_t, ASSERT_HITS,
 };
 
 const STACK_WORDS: u32 = 2048;
@@ -451,4 +451,125 @@ fn std_state_004_from_isr_give_outside_an_interrupt_is_not_accepted() {
     assert_eq!(GIVE_CODE.load(Ordering::SeqCst), errQUEUE_FULL);
     assert_eq!(WOKEN.load(Ordering::SeqCst), pdFALSE);
     assert_eq!(CODE.load(Ordering::SeqCst), pdFALSE);
+}
+
+static PIN_AT_STIMULUS: AtomicBool = AtomicBool::new(true);
+static PIN_AFTER_INNER_RESUME: AtomicBool = AtomicBool::new(true);
+static PIN_AFTER_RESUME: AtomicBool = AtomicBool::new(false);
+
+fn reset_suspend_records() {
+    reset_isr_records();
+    PIN_AT_STIMULUS.store(true, Ordering::SeqCst);
+    PIN_AFTER_INNER_RESUME.store(true, Ordering::SeqCst);
+    PIN_AFTER_RESUME.store(false, Ordering::SeqCst);
+}
+
+fn record_resume() {
+    PIN_AT_STIMULUS.store(WAITER_PIN.load(Ordering::SeqCst), Ordering::SeqCst);
+    xTaskResumeAll();
+    PIN_AFTER_RESUME.store(WAITER_PIN.load(Ordering::SeqCst), Ordering::SeqCst);
+    REACHED_END.store(true, Ordering::SeqCst);
+}
+
+/// Low-priority task that holds the scheduler suspended across the give.
+extern "C" fn give_while_suspended_task(_arg: *mut c_void) {
+    vTaskSuspendAll();
+    GIVE_CODE.store(xSemaphoreGive(SEM.load(Ordering::SeqCst)), Ordering::SeqCst);
+    record_resume();
+    vTaskEndScheduler();
+}
+
+extern "C" fn give_while_suspended_twice_task(_arg: *mut c_void) {
+    vTaskSuspendAll();
+    vTaskSuspendAll();
+    GIVE_CODE.store(xSemaphoreGive(SEM.load(Ordering::SeqCst)), Ordering::SeqCst);
+    xTaskResumeAll();
+    PIN_AFTER_INNER_RESUME.store(WAITER_PIN.load(Ordering::SeqCst), Ordering::SeqCst);
+    record_resume();
+    vTaskEndScheduler();
+}
+
+extern "C" fn interrupt_give_while_suspended_task(_arg: *mut c_void) {
+    vTaskSuspendAll();
+    gpio_interrupt(give_from_isr);
+    record_resume();
+    vTaskEndScheduler();
+}
+
+/// Higher-priority task that becomes ready when its 2-tick delay ends.
+extern "C" fn delayed_high_task(_arg: *mut c_void) {
+    vTaskDelay(2);
+    WAITER_PIN.store(true, Ordering::SeqCst);
+}
+
+extern "C" fn ticks_while_suspended_task(_arg: *mut c_void) {
+    vTaskSuspendAll();
+    for _ in 0..5 {
+        xPortSysTickHandler();
+    }
+    record_resume();
+    vTaskEndScheduler();
+}
+
+/// STD-STATE-005: No switch while suspended
+/// @relation(SRS-STATE-005)
+#[test]
+fn std_state_005_readied_task_waits_for_resume() {
+    let _guard = test_lock();
+    reset_suspend_records();
+    make_binary_semaphore(&SEM);
+    spawn_static(waiter_task, c"high", 2);
+    spawn_static(give_while_suspended_task, c"low", 1);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    assert_eq!(GIVE_CODE.load(Ordering::SeqCst), pdPASS);
+    assert!(!PIN_AT_STIMULUS.load(Ordering::SeqCst));
+    assert!(PIN_AFTER_RESUME.load(Ordering::SeqCst));
+    assert_eq!(WAITER_TAKE.load(Ordering::SeqCst), pdPASS);
+}
+
+/// STD-STATE-005: No switch while suspended
+/// @relation(SRS-STATE-005)
+#[test]
+fn std_state_005_nested_suspension_holds_until_the_last_resume() {
+    let _guard = test_lock();
+    reset_suspend_records();
+    make_binary_semaphore(&SEM);
+    spawn_static(waiter_task, c"high", 2);
+    spawn_static(give_while_suspended_twice_task, c"low", 1);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    assert!(!PIN_AFTER_INNER_RESUME.load(Ordering::SeqCst));
+    assert!(!PIN_AT_STIMULUS.load(Ordering::SeqCst));
+    assert!(PIN_AFTER_RESUME.load(Ordering::SeqCst));
+}
+
+/// STD-STATE-005: No switch while suspended
+/// @relation(SRS-STATE-005)
+#[test]
+fn std_state_005_interrupt_give_does_not_switch_while_suspended() {
+    let _guard = test_lock();
+    reset_suspend_records();
+    make_binary_semaphore(&SEM);
+    spawn_static(waiter_task, c"high", 2);
+    spawn_static(interrupt_give_while_suspended_task, c"low", 1);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    assert_eq!(GIVE_CODE.load(Ordering::SeqCst), pdPASS);
+    assert!(!PIN_AT_STIMULUS.load(Ordering::SeqCst));
+    assert!(PIN_AFTER_RESUME.load(Ordering::SeqCst));
+}
+
+/// STD-STATE-005: No switch while suspended
+/// @relation(SRS-STATE-005)
+#[test]
+fn std_state_005_tick_does_not_switch_while_suspended() {
+    let _guard = test_lock();
+    reset_suspend_records();
+    spawn_static(delayed_high_task, c"high", 2);
+    spawn_static(ticks_while_suspended_task, c"low", 1);
+    vTaskStartScheduler();
+    assert!(REACHED_END.load(Ordering::SeqCst));
+    assert!(!PIN_AT_STIMULUS.load(Ordering::SeqCst));
+    assert!(PIN_AFTER_RESUME.load(Ordering::SeqCst));
 }
