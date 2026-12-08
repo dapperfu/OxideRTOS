@@ -397,7 +397,12 @@ fn apply_pended() {
         if !more {
             break;
         }
-        if configUSE_TICK_HOOK != 0 {
+        let hooked = with_kernel(|kernel| {
+            let hooked = kernel.hooked_ticks > 0;
+            kernel.hooked_ticks = kernel.hooked_ticks.saturating_sub(1);
+            hooked
+        });
+        if !hooked && configUSE_TICK_HOOK != 0 {
             call_tick_hook();
         }
         with_kernel(|kernel| kernel.tick_hook_due = false);
@@ -1141,10 +1146,12 @@ pub extern "C" fn xTaskResumeAll() -> BaseType_t {
     if open {
         apply_pended();
     }
-    let pending =
-        with_kernel(|kernel| kernel.yield_pending || kernel.running && kernel.suspend == 0 && kernel.yield_pending);
-    reschedule();
-    if pending {
+    let switch = with_kernel(|kernel| if open && kernel.preempt { kernel.plan() } else { None });
+    report_overflow();
+    if let Some((old, new)) = switch {
+        // SAFETY: `plan` returned stack-pointer slots owned by the kernel or a live task.
+        // The kernel borrow has ended.
+        unsafe { port::switch(old, new) }
         pdTRUE
     } else {
         pdFALSE
@@ -1268,7 +1275,11 @@ pub extern "C" fn xPortSysTickHandler() {
         }
         if kernel.suspend > 0 || kernel.irq_masked || kernel.crit > 0 {
             kernel.pended_ticks = kernel.pended_ticks.saturating_add(1);
-            return false;
+            if kernel.irq_masked || kernel.crit > 0 {
+                return false;
+            }
+            kernel.hooked_ticks = kernel.hooked_ticks.saturating_add(1);
+            return true;
         }
         kernel.in_isr = true;
         kernel.advance_one_tick();

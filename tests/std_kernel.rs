@@ -8,11 +8,11 @@
 //! `xPortSysTickHandler`.
 
 use core::ffi::{c_char, c_void, CStr};
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
-    pdPASS, taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS, test_lock, vTaskEndScheduler, vTaskEnterCritical,
-    vTaskExitCritical, vTaskStartScheduler, xPortSysTickHandler, xTaskCreate, xTaskGetTickCount, TaskHandle_t,
-    UBaseType_t, TICK_HITS,
+    pdFALSE, pdPASS, pdTRUE, taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS, test_lock, vTaskEndScheduler,
+    vTaskEnterCritical, vTaskExitCritical, vTaskResume, vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll,
+    xPortSysTickHandler, xTaskCreate, xTaskGetTickCount, xTaskResumeAll, TaskHandle_t, UBaseType_t, TICK_HITS,
 };
 
 const SLOTS: usize = 16;
@@ -20,10 +20,17 @@ const SLOTS: usize = 16;
 /// Values a task records for the test function to judge after the scheduler returns.
 static REC: [AtomicU32; SLOTS] = [const { AtomicU32::new(0) }; SLOTS];
 
+/// Handle of the higher-priority task of a case.
+static HIGH: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+/// Times the higher-priority task of a case has run. This stands in for its pin.
+static HIGH_RUNS: AtomicU32 = AtomicU32::new(0);
+
 fn clear_records() {
     for slot in &REC {
         slot.store(u32::MAX, Ordering::SeqCst);
     }
+    HIGH.store(core::ptr::null_mut(), Ordering::SeqCst);
+    HIGH_RUNS.store(0, Ordering::SeqCst);
 }
 
 fn record(slot: usize, value: u32) {
@@ -192,4 +199,76 @@ fn std_krn_002_interrupt_enable_macros() {
     assert_eq!(recorded(5), 1);
     assert_eq!(recorded(6), 1);
     assert_eq!(recorded(7), 1);
+}
+
+extern "C" fn waiting_high_task(_arg: *mut c_void) {
+    loop {
+        vTaskSuspend(core::ptr::null_mut());
+        HIGH_RUNS.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+fn high_runs() -> u32 {
+    HIGH_RUNS.load(Ordering::SeqCst)
+}
+
+extern "C" fn suspend_all_task(_arg: *mut c_void) {
+    let high = HIGH.load(Ordering::SeqCst) as TaskHandle_t;
+
+    // Step 1: suspend scheduling. Step 2: ready the higher-priority task.
+    let hits = tick_hits();
+    vTaskSuspendAll();
+    vTaskResume(high);
+    raise_interrupt(3);
+    record(0, tick_hits().wrapping_sub(hits));
+    record(1, high_runs());
+    // Step 3: resume and record the return.
+    let code = xTaskResumeAll();
+    record(2, high_runs());
+    record(3, code as u32);
+
+    // Boundary: the suspension nests. Only the outermost resume switches.
+    vTaskSuspendAll();
+    vTaskSuspendAll();
+    vTaskResume(high);
+    let inner = xTaskResumeAll();
+    record(4, inner as u32);
+    record(5, high_runs());
+    let outer = xTaskResumeAll();
+    record(6, outer as u32);
+    record(7, high_runs());
+
+    // No higher-priority task became ready: no switch is required.
+    vTaskSuspendAll();
+    let idle = xTaskResumeAll();
+    record(8, idle as u32);
+    record(9, high_runs());
+    vTaskEndScheduler();
+}
+
+/// STD-KRN-003: Suspend and resume scheduling
+/// @relation(SRS-KRN-003)
+#[test]
+fn std_krn_003_suspend_and_resume_scheduling() {
+    let _guard = test_lock();
+    clear_records();
+    let high = spawn(waiting_high_task, c"high", 3);
+    HIGH.store(high, Ordering::SeqCst);
+    spawn(suspend_all_task, c"low", 1);
+    vTaskStartScheduler();
+    // The tick pin continues during the suspend.
+    assert_eq!(recorded(0), 3);
+    // The higher-priority pin stays low until xTaskResumeAll, then asserts.
+    assert_eq!(recorded(1), 0);
+    assert_eq!(recorded(2), 1);
+    // xTaskResumeAll returns pdTRUE when it switches to that task.
+    assert_eq!(recorded(3), pdTRUE as u32);
+    // A nested resume does not switch and returns pdFALSE. The outermost one switches.
+    assert_eq!(recorded(4), pdFALSE as u32);
+    assert_eq!(recorded(5), 1);
+    assert_eq!(recorded(6), pdTRUE as u32);
+    assert_eq!(recorded(7), 2);
+    // With no higher-priority task ready the return is pdFALSE.
+    assert_eq!(recorded(8), pdFALSE as u32);
+    assert_eq!(recorded(9), 2);
 }
