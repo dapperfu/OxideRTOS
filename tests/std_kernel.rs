@@ -14,11 +14,11 @@ use oxide_rtos::{
     configCHECK_FOR_STACK_OVERFLOW, configMAX_PRIORITIES, configTOTAL_HEAP_SIZE, configUSE_IDLE_HOOK,
     configUSE_MALLOC_FAILED_HOOK, configUSE_TICK_HOOK, configUSE_TIMERS, pdFALSE, pdPASS, pdTRUE, pvPortMalloc,
     set_asserts, set_preemption, taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS, test_lock, uxTaskGetNumberOfTasks,
-    uxTaskPriorityGet, vTaskDelay, vTaskEndScheduler, vTaskEnterCritical, vTaskExitCritical, vTaskResume,
-    vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll, xPortSysTickHandler, xTaskCreate, xTaskCreateStatic,
-    xTaskGetCurrentTaskHandle, xTaskGetIdleTaskHandle, xTaskGetTickCount, xTaskGetTickCountFromISR, xTaskResumeAll,
-    xTimerCreate, xTimerStart, StackType_t, StaticTask_t, TaskHandle_t, TimerHandle_t, UBaseType_t, ASSERT_HITS,
-    IDLE_HITS, IDLE_HOOK_TASK, MALLOC_FAIL_HITS, OVERFLOW_HITS, TICK_HITS, TICK_HOOK_TICK,
+    uxTaskPriorityGet, vPortFree, vTaskDelay, vTaskEndScheduler, vTaskEnterCritical, vTaskExitCritical, vTaskResume,
+    vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll, xPortGetFreeHeapSize, xPortSysTickHandler, xTaskCreate,
+    xTaskCreateStatic, xTaskGetCurrentTaskHandle, xTaskGetIdleTaskHandle, xTaskGetTickCount, xTaskGetTickCountFromISR,
+    xTaskResumeAll, xTimerCreate, xTimerStart, StackType_t, StaticTask_t, TaskHandle_t, TimerHandle_t, UBaseType_t,
+    ASSERT_HITS, IDLE_HITS, IDLE_HOOK_TASK, MALLOC_FAIL_HITS, OVERFLOW_HITS, TICK_HITS, TICK_HOOK_TICK,
 };
 
 const SLOTS: usize = 16;
@@ -663,4 +663,82 @@ fn std_krn_007_hooks_outside_a_mask_interval() {
     // tick processing after the outermost exit.
     assert_eq!(recorded(3), 0);
     assert_eq!(recorded(4), 1);
+}
+
+const HEAP_TRIALS: usize = 100;
+const HEAP_BLOCK_BYTES: usize = 64;
+
+/// Run the allocate-and-free pairs of the case with `outstanding` blocks already allocated.
+fn heap_pairs_with_outstanding(outstanding: usize) {
+    let _guard = test_lock();
+    let mut held = [core::ptr::null_mut::<c_void>(); 32];
+    for slot in held.iter_mut().take(outstanding) {
+        *slot = pvPortMalloc(HEAP_BLOCK_BYTES);
+        assert!(!slot.is_null());
+    }
+    let free_bytes = xPortGetFreeHeapSize();
+    let fail_hits = malloc_fail_hits();
+    for _ in 0..HEAP_TRIALS {
+        // The heap has room, so the reference result is a non-null block.
+        let block = pvPortMalloc(HEAP_BLOCK_BYTES);
+        assert!(!block.is_null());
+        assert!(!held[..outstanding].contains(&block));
+        // The block is usable for the requested size.
+        // SAFETY: `block` is a live allocation of `HEAP_BLOCK_BYTES` bytes.
+        unsafe { block.cast::<u8>().write_bytes(0x5A, HEAP_BLOCK_BYTES) };
+        vPortFree(block);
+        // Each pair leaves the heap as it found it.
+        assert_eq!(xPortGetFreeHeapSize(), free_bytes);
+    }
+    assert_eq!(malloc_fail_hits(), fail_hits);
+    for slot in held.iter().take(outstanding) {
+        vPortFree(*slot);
+    }
+}
+
+/// STD-KRN-008: Heap service time
+/// @relation(SRS-KRN-008)
+///
+/// Return values of 100 pairs with 2 blocks outstanding. The call-time maxima of the case
+/// are bench measurements and are not taken on the hosted build.
+#[test]
+fn std_krn_008_heap_pairs_with_2_outstanding() {
+    heap_pairs_with_outstanding(2);
+}
+
+/// STD-KRN-008: Heap service time
+/// @relation(SRS-KRN-008)
+///
+/// Return values of 100 pairs with 32 blocks outstanding.
+#[test]
+fn std_krn_008_heap_pairs_with_32_outstanding() {
+    heap_pairs_with_outstanding(32);
+}
+
+/// STD-KRN-008: Heap service time
+/// @relation(SRS-KRN-008)
+///
+/// Null results: a request larger than the heap, and a request on an exhausted heap.
+/// vPortFree accepts a null pointer.
+#[test]
+fn std_krn_008_heap_null_results() {
+    let _guard = test_lock();
+    assert!(pvPortMalloc(configTOTAL_HEAP_SIZE + 1).is_null());
+    // A request the heap cannot hold in one block fails. It does not return a smaller block.
+    let large = pvPortMalloc(configTOTAL_HEAP_SIZE - 1024);
+    if !large.is_null() {
+        // SAFETY: a non-null result is a live allocation of the requested size.
+        unsafe { large.cast::<u8>().write_bytes(0x5A, configTOTAL_HEAP_SIZE - 1024) };
+    }
+    vPortFree(large);
+    vPortFree(core::ptr::null_mut());
+    let mut exhausted = false;
+    for _ in 0..=configTOTAL_HEAP_SIZE {
+        if pvPortMalloc(HEAP_BLOCK_BYTES).is_null() {
+            exhausted = true;
+            break;
+        }
+    }
+    assert!(exhausted);
+    assert!(pvPortMalloc(HEAP_BLOCK_BYTES).is_null());
 }
