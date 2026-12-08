@@ -7,10 +7,11 @@ use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use oxide_rtos::{
     errQUEUE_EMPTY, errQUEUE_FULL, pdPASS, portMAX_DELAY, pvPortMalloc, queueSEND_TO_BACK, test_lock,
-    uxQueueMessagesWaiting, vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler,
-    vTaskStartScheduler, xQueueAddToSet, xQueueCreate, xQueueCreateSet, xQueueCreateStatic, xQueueGenericSendFromISR,
-    xQueueOverwrite, xQueuePeek, xQueueReceive, xQueueReceiveFromISR, xQueueSend, xQueueSendToBack, xQueueSendToFront,
-    xTaskCreate, xTaskGetTickCount, QueueHandle_t, StaticQueue_t, TaskHandle_t, ASSERT_HITS,
+    uxQueueMessagesWaiting, uxQueueSpacesAvailable, vPortSimulateInterruptEnter, vPortSimulateInterruptExit,
+    vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xQueueAddToSet, xQueueCreate, xQueueCreateSet,
+    xQueueCreateStatic, xQueueGenericSendFromISR, xQueueOverwrite, xQueuePeek, xQueueReceive, xQueueReceiveFromISR,
+    xQueueSend, xQueueSendToBack, xQueueSendToFront, xTaskCreate, xTaskGetTickCount, QueueHandle_t, StaticQueue_t,
+    TaskHandle_t, ASSERT_HITS,
 };
 
 /// Values the test application stores for the case under test, in the order it stored them.
@@ -491,4 +492,35 @@ fn std_queue_007_01_messages_waiting() {
     run_in_task(messages_waiting_app);
     let pass = pdPASS as u32;
     assert_eq!(recorded(), [0, pass, pass, 2, 4, 4, 3, 2, 1, 0]);
+}
+
+fn spaces_available_app() {
+    // Inputs: a queue of length 4.
+    let queue = xQueueCreate(4, 4);
+    record(uxQueueSpacesAvailable(queue));
+    // Step 1: send twice. Step 2: record the count.
+    record(xQueueSend(queue, item_in(&ITEM_A), 0) as u32);
+    record(xQueueSend(queue, item_in(&ITEM_B), 0) as u32);
+    record(uxQueueSpacesAvailable(queue));
+
+    // Boundary: the count follows the queue down to full and back up to empty.
+    let _ = xQueueSend(queue, item_in(&ITEM_C), 0);
+    let _ = xQueueSend(queue, item_in(&ITEM_D), 0);
+    record(uxQueueSpacesAvailable(queue));
+    let _ = xQueueSend(queue, item_in(&ITEM_A), 0);
+    record(uxQueueSpacesAvailable(queue));
+    for _ in 0..4 {
+        let _ = receive_now(queue);
+        record(uxQueueSpacesAvailable(queue));
+    }
+}
+
+/// STD-QUEUE-007-02: Spaces available
+/// @relation(LLR-QUEUE-007-02)
+#[test]
+fn std_queue_007_02_spaces_available() {
+    let _guard = test_lock();
+    run_in_task(spaces_available_app);
+    let pass = pdPASS as u32;
+    assert_eq!(recorded(), [4, pass, pass, 2, 0, 0, 1, 2, 3, 4]);
 }
