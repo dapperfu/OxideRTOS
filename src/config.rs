@@ -21,6 +21,8 @@ pub const configUSE_PREEMPTION: u32 = 1;
 /// Equal-priority tasks rotate on the tick when preemption is on.
 pub const configUSE_TIME_SLICING: u32 = 1;
 /// Mutex services are present.
+///
+/// @relation(SRS-ADP-005)
 pub const configUSE_MUTEXES: u32 = 1;
 /// Recursive mutex services are present.
 pub const configUSE_RECURSIVE_MUTEXES: u32 = 1;

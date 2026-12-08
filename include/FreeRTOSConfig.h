@@ -13,6 +13,7 @@
 /* @relation(SRS-ADP-003) */
 #define configUSE_PREEMPTION 1
 #define configUSE_TIME_SLICING 1
+/* @relation(SRS-ADP-005) */
 #define configUSE_MUTEXES 1
 #define configUSE_RECURSIVE_MUTEXES 1
 #define configUSE_COUNTING_SEMAPHORES 1
