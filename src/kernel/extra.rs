@@ -100,6 +100,7 @@ const _: () = assert!(core::mem::size_of::<EventGroup>() <= core::mem::size_of::
 const _: () = assert!(core::mem::size_of::<Stream>() <= core::mem::size_of::<StaticStreamBuffer_t>());
 const _: () = assert!(core::mem::size_of::<Timer>() <= core::mem::size_of::<StaticTimer_t>());
 
+/// @relation(SRS-TMR-001)
 struct Fire {
     callback: TimerCallbackFunction_t,
     handle: TimerHandle_t,
@@ -710,7 +711,34 @@ fn copy_name(dst: &mut [u8], name: *const c_char) {
     }
 }
 
+impl super::Trie {
+    /// @relation(SRS-TMR-001)
+    fn prune(&mut self, tick: u32) {
+        let mut path = [0u16; 9];
+        for depth in 0..8 {
+            let nibble = ((tick >> ((7 - depth) * 4)) & 0xF) as usize;
+            let child = self.nodes[path[depth] as usize].child[nibble];
+            if child == 0 {
+                return;
+            }
+            path[depth + 1] = child;
+        }
+        for depth in (1..9).rev() {
+            let node = path[depth] as usize;
+            if !self.nodes[node].head.is_null() || self.nodes[node].child != [0; super::TRIE_FANOUT] {
+                return;
+            }
+            let nibble = self.nodes[node].nibble as usize;
+            self.nodes[path[depth - 1] as usize].child[nibble] = 0;
+            self.nodes[node] = super::TrieNode::empty();
+            self.nodes[node].child[0] = self.free_head;
+            self.free_head = node as u16;
+        }
+    }
+}
+
 impl Kernel {
+    /// @relation(SRS-TMR-001)
     pub(super) fn init_timer_queue(&mut self) {
         let buf = self.timer_storage.as_mut_ptr();
         self.timer_queue.buf = buf;
@@ -723,6 +751,7 @@ impl Kernel {
         self.timer_ready = true;
     }
 
+    /// @relation(SRS-TMR-001)
     pub(super) fn ticks_until_timer(&self) -> TickType_t {
         match self.timer_trie.next_tick() {
             None => portMAX_DELAY,
@@ -736,11 +765,13 @@ impl Kernel {
         }
     }
 
+    /// @relation(SRS-TMR-001)
     fn pop_one_due(&mut self) -> Option<Fire> {
         if self.due_links.is_null() {
             if let Some(when) = self.timer_trie.next_tick() {
                 if when == self.tick {
                     self.due_links = self.timer_trie.take(when);
+                    self.timer_trie.prune(when);
                 }
             }
         }
@@ -842,6 +873,8 @@ fn apply_cmd(k: &mut Kernel, cmd: &TimerCmd) -> Option<Fire> {
     }
 }
 
+/// @relation(SRS-TMR-001)
+///
 /// Body of the timer service task. Callbacks run here, after the kernel borrow ends.
 pub(super) fn timer_task_once() {
     let wait = super::run::with_kernel(|k| k.ticks_until_timer());
@@ -880,6 +913,7 @@ pub(super) fn timer_task_once() {
     super::run::reschedule();
 }
 
+/// @relation(SRS-TMR-001)
 fn run_fire(fire: Option<Fire>) {
     if let Some(fire) = fire {
         if let Some(cb) = fire.callback {
@@ -2195,7 +2229,7 @@ pub extern "C" fn xTimerIsTimerActive(timer: TimerHandle_t) -> BaseType_t {
     }
 }
 
-/// @relation(SRS-TMR-006)
+/// @relation(SRS-TMR-001)
 ///
 /// Entry used by the kernel for the timer service task.
 ///

@@ -1,0 +1,193 @@
+//! Host development checks for the Timer CSC, written from the Software Test Description
+//! (reqs/std/timers.sdoc, cases STD-TMR-*).
+//!
+//! These checks run on the hosted x86-64 build. They do not replace the bench procedure of the
+//! Software Test Description and they are not qualification evidence. Where a case uses GPIO pins
+//! and a logic analyzer, the callback order and tick counts are recorded in atomics instead.
+//! Each check carries the trace marker of the requirement its case qualifies.
+
+use core::ffi::{c_void, CStr};
+use core::ptr;
+use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, Ordering};
+use oxide_rtos::{
+    pdFALSE, pdPASS, pdTRUE, test_lock, vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay,
+    vTaskEndScheduler, vTaskStartScheduler, xTaskCreate, xTaskGetCurrentTaskHandle, xTaskGetHandle, xTaskGetTickCount,
+    xTimerCreate, xTimerStart, BaseType_t, TaskFunction_t, TaskHandle_t, TickType_t, TimerHandle_t,
+};
+
+const SEQ: Ordering = Ordering::SeqCst;
+const PINS: usize = 2;
+const EDGES_KEPT: usize = 8;
+const UNSET: BaseType_t = -99;
+
+/// Timer handles of the case. The index is the callback pin.
+static TIMERS: [AtomicPtr<c_void>; PINS] = [const { AtomicPtr::new(ptr::null_mut()) }; PINS];
+/// Callback count for each pin.
+static EDGES: [AtomicU32; PINS] = [const { AtomicU32::new(0) }; PINS];
+/// Tick count at each callback of each pin.
+static EDGE_TICK: [[AtomicU32; EDGES_KEPT]; PINS] = [const { [const { AtomicU32::new(0) }; EDGES_KEPT] }; PINS];
+/// Task handle seen by the last callback of each pin.
+static EDGE_TASK: [AtomicPtr<c_void>; PINS] = [const { AtomicPtr::new(ptr::null_mut()) }; PINS];
+/// Callbacks that ran while the simulated interrupt was active.
+static EDGES_IN_ISR: AtomicU32 = AtomicU32::new(0);
+/// True between the simulated interrupt entry and exit.
+static IN_ISR: AtomicBool = AtomicBool::new(false);
+/// Return codes stored by the test application.
+static CODES: [AtomicI32; 8] = [const { AtomicI32::new(UNSET) }; 8];
+/// Counts and tick values stored by the test application.
+static NOTES: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
+/// Task handles stored by the test application.
+static HANDLES: [AtomicPtr<c_void>; 4] = [const { AtomicPtr::new(ptr::null_mut()) }; 4];
+
+const H_COMMANDER: usize = 0;
+const H_TIMER_TASK: usize = 1;
+
+fn clear_records() {
+    for pin in 0..PINS {
+        TIMERS[pin].store(ptr::null_mut(), SEQ);
+        EDGES[pin].store(0, SEQ);
+        EDGE_TASK[pin].store(ptr::null_mut(), SEQ);
+        for slot in &EDGE_TICK[pin] {
+            slot.store(0, SEQ);
+        }
+    }
+    EDGES_IN_ISR.store(0, SEQ);
+    IN_ISR.store(false, SEQ);
+    for code in &CODES {
+        code.store(UNSET, SEQ);
+    }
+    for note in &NOTES {
+        note.store(0, SEQ);
+    }
+    for handle in &HANDLES {
+        handle.store(ptr::null_mut(), SEQ);
+    }
+}
+
+fn timer(pin: usize) -> TimerHandle_t {
+    TIMERS[pin].load(SEQ)
+}
+
+fn edges(pin: usize) -> u32 {
+    EDGES[pin].load(SEQ)
+}
+
+fn edge_tick(pin: usize, edge: usize) -> TickType_t {
+    EDGE_TICK[pin][edge].load(SEQ)
+}
+
+fn code(slot: usize) -> BaseType_t {
+    CODES[slot].load(SEQ)
+}
+
+fn note(slot: usize) -> u32 {
+    NOTES[slot].load(SEQ)
+}
+
+fn spawn(entry: TaskFunction_t, name: &CStr, priority: u32) {
+    let made = xTaskCreate(entry, name.as_ptr(), 2048, ptr::null_mut(), priority, ptr::null_mut());
+    assert_eq!(made, pdPASS);
+}
+
+fn create(pin: usize, period: TickType_t, auto_reload: BaseType_t) {
+    let handle = xTimerCreate(
+        c"pin".as_ptr(),
+        period,
+        auto_reload,
+        ptr::null_mut(),
+        Some(pin_callback),
+    );
+    assert!(!handle.is_null());
+    TIMERS[pin].store(handle, SEQ);
+}
+
+/// Timer callback of every case. It stands in for the callback pin of the bench.
+extern "C" fn pin_callback(expired: TimerHandle_t) {
+    for pin in 0..PINS {
+        if TIMERS[pin].load(SEQ) == expired {
+            let edge = EDGES[pin].fetch_add(1, SEQ) as usize;
+            if edge < EDGES_KEPT {
+                EDGE_TICK[pin][edge].store(xTaskGetTickCount(), SEQ);
+            }
+            EDGE_TASK[pin].store(xTaskGetCurrentTaskHandle(), SEQ);
+            if IN_ISR.load(SEQ) {
+                EDGES_IN_ISR.fetch_add(1, SEQ);
+            }
+        }
+    }
+}
+
+fn record_task_handles() -> TaskHandle_t {
+    let me = xTaskGetCurrentTaskHandle();
+    HANDLES[H_COMMANDER].store(me, SEQ);
+    HANDLES[H_TIMER_TASK].store(xTaskGetHandle(c"Tmr Svc".as_ptr()), SEQ);
+    me
+}
+
+const TMR_001_PERIOD: TickType_t = 3;
+
+extern "C" fn tmr_001_app(_arg: *mut c_void) {
+    record_task_handles();
+    // Step 1: start from a task.
+    CODES[0].store(xTimerStart(timer(0), 0), SEQ);
+    vTaskDelay(TMR_001_PERIOD + 1);
+    NOTES[0].store(edges(0), SEQ);
+    // Step 2: start from an interrupt. The reference header defines xTimerStartFromISR as this
+    // generic command with tmrCOMMAND_START_FROM_ISR and the interrupt tick count.
+    let mut woken: BaseType_t = pdFALSE;
+    vPortSimulateInterruptEnter();
+    IN_ISR.store(true, SEQ);
+    CODES[1].store(
+        oxide_rtos::xTimerGenericCommand(
+            timer(1),
+            oxide_rtos::tmrCOMMAND_START_FROM_ISR,
+            oxide_rtos::xTaskGetTickCountFromISR(),
+            &mut woken,
+            0,
+        ),
+        SEQ,
+    );
+    CODES[2].store(woken, SEQ);
+    NOTES[1].store(edges(1), SEQ);
+    IN_ISR.store(false, SEQ);
+    vPortSimulateInterruptExit();
+    NOTES[2].store(xTaskGetTickCount(), SEQ);
+    vTaskDelay(TMR_001_PERIOD + 1);
+    vTaskEndScheduler();
+}
+
+/// STD-TMR-001: Callback runs on the timer task
+/// @relation(SRS-TMR-001)
+#[test]
+fn std_tmr_001_callback_runs_on_the_timer_task() {
+    let _guard = test_lock();
+    clear_records();
+    create(0, TMR_001_PERIOD, pdFALSE);
+    create(1, TMR_001_PERIOD, pdFALSE);
+    spawn(Some(tmr_001_app), c"app", 1);
+    vTaskStartScheduler();
+
+    let commander = HANDLES[H_COMMANDER].load(SEQ);
+    let timer_task = HANDLES[H_TIMER_TASK].load(SEQ);
+    assert!(!commander.is_null());
+    assert!(!timer_task.is_null());
+    assert_ne!(commander, timer_task);
+
+    // Step 1: the callback of the task-started timer ran once, on the timer task.
+    assert_eq!(code(0), pdPASS);
+    assert_eq!(note(0), 1);
+    assert_eq!(edges(0), 1);
+    assert_ne!(EDGE_TASK[0].load(SEQ), commander);
+    assert_eq!(EDGE_TASK[0].load(SEQ), timer_task);
+
+    // Step 2: the callback of the interrupt-started timer ran once, on the timer task,
+    // after the interrupt returned.
+    assert_eq!(code(1), pdPASS);
+    assert_eq!(code(2), pdTRUE);
+    assert_eq!(note(1), 0);
+    assert_eq!(EDGES_IN_ISR.load(SEQ), 0);
+    assert_eq!(edges(1), 1);
+    assert_ne!(EDGE_TASK[1].load(SEQ), commander);
+    assert_eq!(EDGE_TASK[1].load(SEQ), timer_task);
+    assert!(edge_tick(1, 0) > note(2));
+}
