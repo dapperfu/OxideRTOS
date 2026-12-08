@@ -361,3 +361,62 @@ fn std_tmr_003_01_start_without_room_in_the_command_queue() {
     assert_eq!(edges(0), 1);
     assert_eq!(edge_tick(0, 0), TMR_003_01_PERIOD);
 }
+
+const TMR_003_02_PERIOD: TickType_t = 3;
+
+extern "C" fn tmr_003_02_app(_arg: *mut c_void) {
+    // Step 1: start the timer. Pin 1 is a second timer that keeps running as the time reference.
+    CODES[0].store(xTimerStart(timer(0), 0), SEQ);
+    CODES[1].store(xTimerStart(timer(1), 0), SEQ);
+    vTaskDelay(TMR_003_02_PERIOD + 1);
+    NOTES[0].store(edges(0), SEQ);
+    // Step 2: stop it before the next period and capture two further periods.
+    CODES[2].store(oxide_rtos::xTimerStop(timer(0), 0), SEQ);
+    NOTES[1].store(edges(1), SEQ);
+    vTaskDelay(2 * TMR_003_02_PERIOD);
+    NOTES[2].store(edges(0), SEQ);
+    NOTES[3].store(edges(1), SEQ);
+    // Interrupt Context is an applicable state: start again, then stop from an interrupt.
+    CODES[3].store(xTimerStart(timer(0), 0), SEQ);
+    vTaskDelay(TMR_003_02_PERIOD + 1);
+    NOTES[4].store(edges(0), SEQ);
+    let mut woken: BaseType_t = pdFALSE;
+    vPortSimulateInterruptEnter();
+    CODES[4].store(oxide_rtos::xTimerStopFromISR(timer(0), &mut woken), SEQ);
+    vPortSimulateInterruptExit();
+    vTaskDelay(2 * TMR_003_02_PERIOD);
+    NOTES[5].store(edges(0), SEQ);
+    // Abnormal input: a null handle.
+    CODES[5].store(oxide_rtos::xTimerStop(ptr::null_mut(), 0), SEQ);
+    vTaskEndScheduler();
+}
+
+/// STD-TMR-003-02: Stop a timer
+/// @relation(LLR-TMR-003-02)
+#[test]
+fn std_tmr_003_02_stop_a_timer() {
+    let _guard = test_lock();
+    clear_records();
+    create(0, TMR_003_02_PERIOD, pdTRUE);
+    create(1, TMR_003_02_PERIOD, pdTRUE);
+    spawn(Some(tmr_003_02_app), c"app", 1);
+    vTaskStartScheduler();
+
+    // The timer was started and its callback ran.
+    assert_eq!(code(0), pdPASS);
+    assert_eq!(code(1), pdPASS);
+    assert_eq!(note(0), 1);
+    // The stop returned pdPASS and no callback fell in the two further periods,
+    // while the reference timer showed two periods passing.
+    assert_eq!(code(2), pdPASS);
+    assert_eq!(note(2), 1);
+    assert_eq!(note(3), note(1) + 2);
+    // The same holds for the stop from an interrupt.
+    assert_eq!(code(3), pdPASS);
+    assert_eq!(note(4), 2);
+    assert_eq!(code(4), pdPASS);
+    assert_eq!(note(5), 2);
+    assert_eq!(edges(0), 2);
+    // A null handle is not queued.
+    assert_eq!(code(5), oxide_rtos::pdFAIL);
+}
