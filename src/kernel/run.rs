@@ -365,6 +365,7 @@ extern "C" fn oxide_task_trampoline() {
 }
 
 /// @relation(SRS-KRN-004)
+/// @relation(LLR-KRN-006-02)
 extern "C" fn idle_entry(_param: *mut c_void) {
     loop {
         with_kernel(Kernel::reap);
@@ -1370,10 +1371,12 @@ pub extern "C" fn xPortGetMinimumEverFreeHeapSize() -> usize {
 }
 
 #[cfg(feature = "default-hooks")]
+/// @relation(LLR-KRN-006-02)
 fn call_idle_hook() {
     crate::hooks::vApplicationIdleHook();
 }
 #[cfg(not(feature = "default-hooks"))]
+/// @relation(LLR-KRN-006-02)
 fn call_idle_hook() {
     unsafe { vApplicationIdleHook() }
 }
@@ -1460,6 +1463,7 @@ fn timer_memory() -> (*mut StaticTask_t, *mut StackType_t, u32) {
 
 #[cfg(not(feature = "default-hooks"))]
 extern "C" {
+    /// @relation(LLR-KRN-006-02)
     fn vApplicationIdleHook();
     fn vApplicationTickHook();
     fn vApplicationMallocFailedHook();
@@ -1627,5 +1631,5 @@ pub mod test_support {
     }
 
     #[cfg(feature = "default-hooks")]
-    pub use crate::hooks::{ASSERT_HITS, IDLE_HITS, MALLOC_FAIL_HITS, OVERFLOW_HITS, TICK_HITS};
+    pub use crate::hooks::{ASSERT_HITS, IDLE_HITS, IDLE_HOOK_TASK, MALLOC_FAIL_HITS, OVERFLOW_HITS, TICK_HITS};
 }

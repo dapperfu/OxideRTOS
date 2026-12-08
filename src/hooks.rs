@@ -7,10 +7,15 @@
 use crate::types::{StackType_t, StaticTask_t, TaskHandle_t};
 use core::cell::UnsafeCell;
 use core::ffi::c_char;
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::ffi::c_void;
+use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 
 /// Times the idle hook has run in this process.
 pub static IDLE_HITS: AtomicU32 = AtomicU32::new(0);
+/// @relation(LLR-KRN-006-02)
+///
+/// Task that was running when the idle hook last ran.
+pub static IDLE_HOOK_TASK: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 /// Times the tick hook has run in this process.
 pub static TICK_HITS: AtomicU32 = AtomicU32::new(0);
 /// Times the allocation-failure hook has run in this process.
@@ -48,6 +53,7 @@ static TIMER: TimerStore = TimerStore {
 #[no_mangle]
 pub extern "C" fn vApplicationIdleHook() {
     IDLE_HITS.fetch_add(1, Ordering::SeqCst);
+    IDLE_HOOK_TASK.store(crate::kernel::xTaskGetCurrentTaskHandle(), Ordering::SeqCst);
 }
 
 /// @relation(LLR-KRN-006-03)

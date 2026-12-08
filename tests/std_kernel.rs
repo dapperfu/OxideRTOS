@@ -11,12 +11,12 @@ use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_void, CStr};
 use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
-    configCHECK_FOR_STACK_OVERFLOW, configUSE_TIMERS, pdFALSE, pdPASS, pdTRUE, set_preemption, taskDISABLE_INTERRUPTS,
-    taskENABLE_INTERRUPTS, test_lock, uxTaskGetNumberOfTasks, vTaskDelay, vTaskEndScheduler, vTaskEnterCritical,
-    vTaskExitCritical, vTaskResume, vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll, xPortSysTickHandler,
-    xTaskCreate, xTaskCreateStatic, xTaskGetCurrentTaskHandle, xTaskGetIdleTaskHandle, xTaskGetTickCount,
-    xTaskResumeAll, xTimerCreate, xTimerStart, StackType_t, StaticTask_t, TaskHandle_t, TimerHandle_t, UBaseType_t,
-    IDLE_HITS, OVERFLOW_HITS, TICK_HITS,
+    configCHECK_FOR_STACK_OVERFLOW, configUSE_IDLE_HOOK, configUSE_TIMERS, pdFALSE, pdPASS, pdTRUE, set_preemption,
+    taskDISABLE_INTERRUPTS, taskENABLE_INTERRUPTS, test_lock, uxTaskGetNumberOfTasks, vTaskDelay, vTaskEndScheduler,
+    vTaskEnterCritical, vTaskExitCritical, vTaskResume, vTaskStartScheduler, vTaskSuspend, vTaskSuspendAll,
+    xPortSysTickHandler, xTaskCreate, xTaskCreateStatic, xTaskGetCurrentTaskHandle, xTaskGetIdleTaskHandle,
+    xTaskGetTickCount, xTaskResumeAll, xTimerCreate, xTimerStart, StackType_t, StaticTask_t, TaskHandle_t,
+    TimerHandle_t, UBaseType_t, IDLE_HITS, IDLE_HOOK_TASK, OVERFLOW_HITS, TICK_HITS,
 };
 
 const SLOTS: usize = 16;
@@ -459,4 +459,35 @@ fn std_krn_006_01_stack_overflow_hook() {
     // The hook runs after the overflow.
     assert_ne!(recorded(2), 0);
     assert_ne!(recorded(2), u32::MAX);
+}
+
+extern "C" fn blocking_task(_arg: *mut c_void) {
+    // Step 1: block application tasks. Step 2: capture the idle hook.
+    let hits = idle_hits();
+    IDLE_HOOK_TASK.store(core::ptr::null_mut(), Ordering::SeqCst);
+    vTaskDelay(3);
+    record(0, u32::from(idle_hits() != hits));
+    let hook_task = IDLE_HOOK_TASK.load(Ordering::SeqCst) as TaskHandle_t;
+    record(
+        1,
+        u32::from(!hook_task.is_null() && hook_task == xTaskGetIdleTaskHandle()),
+    );
+    vTaskEndScheduler();
+}
+
+/// STD-KRN-006-02: Idle hook
+/// @relation(LLR-KRN-006-02)
+#[test]
+fn std_krn_006_02_idle_hook() {
+    let _guard = test_lock();
+    clear_records();
+    assert_eq!(configUSE_IDLE_HOOK, 1);
+    spawn(blocking_task, c"app", 1);
+    let hits = idle_hits();
+    vTaskStartScheduler();
+    // The idle-hook pin toggles while no application task is ready.
+    assert_eq!(recorded(0), 1);
+    assert_ne!(idle_hits(), hits);
+    // The hook runs from the idle task.
+    assert_eq!(recorded(1), 1);
 }
