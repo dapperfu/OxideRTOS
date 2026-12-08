@@ -786,7 +786,7 @@ pub extern "C" fn xSemaphoreGiveRecursive(mutex: SemaphoreHandle_t) -> BaseType_
     xSemaphoreGive(mutex)
 }
 
-/// @relation(SRS-SEM-006)
+/// @relation(SRS-SEM-005)
 ///
 /// Give a semaphore from interrupt context. A mutex cannot be given from an interrupt.
 ///

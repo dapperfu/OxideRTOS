@@ -619,3 +619,92 @@ fn std_sem_004_counting_semaphore_maximum_with_initial_counts() {
     assert_eq!(get(8), i64::from(pdPASS), "a give passes again after a take");
     assert_eq!(get(9), i64::from(errQUEUE_FULL));
 }
+
+/// Binary semaphore for the interrupt contrast.
+static BINARY: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+
+fn binary() -> SemaphoreHandle_t {
+    BINARY.load(Ordering::SeqCst)
+}
+
+extern "C" fn sem_005_other(_arg: *mut c_void) {
+    let _ = xSemaphoreTake(aux(), portMAX_DELAY);
+    put(0, i64::from(xSemaphoreGive(sem())));
+    put(1, i64::from(xSemaphoreTake(sem(), 0)));
+    put(2, i64::from(xSemaphoreTake(binary(), portMAX_DELAY)));
+    mark(3);
+    vTaskSuspend(core::ptr::null_mut());
+}
+
+extern "C" fn sem_005_owner(_arg: *mut c_void) {
+    put(4, i64::from(xSemaphoreTake(sem(), 0)));
+    let _ = xSemaphoreGive(aux());
+
+    let asserts = ASSERT_HITS.load(Ordering::SeqCst);
+    let mut woken = pdFALSE;
+    vPortSimulateInterruptEnter();
+    put(5, i64::from(xSemaphoreGiveFromISR(sem(), &mut woken)));
+    vPortSimulateInterruptExit();
+    put(6, i64::from(ASSERT_HITS.load(Ordering::SeqCst).wrapping_sub(asserts)));
+    put(7, blocked(peer()));
+    put(8, i64::from(xSemaphoreGive(sem())));
+    put(9, i64::from(xSemaphoreGive(sem())));
+
+    let ticks = xTaskGetTickCount();
+    let mut woken = pdFALSE;
+    vPortSimulateInterruptEnter();
+    mark(10);
+    put(11, i64::from(xSemaphoreGiveFromISR(binary(), &mut woken)));
+    put(12, i64::from(woken));
+    put(13, get(3));
+    put(14, i64::from(xSemaphoreGiveFromISR(binary(), &mut woken)));
+    put(15, i64::from(xTaskGetTickCount().wrapping_sub(ticks)));
+    vPortSimulateInterruptExit();
+    mark(17);
+    vTaskEndScheduler();
+}
+
+/// STD-SEM-005: Mutex give only by the owner
+/// @relation(SRS-SEM-005)
+#[test]
+fn std_sem_005_mutex_give_only_by_the_owner() {
+    let _guard = test_lock();
+    clear_results();
+    SEM.store(xSemaphoreCreateMutex(), Ordering::SeqCst);
+    AUX.store(xSemaphoreCreateBinary(), Ordering::SeqCst);
+    BINARY.store(xSemaphoreCreateBinary(), Ordering::SeqCst);
+    assert!(!sem().is_null() && !aux().is_null() && !binary().is_null());
+    PEER.store(spawn(sem_005_other, c"other", 2), Ordering::SeqCst);
+    spawn(sem_005_owner, c"owner", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(4), i64::from(pdPASS), "the owner takes the mutex");
+    assert_eq!(get(0), i64::from(pdFAIL), "the other task cannot give the mutex");
+    assert_eq!(get(1), i64::from(pdFAIL), "the mutex is still held after that give");
+    assert_eq!(
+        get(5),
+        i64::from(pdFAIL),
+        "the interrupt give of the mutex is not accepted"
+    );
+    assert_eq!(get(6), 1, "the interrupt give of the mutex runs the assertion hook");
+    assert_eq!(get(8), i64::from(pdPASS), "the owner give passes");
+    assert_eq!(get(9), i64::from(pdFAIL), "the mutex was held until the owner give");
+    assert_eq!(get(7), 1, "the waiter is blocked on the binary semaphore");
+    assert_eq!(
+        get(11),
+        i64::from(pdPASS),
+        "the interrupt give of the binary semaphore passes"
+    );
+    assert_eq!(get(12), i64::from(pdTRUE), "the interrupt give reports the woken task");
+    assert_eq!(get(13), UNSET, "the waiter does not run inside the interrupt");
+    assert_eq!(get(2), i64::from(pdPASS), "the waiter gets the semaphore");
+    assert!(
+        get(10) < get(3) && get(3) < get(17),
+        "the waiter runs when the interrupt ends"
+    );
+    assert_eq!(
+        get(14),
+        i64::from(errQUEUE_FULL),
+        "an interrupt give of an available semaphore fails"
+    );
+    assert_eq!(get(15), 0, "the interrupt gives do not block");
+}

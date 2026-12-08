@@ -396,6 +396,7 @@ fn finite_wake(k: &Kernel, wait: TickType_t) -> Option<u32> {
 }
 
 /// @relation(SRS-SEM-003)
+/// @relation(SRS-SEM-005)
 fn mutex_give(k: &mut Kernel, queue: *mut Queue) -> Step {
     let current = k.current;
     unsafe {
