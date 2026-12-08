@@ -69,3 +69,26 @@ fn std_sem_001_02_static_binary_without_storage_returns_null() {
     assert!(xSemaphoreCreateBinaryStatic(core::ptr::null_mut()).is_null());
     assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hook_before);
 }
+
+/// STD-SEM-001-03: Create a counting semaphore
+/// @relation(LLR-SEM-001-03)
+#[test]
+fn std_sem_001_03_create_a_counting_semaphore() {
+    let _guard = test_lock();
+    let handle = xSemaphoreCreateCounting(3, 1);
+    assert!(!handle.is_null());
+}
+
+extern "C" fn counting_3_1() -> SemaphoreHandle_t {
+    xSemaphoreCreateCounting(3, 1)
+}
+
+/// STD-SEM-001-03: Create a counting semaphore (creation fails when no memory is left)
+/// @relation(LLR-SEM-001-03)
+#[test]
+fn std_sem_001_03_counting_creation_without_memory_returns_null() {
+    let _guard = test_lock();
+    let (made, hook_runs) = create_until_null(counting_3_1);
+    assert!(made > 0 && made < 4096);
+    assert!(hook_runs >= 1);
+}

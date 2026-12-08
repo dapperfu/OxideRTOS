@@ -13,6 +13,7 @@ pub(super) const Q_QUEUE: u8 = 0;
 /// @relation(LLR-SEM-001-01)
 #[allow(dead_code)]
 pub(super) const Q_BINARY: u8 = 1;
+/// @relation(LLR-SEM-001-03)
 #[allow(dead_code)]
 pub(super) const Q_COUNT: u8 = 2;
 pub(super) const Q_MUTEX: u8 = 3;

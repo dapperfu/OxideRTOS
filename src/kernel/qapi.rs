@@ -538,6 +538,7 @@ pub extern "C" fn xQueueSelectFromSet(set: QueueHandle_t, member: *mut QueueHand
 }
 
 /// @relation(LLR-SEM-001-01)
+/// @relation(LLR-SEM-001-03)
 fn make_sem(length: usize, initial: usize, kind: u8) -> QueueHandle_t {
     let handle: SemaphoreHandle_t =
         super::run::with_kernel(|kernel| alloc_queue(kernel, length, 0, kind, initial).cast());
@@ -585,7 +586,7 @@ pub extern "C" fn xSemaphoreCreateBinaryStatic(storage: *mut StaticQueue_t) -> S
     })
 }
 
-/// @relation(SRS-SEM-002)
+/// @relation(LLR-SEM-001-03)
 ///
 /// Create a counting semaphore.
 ///
