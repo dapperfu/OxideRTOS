@@ -180,3 +180,28 @@ fn std_sem_001_07_recursive_mutex_creation_without_memory_returns_null() {
     assert!(made > 0 && made < 4096);
     assert!(hook_runs >= 1);
 }
+
+/// STD-SEM-001-08: Create a static recursive mutex
+/// @relation(LLR-SEM-001-08)
+#[test]
+fn std_sem_001_08_create_a_static_recursive_mutex() {
+    let _guard = test_lock();
+    let mut storage = StaticQueue_t { bytes: [0; 768] };
+    let hook_before = MALLOC_FAIL_HITS.load(Ordering::SeqCst);
+    let heap_before = xPortGetFreeHeapSize();
+    let handle = xSemaphoreCreateRecursiveMutexStatic(&mut storage);
+    assert!(!handle.is_null());
+    assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hook_before);
+    assert_eq!(xPortGetFreeHeapSize(), heap_before);
+    assert!(in_storage(handle, &storage));
+}
+
+/// STD-SEM-001-08: Create a static recursive mutex (no storage provided)
+/// @relation(LLR-SEM-001-08)
+#[test]
+fn std_sem_001_08_static_recursive_mutex_without_storage_returns_null() {
+    let _guard = test_lock();
+    let hook_before = MALLOC_FAIL_HITS.load(Ordering::SeqCst);
+    assert!(xSemaphoreCreateRecursiveMutexStatic(core::ptr::null_mut()).is_null());
+    assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hook_before);
+}

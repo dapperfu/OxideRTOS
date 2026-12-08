@@ -690,7 +690,7 @@ pub extern "C" fn xSemaphoreCreateRecursiveMutex() -> SemaphoreHandle_t {
     make_sem(1, 1, Q_RECURSIVE)
 }
 
-/// @relation(SRS-SEM-004)
+/// @relation(LLR-SEM-001-08)
 ///
 /// Create a recursive mutex in caller storage.
 ///
