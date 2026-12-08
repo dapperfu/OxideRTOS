@@ -925,6 +925,7 @@ pub extern "C" fn xTaskGetIdleTaskHandle() -> TaskHandle_t {
 }
 
 /// @relation(SRS-TASK-011)
+/// @relation(LLR-TASK-011-04)
 ///
 /// Find a task by the name stored in its record. The scan releases the kernel between tasks.
 ///
