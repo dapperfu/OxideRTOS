@@ -22,6 +22,7 @@ fn drive(mut step: impl FnMut(&mut Kernel) -> Step) -> BaseType_t {
     }
 }
 
+/// @relation(SRS-QUEUE-001)
 fn alloc_queue(kernel: &mut Kernel, length: usize, item: usize, kind: u8, initial: usize) -> *mut Queue {
     if length == 0 {
         return ptr::null_mut();
@@ -76,7 +77,7 @@ pub extern "C" fn xQueueCreate(length: UBaseType_t, item: UBaseType_t) -> QueueH
     handle
 }
 
-/// @relation(SRS-QUEUE-002)
+/// @relation(SRS-QUEUE-001)
 ///
 /// Create a queue in caller storage.
 ///
@@ -96,7 +97,7 @@ pub extern "C" fn xQueueCreateStatic(
     storage: *mut u8,
     object: *mut StaticQueue_t,
 ) -> QueueHandle_t {
-    if object.is_null() || length == 0 || (item != 0 && storage.is_null()) {
+    if object.is_null() || length == 0 || (item != 0 && storage.is_null()) || (item == 0 && !storage.is_null()) {
         return ptr::null_mut();
     }
     super::run::with_kernel(|kernel| {

@@ -21,6 +21,7 @@ pub(super) const Q_MUTEX: u8 = 3;
 /// @relation(LLR-SEM-001-07)
 pub(super) const Q_RECURSIVE: u8 = 4;
 
+/// @relation(SRS-QUEUE-001)
 #[repr(C, align(16))]
 pub(super) struct Queue {
     pub buf: *mut u8,
@@ -477,6 +478,7 @@ fn mutex_take(k: &mut Kernel, queue: *mut Queue, wait: TickType_t) -> Step {
     Step::Blocked
 }
 
+/// @relation(SRS-QUEUE-001)
 #[allow(dead_code)]
 pub(super) fn make_queue(
     _k: &mut Kernel,
