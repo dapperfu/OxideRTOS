@@ -203,3 +203,38 @@ fn std_ntf_002_03_notify_by_increment() {
     assert_eq!(got(7), pdTRUE as u32);
     assert_eq!(got(8), 8, "xTaskNotifyGive adds one");
 }
+
+extern "C" fn overwrite_app(_arg: *mut c_void) {
+    let me = xTaskGetCurrentTaskHandle();
+    preset(0);
+    put(0, xTaskNotify(me, 1, eNotifyAction::eSetValueWithOverwrite) as u32);
+    put(1, xTaskNotify(me, 9, eNotifyAction::eSetValueWithOverwrite) as u32);
+    let mut waited = 0u32;
+    put(2, xTaskNotifyWait(0, 0, &mut waited, 0) as u32);
+    put(3, waited);
+    // No notification pending, through the indexed name.
+    put(
+        4,
+        xTaskNotifyIndexed(me, 0, 4, eNotifyAction::eSetValueWithOverwrite) as u32,
+    );
+    put(5, xTaskNotifyWait(0, 0, &mut waited, 0) as u32);
+    put(6, waited);
+    vTaskEndScheduler();
+}
+
+/// STD-NTF-002-04: Notify by overwrite
+/// @relation(LLR-NTF-002-04)
+#[test]
+fn std_ntf_002_04_notify_by_overwrite() {
+    let _guard = test_lock();
+    clear_record();
+    spawn(Some(overwrite_app), c"ntf-002-04", 1, core::ptr::null_mut());
+    vTaskStartScheduler();
+    assert_eq!(got(0), pdPASS as u32, "the notification of 1 is pended");
+    assert_eq!(got(1), pdPASS as u32, "the overwrite succeeds while one is pending");
+    assert_eq!(got(2), pdTRUE as u32, "the wait finds the notification");
+    assert_eq!(got(3), 9, "the waited value is 9");
+    assert_eq!(got(4), pdPASS as u32, "the overwrite succeeds while none is pending");
+    assert_eq!(got(5), pdTRUE as u32);
+    assert_eq!(got(6), 4);
+}
