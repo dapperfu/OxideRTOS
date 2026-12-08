@@ -87,6 +87,8 @@ pub const INCLUDE_xTaskGetHandle: u32 = 1;
 /// Include resume from an interrupt.
 pub const INCLUDE_xTaskResumeFromISR: u32 = 1;
 
+/// @relation(SRS-EVT-005)
+///
 /// Application event-bit mask.
 ///
 /// Sixteen-bit ticks leave 8 application bits. Wider ticks leave 24.

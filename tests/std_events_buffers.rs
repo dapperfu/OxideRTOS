@@ -8,11 +8,11 @@
 use core::ffi::{c_void, CStr};
 use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::{
-    pdFALSE, pdPASS, pdTRUE, portMAX_DELAY, pvPortMalloc, test_lock, vPortSimulateInterruptEnter,
-    vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xEventGroupClearBits,
-    xEventGroupCreate, xEventGroupCreateStatic, xEventGroupSetBits, xEventGroupSetBitsFromISR, xEventGroupSync,
-    xEventGroupWaitBits, xPortGetFreeHeapSize, xTaskCreate, xTaskGetTickCount, BaseType_t, EventGroupHandle_t,
-    StaticEventGroup_t, TaskFunction_t, TaskHandle_t, MALLOC_FAIL_HITS,
+    configUSE_16_BIT_TICKS, pdFALSE, pdPASS, pdTRUE, portMAX_DELAY, pvPortMalloc, set_asserts, test_lock,
+    vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler,
+    xEventGroupClearBits, xEventGroupCreate, xEventGroupCreateStatic, xEventGroupSetBits, xEventGroupSetBitsFromISR,
+    xEventGroupSync, xEventGroupWaitBits, xPortGetFreeHeapSize, xTaskCreate, xTaskGetTickCount, BaseType_t,
+    EventGroupHandle_t, StaticEventGroup_t, TaskFunction_t, TaskHandle_t, ASSERT_HITS, MALLOC_FAIL_HITS,
 };
 
 /// Recorded values. These stand in for the pins and the stored returns of the bench cases.
@@ -401,4 +401,99 @@ fn std_evt_004_sync_waits_for_both_callers() {
     assert_eq!(get(9), 0);
     assert_eq!(get(10), 0x1, "timed-out sync did not return the bits then set");
     assert_eq!(get(11), 4, "unmet sync did not wait for the supplied tick count");
+}
+
+fn assert_hits() -> u32 {
+    ASSERT_HITS.load(Ordering::SeqCst)
+}
+
+/// STD-EVT-005: Event bit width
+/// @relation(SRS-EVT-005)
+#[test]
+fn std_evt_005_bit_23_is_an_application_bit_and_bit_24_is_not() {
+    let _guard = test_lock();
+    assert_eq!(
+        configUSE_16_BIT_TICKS, 0,
+        "this check is written for the 32-bit tick image"
+    );
+    new_group();
+    let bit23 = 1u32 << 23;
+    let bit24 = 1u32 << 24;
+
+    // Set and wait on bit 23.
+    let before = assert_hits();
+    assert_eq!(xEventGroupSetBits(group(), bit23), bit23);
+    assert_eq!(xEventGroupWaitBits(group(), bit23, pdFALSE, pdTRUE, 0), bit23);
+    assert_eq!(assert_hits(), before, "bit 23 ran the assertion hook");
+
+    // Attempt bit 24 and record the rejection and the assertion hook.
+    assert_eq!(
+        xEventGroupSetBits(group(), bit24),
+        bit23,
+        "bit 24 was stored as an application bit"
+    );
+    assert_eq!(
+        assert_hits(),
+        before + 1,
+        "a set of bit 24 did not run the assertion hook"
+    );
+    assert_eq!(xEventGroupWaitBits(group(), bit24, pdFALSE, pdFALSE, 0), bit23);
+    assert_eq!(
+        assert_hits(),
+        before + 2,
+        "a wait on bit 24 did not run the assertion hook"
+    );
+    assert_eq!(xEventGroupSync(group(), bit24, bit23, 0) & bit24, 0);
+    assert_eq!(
+        assert_hits(),
+        before + 3,
+        "a sync that sets bit 24 did not run the assertion hook"
+    );
+    assert_eq!(xEventGroupSetBits(group(), bit23), bit23);
+    assert_eq!(xEventGroupClearBits(group(), bit24), bit23);
+    assert_eq!(
+        assert_hits(),
+        before + 4,
+        "a clear of bit 24 did not run the assertion hook"
+    );
+    assert_eq!(
+        xEventGroupClearBits(group(), 0),
+        bit23,
+        "a clear of bit 24 changed an application bit"
+    );
+
+    // Every bit above bit 23 is rejected, and every bit up to bit 23 is accepted.
+    assert_eq!(xEventGroupClearBits(group(), 0x00FF_FFFF), bit23);
+    let before = assert_hits();
+    assert_eq!(xEventGroupSetBits(group(), 0xFF00_0000), 0);
+    assert_eq!(assert_hits(), before + 1);
+    assert_eq!(xEventGroupSetBits(group(), 0x00FF_FFFF), 0x00FF_FFFF);
+    assert_eq!(assert_hits(), before + 1);
+
+    // With assertions off, bit 24 is still not an application bit.
+    set_asserts(false);
+    let before = assert_hits();
+    assert_eq!(xEventGroupSetBits(group(), bit24) & bit24, 0);
+    assert_eq!(assert_hits(), before);
+    set_asserts(true);
+}
+
+/// STD-EVT-005: Event bit width
+/// @relation(SRS-EVT-005)
+///
+/// The host cannot build the alternate image where configUSE_16_BIT_TICKS is 1. This check
+/// covers only the mask that the kernel selects from that setting.
+#[test]
+fn std_evt_005_application_bit_mask_follows_the_tick_width_setting() {
+    let wide = oxide_rtos::config::event_application_bits(false);
+    assert_eq!(wide.count_ones(), 24);
+    assert_ne!(wide & (1 << 23), 0);
+    assert_eq!(wide & (1 << 24), 0);
+    assert_eq!(wide >> 24, 0);
+
+    let narrow = oxide_rtos::config::event_application_bits(true);
+    assert_eq!(narrow.count_ones(), 8);
+    assert_ne!(narrow & (1 << 7), 0);
+    assert_eq!(narrow & (1 << 8), 0);
+    assert_eq!(narrow >> 8, 0);
 }

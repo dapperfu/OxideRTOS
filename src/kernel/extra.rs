@@ -122,8 +122,16 @@ struct Fire {
     arg2: u32,
 }
 
+/// @relation(SRS-EVT-005)
 fn app_bits() -> u32 {
     config::event_application_bits(config::configUSE_16_BIT_TICKS != 0)
+}
+
+/// @relation(SRS-EVT-005)
+fn check_app_bits(k: &mut Kernel, bits: u32) {
+    if k.asserts && bits & !app_bits() != 0 {
+        k.asserts_fire();
+    }
 }
 
 /// @relation(SRS-EVT-002)
@@ -260,6 +268,7 @@ fn event_sync_step(
         if group.is_null() || unsafe { !(*group).live } {
             return (Step::Done(pdFAIL), 0);
         }
+        check_app_bits(k, set);
         let set = set & app_bits();
         let bits = bits & app_bits();
         unsafe {
@@ -289,6 +298,9 @@ fn event_wait_step(
     use super::queue::Step;
     if group.is_null() || unsafe { !(*group).live } {
         return (Step::Done(pdFAIL), 0);
+    }
+    if !resumed {
+        check_app_bits(k, bits);
     }
     let bits = bits & app_bits();
     let task = k.current;
@@ -1137,6 +1149,7 @@ pub extern "C" fn xEventGroupSetBits(group: EventGroupHandle_t, bits: EventBits_
         if group.is_null() || unsafe { !(*group).live } {
             return 0;
         }
+        check_app_bits(k, bits);
         unsafe {
             (*group).bits |= bits & app_bits();
         }
@@ -1201,17 +1214,20 @@ pub extern "C" fn xEventGroupSetBitsFromISR(
 /// ```
 #[no_mangle]
 pub extern "C" fn xEventGroupClearBits(group: EventGroupHandle_t, bits: EventBits_t) -> EventBits_t {
-    super::run::with_kernel(|_| {
+    let previous = super::run::with_kernel(|k| {
         let group = group.cast::<EventGroup>();
         if group.is_null() {
             return 0;
         }
+        check_app_bits(k, bits);
         unsafe {
             let previous = (*group).bits;
             (*group).bits &= !(bits & app_bits());
             previous
         }
-    })
+    });
+    super::run::flush_assert();
+    previous
 }
 
 /// @relation(SRS-EVT-004)
