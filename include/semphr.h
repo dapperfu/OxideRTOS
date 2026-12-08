@@ -11,6 +11,7 @@
 typedef QueueHandle_t SemaphoreHandle_t;
 
 /* @relation(LLR-SEM-001-01) */
+/* @relation(SRS-SEM-002) */
 SemaphoreHandle_t xSemaphoreCreateBinary(void);
 /* @relation(LLR-SEM-001-02) */
 SemaphoreHandle_t xSemaphoreCreateBinaryStatic(StaticQueue_t *pxStaticSemaphore);

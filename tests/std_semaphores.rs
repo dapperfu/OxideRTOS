@@ -5,7 +5,8 @@
 //! are not qualification evidence. Where a case uses a pin and an analyzer to show
 //! order over time, these checks record order and tick counts in atomics.
 
-use core::sync::atomic::Ordering;
+use core::ffi::{c_void, CStr};
+use core::sync::atomic::{AtomicI64, AtomicPtr, Ordering};
 use oxide_rtos::*;
 
 /// Create until the heap is used up. Returns the number created and the growth of the
@@ -204,4 +205,106 @@ fn std_sem_001_08_static_recursive_mutex_without_storage_returns_null() {
     let hook_before = MALLOC_FAIL_HITS.load(Ordering::SeqCst);
     assert!(xSemaphoreCreateRecursiveMutexStatic(core::ptr::null_mut()).is_null());
     assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hook_before);
+}
+
+/// Value of a result slot that no task has written.
+const UNSET: i64 = -1;
+/// Most ticks the tick task makes before it stops a case that did not finish.
+const TICK_LIMIT: u32 = 64;
+/// Slot that counts the ticks before which the watched task was seen blocked.
+const SEEN_BLOCKED: usize = 23;
+
+/// Result slots written by the test tasks and read after the scheduler returns.
+static RESULT: [AtomicI64; 24] = [const { AtomicI64::new(UNSET) }; 24];
+/// Semaphore or mutex under test.
+static SEM: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+/// Task whose state the tick task samples before each tick.
+static WATCHED: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+
+fn clear_results() {
+    for slot in &RESULT {
+        slot.store(UNSET, Ordering::SeqCst);
+    }
+    SEM.store(core::ptr::null_mut(), Ordering::SeqCst);
+    WATCHED.store(core::ptr::null_mut(), Ordering::SeqCst);
+}
+
+fn put(slot: usize, value: i64) {
+    RESULT[slot].store(value, Ordering::SeqCst);
+}
+
+fn get(slot: usize) -> i64 {
+    RESULT[slot].load(Ordering::SeqCst)
+}
+
+fn sem() -> SemaphoreHandle_t {
+    SEM.load(Ordering::SeqCst)
+}
+
+fn spawn(entry: extern "C" fn(*mut c_void), label: &CStr, priority: UBaseType_t) -> TaskHandle_t {
+    let mut handle: TaskHandle_t = core::ptr::null_mut();
+    let code = xTaskCreate(
+        Some(entry),
+        label.as_ptr(),
+        2048,
+        core::ptr::null_mut(),
+        priority,
+        &mut handle,
+    );
+    assert_eq!(code, pdPASS);
+    handle
+}
+
+/// Lowest test task. It stands in for the tick interrupt of the bench.
+extern "C" fn tick_task(_arg: *mut c_void) {
+    put(SEEN_BLOCKED, 0);
+    for _ in 0..TICK_LIMIT {
+        let watched = WATCHED.load(Ordering::SeqCst);
+        if !watched.is_null() && eTaskGetState(watched) == eTaskState::eBlocked {
+            put(SEEN_BLOCKED, get(SEEN_BLOCKED) + 1);
+        }
+        xPortSysTickHandler();
+    }
+    vTaskEndScheduler();
+}
+
+extern "C" fn sem_002_taker(_arg: *mut c_void) {
+    put(0, i64::from(xTaskGetTickCount()));
+    put(1, i64::from(xSemaphoreTake(sem(), 3)));
+    put(2, i64::from(xTaskGetTickCount()));
+    put(3, i64::from(xSemaphoreGive(sem())));
+    put(4, i64::from(xSemaphoreTake(sem(), 3)));
+    put(5, i64::from(xTaskGetTickCount()));
+    vTaskEndScheduler();
+}
+
+/// STD-SEM-002: Binary semaphore starts empty
+/// @relation(SRS-SEM-002)
+#[test]
+fn std_sem_002_binary_semaphore_starts_empty() {
+    let _guard = test_lock();
+    clear_results();
+    SEM.store(xSemaphoreCreateBinary(), Ordering::SeqCst);
+    assert!(!sem().is_null());
+    WATCHED.store(spawn(sem_002_taker, c"taker", 2), Ordering::SeqCst);
+    spawn(tick_task, c"tick", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(1), i64::from(errQUEUE_EMPTY), "the first take fails");
+    assert_eq!(get(2) - get(0), 3, "the first take waits 3 ticks");
+    assert_eq!(get(SEEN_BLOCKED), 3, "the taker is blocked during those ticks");
+    assert_eq!(get(3), i64::from(pdPASS), "the give passes");
+    assert_eq!(get(4), i64::from(pdPASS), "the take after the give passes");
+    assert_eq!(get(5), get(2), "the take after the give does not block");
+}
+
+/// STD-SEM-002: Binary semaphore starts empty (before the scheduler starts)
+/// @relation(SRS-SEM-002)
+#[test]
+fn std_sem_002_binary_semaphore_starts_empty_before_scheduler_start() {
+    let _guard = test_lock();
+    let handle = xSemaphoreCreateBinary();
+    assert!(!handle.is_null());
+    assert_eq!(xSemaphoreTake(handle, 0), errQUEUE_EMPTY);
+    assert_eq!(xSemaphoreGive(handle), pdPASS);
+    assert_eq!(xSemaphoreTake(handle, 0), pdPASS);
 }
