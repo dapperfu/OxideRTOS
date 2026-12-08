@@ -461,3 +461,34 @@ fn std_queue_006_queue_timeout_results() {
         [1, 3, 1, 3, 1, 3, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 3, ITEM_D]
     );
 }
+
+fn messages_waiting_app() {
+    // Inputs: a queue of length 4.
+    let queue = xQueueCreate(4, 4);
+    record(uxQueueMessagesWaiting(queue));
+    // Step 1: send twice. Step 2: record the count.
+    record(xQueueSend(queue, item_in(&ITEM_A), 0) as u32);
+    record(xQueueSend(queue, item_in(&ITEM_B), 0) as u32);
+    record(uxQueueMessagesWaiting(queue));
+
+    // Boundary: the count follows the queue up to full and back down to empty.
+    let _ = xQueueSend(queue, item_in(&ITEM_C), 0);
+    let _ = xQueueSend(queue, item_in(&ITEM_D), 0);
+    record(uxQueueMessagesWaiting(queue));
+    let _ = xQueueSend(queue, item_in(&ITEM_A), 0);
+    record(uxQueueMessagesWaiting(queue));
+    for _ in 0..4 {
+        let _ = receive_now(queue);
+        record(uxQueueMessagesWaiting(queue));
+    }
+}
+
+/// STD-QUEUE-007-01: Messages waiting
+/// @relation(LLR-QUEUE-007-01)
+#[test]
+fn std_queue_007_01_messages_waiting() {
+    let _guard = test_lock();
+    run_in_task(messages_waiting_app);
+    let pass = pdPASS as u32;
+    assert_eq!(recorded(), [0, pass, pass, 2, 4, 4, 3, 2, 1, 0]);
+}

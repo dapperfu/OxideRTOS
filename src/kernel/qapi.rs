@@ -356,7 +356,7 @@ pub extern "C" fn xQueueReceiveFromISR(queue: QueueHandle_t, item: *mut c_void, 
     from_isr(false, queue, item, queueSEND_TO_BACK, woken)
 }
 
-/// @relation(SRS-QUEUE-006)
+/// @relation(LLR-QUEUE-007-01)
 ///
 /// Return the number of items stored in the queue.
 ///
