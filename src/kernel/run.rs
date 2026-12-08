@@ -952,6 +952,7 @@ pub extern "C" fn xTaskGetHandle(name: *const c_char) -> TaskHandle_t {
 }
 
 /// @relation(SRS-TASK-011)
+/// @relation(LLR-TASK-011-05)
 ///
 /// Return the number of tasks, including tasks deleted and not yet reaped.
 ///
