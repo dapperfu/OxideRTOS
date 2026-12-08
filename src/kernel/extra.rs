@@ -126,6 +126,7 @@ fn app_bits() -> u32 {
     config::event_application_bits(config::configUSE_16_BIT_TICKS != 0)
 }
 
+/// @relation(SRS-EVT-002)
 pub(super) fn clear_event_wait(k: &mut Kernel, task: *mut Task) {
     if task.is_null() {
         return;
@@ -160,6 +161,7 @@ pub(super) fn clear_stream_wait(task: *mut Task) {
     }
 }
 
+/// @relation(SRS-EVT-002)
 fn unlink_event(group: *mut EventGroup, task: *mut Task) {
     unsafe {
         let prio = (*task).wait_prio.min(MAX_PRIO - 1);
@@ -188,6 +190,7 @@ fn unlink_event(group: *mut EventGroup, task: *mut Task) {
     }
 }
 
+/// @relation(SRS-EVT-002)
 fn link_event(group: *mut EventGroup, task: *mut Task) {
     unsafe {
         let prio = (*task).eff_prio.min(MAX_PRIO - 1);
@@ -205,6 +208,7 @@ fn link_event(group: *mut EventGroup, task: *mut Task) {
     }
 }
 
+/// @relation(SRS-EVT-002)
 fn matched(bits: u32, wait: u32, all: bool) -> bool {
     if wait == 0 {
         return false;
@@ -239,6 +243,7 @@ fn wake_matching(k: &mut Kernel, group: *mut EventGroup) {
     }
 }
 
+/// @relation(SRS-EVT-002)
 fn event_wait_step(
     k: &mut Kernel,
     group: *mut EventGroup,
@@ -246,6 +251,7 @@ fn event_wait_step(
     all: bool,
     clear: bool,
     wait: TickType_t,
+    resumed: bool,
 ) -> (super::queue::Step, EventBits_t) {
     use super::queue::Step;
     if group.is_null() || unsafe { !(*group).live } {
@@ -254,13 +260,20 @@ fn event_wait_step(
     let bits = bits & app_bits();
     let task = k.current;
     unsafe {
-        if !task.is_null() && (*task).event_ok {
-            (*task).event_ok = false;
-            return (Step::Done(pdPASS), (*task).event_got);
-        }
-        if !task.is_null() && (*task).timed_out {
+        if resumed && !task.is_null() {
+            if (*task).event_ok {
+                (*task).event_ok = false;
+                return (Step::Done(pdPASS), (*task).event_got);
+            }
             (*task).timed_out = false;
-            return (Step::Done(pdFAIL), (*group).bits);
+            if !(*task).event_group.is_null() {
+                unlink_event((*task).event_group, task);
+            }
+            let got = (*group).bits;
+            if clear && matched(got, bits, all) {
+                (*group).bits &= !bits;
+            }
+            return (Step::Done(pdFAIL), got);
         }
         if matched((*group).bits, bits, all) {
             let got = (*group).bits;
@@ -1055,16 +1068,21 @@ pub extern "C" fn xEventGroupWaitBits(
     all: BaseType_t,
     wait: TickType_t,
 ) -> EventBits_t {
+    let mut resumed = false;
     loop {
-        let (step, value) =
-            super::run::with_kernel(|k| event_wait_step(k, group.cast(), bits, all != pdFALSE, clear != pdFALSE, wait));
+        let (step, value) = super::run::with_kernel(|k| {
+            event_wait_step(k, group.cast(), bits, all != pdFALSE, clear != pdFALSE, wait, resumed)
+        });
         super::run::flush_assert();
         match step {
             super::queue::Step::Done(_) => {
                 super::run::reschedule();
                 return value;
             }
-            super::queue::Step::Blocked => super::run::reschedule(),
+            super::queue::Step::Blocked => {
+                super::run::reschedule();
+                resumed = true;
+            }
         }
     }
 }
