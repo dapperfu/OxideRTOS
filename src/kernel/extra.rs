@@ -11,6 +11,7 @@ use core::ptr;
 const MAX_PRIO: usize = configMAX_PRIORITIES;
 /// @relation(SRS-NTF-003)
 /// @relation(SRS-NTF-004)
+/// @relation(SRS-NTF-005)
 const NOTIFY_IDLE: u8 = 0;
 /// @relation(SRS-NTF-003)
 /// @relation(SRS-NTF-004)
@@ -18,6 +19,7 @@ const NOTIFY_WAITING: u8 = 1;
 /// @relation(LLR-NTF-002-01)
 /// @relation(LLR-NTF-002-04)
 /// @relation(LLR-NTF-002-05)
+/// @relation(SRS-NTF-005)
 const NOTIFY_PENDING: u8 = 2;
 
 /// @relation(SRS-TMR-003)
@@ -1454,8 +1456,9 @@ pub extern "C" fn xTaskNotifyStateClear(task: TaskHandle_t) -> BaseType_t {
 /// ```
 #[no_mangle]
 pub extern "C" fn xTaskGenericNotifyStateClear(task: TaskHandle_t, index: UBaseType_t) -> BaseType_t {
-    super::run::with_kernel(|k| {
+    let code = super::run::with_kernel(|k| {
         let Some(index) = notify_index(index) else {
+            k.asserts_fire();
             return pdFAIL;
         };
         let task = k.resolve_task(task);
@@ -1470,7 +1473,24 @@ pub extern "C" fn xTaskGenericNotifyStateClear(task: TaskHandle_t, index: UBaseT
                 pdFAIL
             }
         }
-    })
+    });
+    super::run::flush_assert();
+    code
+}
+
+/// @relation(SRS-NTF-005)
+///
+/// Clear the pending state of one entry of the notification array. This is the indexed name of
+/// [`xTaskNotifyStateClear`](xTaskNotifyStateClear).
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::xTaskNotifyStateClearIndexed(core::ptr::null_mut(), 0), oxide_rtos::pdFAIL);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTaskNotifyStateClearIndexed(task: TaskHandle_t, index: UBaseType_t) -> BaseType_t {
+    xTaskGenericNotifyStateClear(task, index)
 }
 
 /// @relation(SRS-NTF-005)
@@ -1498,8 +1518,9 @@ pub extern "C" fn ulTaskNotifyValueClear(task: TaskHandle_t, bits: u32) -> u32 {
 /// ```
 #[no_mangle]
 pub extern "C" fn ulTaskGenericNotifyValueClear(task: TaskHandle_t, index: UBaseType_t, bits: u32) -> u32 {
-    super::run::with_kernel(|k| {
+    let previous = super::run::with_kernel(|k| {
         let Some(index) = notify_index(index) else {
+            k.asserts_fire();
             return 0;
         };
         let task = k.resolve_task(task);
@@ -1511,7 +1532,24 @@ pub extern "C" fn ulTaskGenericNotifyValueClear(task: TaskHandle_t, index: UBase
             (*task).notify_value[index] &= !bits;
             previous
         }
-    })
+    });
+    super::run::flush_assert();
+    previous
+}
+
+/// @relation(SRS-NTF-005)
+///
+/// Return the value of one entry of the notification array, then clear the given bits. This is
+/// the indexed name of [`ulTaskNotifyValueClear`](ulTaskNotifyValueClear).
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::ulTaskNotifyValueClearIndexed(core::ptr::null_mut(), 0, 1), 0);
+/// ```
+#[no_mangle]
+pub extern "C" fn ulTaskNotifyValueClearIndexed(task: TaskHandle_t, index: UBaseType_t, bits: u32) -> u32 {
+    ulTaskGenericNotifyValueClear(task, index, bits)
 }
 
 /// @relation(LLR-NTF-002-03)

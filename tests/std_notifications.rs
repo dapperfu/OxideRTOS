@@ -477,3 +477,100 @@ fn std_ntf_004_notification_take() {
     assert_eq!(got(17), 0, "an index past the array returns zero");
     assert_eq!(got(18), 1, "an index past the array runs the assertion hook once");
 }
+
+extern "C" fn clear_app(_arg: *mut c_void) {
+    let me = xTaskGetCurrentTaskHandle();
+    preset(0);
+    // Step 1: clear the state of a pending notification. The next wait blocks.
+    let _ = xTaskNotify(me, 0, eNotifyAction::eNoAction);
+    put(0, xTaskNotifyStateClear(me) as u32);
+    let start = xTaskGetTickCount();
+    put(1, xTaskNotifyWait(0, 0, core::ptr::null_mut(), 3) as u32);
+    put(2, xTaskGetTickCount().wrapping_sub(start));
+    // With nothing pending the state clear has nothing to clear.
+    put(3, xTaskNotifyStateClear(me) as u32);
+    // Step 2: clear selected bits of a value of 0xFF.
+    let _ = xTaskNotify(me, 0xFF, eNotifyAction::eSetValueWithOverwrite);
+    put(4, ulTaskNotifyValueClear(me, 0x0F));
+    put(5, value_of(me));
+    // The value clear does not clear the pending state.
+    put(6, xTaskNotifyWait(0, 0, core::ptr::null_mut(), 0) as u32);
+    // The state clear does not change the value. A null handle names the calling task.
+    let _ = xTaskNotify(me, 0xAA, eNotifyAction::eSetValueWithOverwrite);
+    put(7, xTaskNotifyStateClear(core::ptr::null_mut()) as u32);
+    put(8, ulTaskNotifyValueClear(core::ptr::null_mut(), 0));
+    // Step 3: the indexed names on the last index of the array.
+    let _ = xTaskNotify(me, 0x33, eNotifyAction::eSetValueWithOverwrite);
+    let _ = xTaskNotifyIndexed(me, LAST, 0xFF, eNotifyAction::eSetValueWithOverwrite);
+    put(9, xTaskNotifyStateClearIndexed(me, LAST) as u32);
+    let start = xTaskGetTickCount();
+    put(10, xTaskNotifyWaitIndexed(LAST, 0, 0, core::ptr::null_mut(), 2) as u32);
+    put(11, xTaskGetTickCount().wrapping_sub(start));
+    put(12, ulTaskNotifyValueClearIndexed(me, LAST, 0x0F));
+    put(13, ulTaskNotifyValueClearIndexed(me, LAST, 0));
+    if LAST != 0 {
+        // Index 0 keeps its value and its pending notification.
+        put(14, value_of(me));
+        put(15, xTaskNotifyWait(0, 0, core::ptr::null_mut(), 0) as u32);
+    }
+    // An index past the array runs the assertion hook.
+    let before = asserts();
+    put(16, xTaskNotifyStateClearIndexed(me, PAST) as u32);
+    put(17, asserts().wrapping_sub(before));
+    let before = asserts();
+    put(18, ulTaskNotifyValueClearIndexed(me, PAST, 0xFF));
+    put(19, asserts().wrapping_sub(before));
+    vTaskEndScheduler();
+}
+
+/// STD-NTF-005: Clear notification state and value
+/// @relation(SRS-NTF-005)
+#[test]
+fn std_ntf_005_clear_notification_state_and_value() {
+    let _guard = test_lock();
+    clear_record();
+    spawn(Some(clear_app), c"ntf-005", 1, core::ptr::null_mut());
+    vTaskStartScheduler();
+    // Step 1.
+    assert_eq!(
+        got(0),
+        pdPASS as u32,
+        "the state clear of a pending notification returns pdPASS"
+    );
+    assert_eq!(
+        got(1),
+        pdFALSE as u32,
+        "the wait after the state clear finds nothing pending"
+    );
+    assert_eq!(got(2), 3, "the wait after the state clear blocks for its timeout");
+    assert_eq!(
+        got(3),
+        pdFAIL as u32,
+        "the state clear returns pdFAIL when nothing is pending"
+    );
+    // Step 2.
+    assert_eq!(got(4), 0xFF, "the value clear returns the previous value");
+    assert_eq!(got(5), 0xF0, "the value clear leaves the selected bits clear");
+    assert_eq!(got(6), pdTRUE as u32, "the value clear leaves the notification pending");
+    assert_eq!(
+        got(7),
+        pdPASS as u32,
+        "the state clear accepts a null handle for the caller"
+    );
+    assert_eq!(got(8), 0xAA, "the state clear leaves the value");
+    // Step 3.
+    assert_eq!(got(9), pdPASS as u32, "the indexed state clear returns pdPASS");
+    assert_eq!(got(10), pdFALSE as u32, "the indexed wait finds nothing pending");
+    assert_eq!(got(11), 2, "the indexed wait blocks for its timeout");
+    assert_eq!(got(12), 0xFF, "the indexed value clear returns the previous value");
+    assert_eq!(got(13), 0xF0, "the indexed value clear leaves the selected bits clear");
+    if LAST != 0 {
+        assert_eq!(got(14), 0x33, "index 0 keeps its value");
+        assert_eq!(got(15), pdTRUE as u32, "index 0 keeps its pending notification");
+    }
+    // Abnormal inputs.
+    assert_eq!(got(16), pdFAIL as u32, "an index past the array does not succeed");
+    assert_eq!(got(17), 1, "an index past the array runs the assertion hook once");
+    assert_eq!(got(18), 0, "an index past the array returns zero");
+    assert_eq!(got(19), 1, "an index past the array runs the assertion hook once");
+}
