@@ -8,7 +8,8 @@ use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use oxide_rtos::{
     pdPASS, pvPortMalloc, queueSEND_TO_BACK, test_lock, vPortSimulateInterruptEnter, vPortSimulateInterruptExit,
     vTaskEndScheduler, vTaskStartScheduler, xQueueCreate, xQueueCreateStatic, xQueueGenericSendFromISR, xQueueReceive,
-    xQueueReceiveFromISR, xQueueSend, xQueueSendToBack, xTaskCreate, QueueHandle_t, StaticQueue_t, TaskHandle_t,
+    xQueueReceiveFromISR, xQueueSend, xQueueSendToBack, xQueueSendToFront, xTaskCreate, QueueHandle_t, StaticQueue_t,
+    TaskHandle_t,
 };
 
 /// Values the test application stores for the case under test, in the order it stored them.
@@ -191,4 +192,35 @@ fn std_queue_003_01_send_to_back() {
     run_in_task(send_to_back_app);
     let pass = pdPASS as u32;
     assert_eq!(recorded(), [pass, pass, ITEM_A, ITEM_B, ITEM_C, ITEM_D, ITEM_A]);
+}
+
+fn send_to_front_app() {
+    // Inputs: an empty queue.
+    let queue = xQueueCreate(3, 4);
+    // Step 1: item A by xQueueSendToBack, then item B by xQueueSendToFront.
+    record(xQueueSendToBack(queue, item_in(&ITEM_A), 0) as u32);
+    record(xQueueSendToFront(queue, item_in(&ITEM_B), 0) as u32);
+    // Step 2: receive once.
+    record(receive_now(queue));
+    record(receive_now(queue));
+
+    // Boundary: a front send into an empty queue, and front sends that fill the queue.
+    let _ = xQueueSendToFront(queue, item_in(&ITEM_C), 0);
+    record(receive_now(queue));
+    let _ = xQueueSendToBack(queue, item_in(&ITEM_A), 0);
+    let _ = xQueueSendToFront(queue, item_in(&ITEM_B), 0);
+    let _ = xQueueSendToFront(queue, item_in(&ITEM_D), 0);
+    record(receive_now(queue));
+    record(receive_now(queue));
+    record(receive_now(queue));
+}
+
+/// STD-QUEUE-003-02: Send to front
+/// @relation(LLR-QUEUE-003-02)
+#[test]
+fn std_queue_003_02_send_to_front() {
+    let _guard = test_lock();
+    run_in_task(send_to_front_app);
+    let pass = pdPASS as u32;
+    assert_eq!(recorded(), [pass, pass, ITEM_B, ITEM_A, ITEM_C, ITEM_D, ITEM_B, ITEM_A]);
 }

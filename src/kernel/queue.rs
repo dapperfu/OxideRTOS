@@ -279,6 +279,7 @@ pub(super) enum Step {
 }
 
 /// @relation(LLR-QUEUE-003-01)
+/// @relation(LLR-QUEUE-003-02)
 pub(super) fn queue_send_step(
     k: &mut Kernel,
     queue: *mut Queue,

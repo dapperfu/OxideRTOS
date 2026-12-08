@@ -115,6 +115,7 @@ pub extern "C" fn xQueueCreateStatic(
 }
 
 /// @relation(LLR-QUEUE-003-01)
+/// @relation(LLR-QUEUE-003-02)
 ///
 /// Copy an item into a queue. `position` is back, front, or overwrite.
 ///
@@ -167,7 +168,7 @@ pub extern "C" fn xQueueSendToBack(queue: QueueHandle_t, item: *const c_void, wa
     xQueueGenericSend(queue, item, wait, queueSEND_TO_BACK)
 }
 
-/// @relation(SRS-QUEUE-003)
+/// @relation(LLR-QUEUE-003-02)
 ///
 /// Copy an item so it is received next.
 ///
