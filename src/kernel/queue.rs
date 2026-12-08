@@ -10,6 +10,7 @@ use core::ptr;
 
 const MAX_PRIO: usize = configMAX_PRIORITIES;
 pub(super) const Q_QUEUE: u8 = 0;
+/// @relation(LLR-SEM-001-01)
 #[allow(dead_code)]
 pub(super) const Q_BINARY: u8 = 1;
 #[allow(dead_code)]

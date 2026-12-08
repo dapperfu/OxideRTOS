@@ -537,6 +537,7 @@ pub extern "C" fn xQueueSelectFromSet(set: QueueHandle_t, member: *mut QueueHand
     xQueueReceive(set, member.cast(), wait)
 }
 
+/// @relation(LLR-SEM-001-01)
 fn make_sem(length: usize, initial: usize, kind: u8) -> QueueHandle_t {
     let handle: SemaphoreHandle_t =
         super::run::with_kernel(|kernel| alloc_queue(kernel, length, 0, kind, initial).cast());
@@ -546,7 +547,7 @@ fn make_sem(length: usize, initial: usize, kind: u8) -> QueueHandle_t {
     handle
 }
 
-/// @relation(SRS-SEM-001)
+/// @relation(LLR-SEM-001-01)
 ///
 /// Create a binary semaphore. It is empty until a give.
 ///

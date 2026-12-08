@@ -10,6 +10,7 @@
 
 typedef QueueHandle_t SemaphoreHandle_t;
 
+/* @relation(LLR-SEM-001-01) */
 SemaphoreHandle_t xSemaphoreCreateBinary(void);
 SemaphoreHandle_t xSemaphoreCreateBinaryStatic(StaticQueue_t *pxStaticSemaphore);
 SemaphoreHandle_t xSemaphoreCreateCounting(UBaseType_t uxMaxCount, UBaseType_t uxInitialCount);

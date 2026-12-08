@@ -1,0 +1,39 @@
+//! Host development checks for the semaphore and mutex services.
+//!
+//! These checks are written from the Software Test Description cases STD-SEM-*.
+//! They run on the hosted build. They do not replace the bench procedure and they
+//! are not qualification evidence. Where a case uses a pin and an analyzer to show
+//! order over time, these checks record order and tick counts in atomics.
+
+use core::sync::atomic::Ordering;
+use oxide_rtos::*;
+
+/// Create until the heap is used up. Returns the number created and the growth of the
+/// malloc-failed hook count.
+fn create_until_null(create: extern "C" fn() -> SemaphoreHandle_t) -> (u32, u32) {
+    let before = MALLOC_FAIL_HITS.load(Ordering::SeqCst);
+    let mut made = 0u32;
+    while made < 4096 && !create().is_null() {
+        made += 1;
+    }
+    (made, MALLOC_FAIL_HITS.load(Ordering::SeqCst).wrapping_sub(before))
+}
+
+/// STD-SEM-001-01: Create a binary semaphore
+/// @relation(LLR-SEM-001-01)
+#[test]
+fn std_sem_001_01_create_a_binary_semaphore() {
+    let _guard = test_lock();
+    let handle = xSemaphoreCreateBinary();
+    assert!(!handle.is_null());
+}
+
+/// STD-SEM-001-01: Create a binary semaphore (creation fails when no memory is left)
+/// @relation(LLR-SEM-001-01)
+#[test]
+fn std_sem_001_01_binary_creation_without_memory_returns_null() {
+    let _guard = test_lock();
+    let (made, hook_runs) = create_until_null(xSemaphoreCreateBinary);
+    assert!(made > 0 && made < 4096);
+    assert!(hook_runs >= 1);
+}
