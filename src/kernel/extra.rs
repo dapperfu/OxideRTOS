@@ -152,6 +152,7 @@ pub(super) fn clear_event_wait(k: &mut Kernel, task: *mut Task) {
     let _ = k;
 }
 
+/// @relation(SRS-BUF-002)
 pub(super) fn clear_stream_wait(task: *mut Task) {
     if task.is_null() {
         return;
@@ -537,10 +538,12 @@ fn notify_wait_step(
     (Step::Blocked, 0)
 }
 
+/// @relation(SRS-BUF-002)
 fn stream_space(stream: *mut Stream) -> usize {
     unsafe { (*stream).cap.saturating_sub((*stream).count) }
 }
 
+/// @relation(SRS-BUF-002)
 fn stream_write(stream: *mut Stream, data: *const u8, len: usize) -> usize {
     let space = stream_space(stream);
     let n = len.min(space);
@@ -555,6 +558,7 @@ fn stream_write(stream: *mut Stream, data: *const u8, len: usize) -> usize {
     n
 }
 
+/// @relation(SRS-BUF-002)
 fn stream_read(stream: *mut Stream, data: *mut u8, len: usize) -> usize {
     unsafe {
         let n = len.min((*stream).count);
@@ -569,6 +573,7 @@ fn stream_read(stream: *mut Stream, data: *mut u8, len: usize) -> usize {
     }
 }
 
+/// @relation(SRS-BUF-002)
 fn wake_stream(k: &mut Kernel, task: *mut Task) {
     if task.is_null() {
         return;
@@ -579,18 +584,100 @@ fn wake_stream(k: &mut Kernel, task: *mut Task) {
     k.wake_task(task, true);
 }
 
+/// @relation(SRS-BUF-002)
+///
+/// Progress of one blocking send or receive call.
+struct StreamCall {
+    resumed: bool,
+    wake: Option<u32>,
+}
+
+/// @relation(SRS-BUF-002)
+///
+/// Space a send needs before it can move the whole request.
+fn stream_need(stream: *mut Stream, len: usize) -> usize {
+    unsafe {
+        if (*stream).message {
+            len.saturating_add(4)
+        } else {
+            len.min((*stream).cap)
+        }
+    }
+}
+
+/// @relation(SRS-BUF-002)
+///
+/// Store what fits and wake the waiting reader.
+fn stream_put(k: &mut Kernel, stream: *mut Stream, data: *const u8, len: usize) -> usize {
+    unsafe {
+        let wrote = if (*stream).message {
+            if stream_space(stream) >= len.saturating_add(4) {
+                let prefix = (len as u32).to_ne_bytes();
+                stream_write(stream, prefix.as_ptr(), 4);
+                stream_write(stream, data, len)
+            } else {
+                0
+            }
+        } else {
+            stream_write(stream, data, len)
+        };
+        if wrote > 0 && (*stream).count >= (*stream).trigger {
+            let waiter = (*stream).recv_wait;
+            (*stream).recv_wait = ptr::null_mut();
+            wake_stream(k, waiter);
+        }
+        wrote
+    }
+}
+
+/// @relation(SRS-BUF-002)
+///
+/// Remove what is stored, up to `len` bytes, and wake the waiting writer.
+fn stream_take(k: &mut Kernel, stream: *mut Stream, data: *mut u8, len: usize) -> usize {
+    unsafe {
+        let got = if (*stream).message {
+            let mut got = 0;
+            if (*stream).count >= 4 {
+                let mut prefix = [0u8; 4];
+                let saved_tail = (*stream).tail;
+                let saved_count = (*stream).count;
+                stream_read(stream, prefix.as_mut_ptr(), 4);
+                let need = u32::from_ne_bytes(prefix) as usize;
+                if (*stream).count >= need && need <= len {
+                    got = stream_read(stream, data, need);
+                } else {
+                    (*stream).tail = saved_tail;
+                    (*stream).count = saved_count;
+                }
+            }
+            got
+        } else {
+            stream_read(stream, data, len)
+        };
+        if got > 0 {
+            let waiter = (*stream).send_wait;
+            (*stream).send_wait = ptr::null_mut();
+            wake_stream(k, waiter);
+        }
+        got
+    }
+}
+
+/// @relation(SRS-BUF-002)
 fn stream_send_step(
     k: &mut Kernel,
     stream: *mut Stream,
     data: *const c_void,
     len: usize,
     wait: TickType_t,
+    call: &mut StreamCall,
 ) -> (super::queue::Step, usize) {
     use super::queue::Step;
     if stream.is_null() || unsafe { !(*stream).live } || data.is_null() {
         return (Step::Done(pdFAIL), 0);
     }
     let task = k.current;
+    let mut expired = false;
     unsafe {
         if !(*stream).writer.is_null() && (*stream).writer != task && !task.is_null() {
             return (Step::Done(pdFAIL), 0);
@@ -598,69 +685,47 @@ fn stream_send_step(
         if !task.is_null() {
             (*stream).writer = task;
         }
-        if !task.is_null() && (*task).event_ok && (*task).stream == stream {
+        if call.resumed && !task.is_null() {
+            expired = !(*task).event_ok;
             (*task).event_ok = false;
-        }
-        if !task.is_null() && (*task).timed_out && (*task).stream.is_null() && (*stream).send_wait.is_null() {
             (*task).timed_out = false;
-            return (Step::Done(pdFAIL), 0);
-        }
-        if (*stream).message {
-            let need = len.saturating_add(4);
-            if need > (*stream).cap {
-                return (Step::Done(pdFAIL), 0);
-            }
-            if stream_space(stream) >= need {
-                let prefix = (len as u32).to_ne_bytes();
-                stream_write(stream, prefix.as_ptr(), 4);
-                stream_write(stream, data.cast(), len);
-                if (*stream).count >= (*stream).trigger {
-                    let waiter = (*stream).recv_wait;
-                    (*stream).recv_wait = ptr::null_mut();
-                    wake_stream(k, waiter);
-                }
-                return (Step::Done(pdPASS), len);
-            }
-        } else {
-            let wrote = stream_write(stream, data.cast(), len);
-            if wrote > 0 && (*stream).count >= (*stream).trigger {
-                let waiter = (*stream).recv_wait;
-                (*stream).recv_wait = ptr::null_mut();
-                wake_stream(k, waiter);
-            }
-            if wrote == len || (wrote > 0 && wait == 0) {
-                return (Step::Done(pdPASS), wrote);
-            }
-            if wrote > 0 {
-                return (Step::Done(pdPASS), wrote);
+            clear_stream_wait(task);
+            if let Some(when) = call.wake {
+                expired = expired || when.wrapping_sub(k.tick) as i32 <= 0;
             }
         }
     }
-    if wait == 0 || !k.task_context() {
-        return (Step::Done(pdFAIL), 0);
+    let need = stream_need(stream, len);
+    let never = need > unsafe { (*stream).cap };
+    if stream_space(stream) >= need || expired || never || wait == 0 || !k.task_context() {
+        let wrote = stream_put(k, stream, data.cast(), len);
+        return (Step::Done(if wrote > 0 { pdPASS } else { pdFAIL }), wrote);
+    }
+    if !call.resumed {
+        call.wake = if wait == portMAX_DELAY {
+            None
+        } else {
+            Some(k.tick.wrapping_add(wait))
+        };
     }
     unsafe {
         (*stream).send_wait = task;
-        (*task).stream = stream;
     }
-    let wake = if wait == portMAX_DELAY {
-        None
-    } else {
-        Some(k.tick.wrapping_add(wait))
-    };
-    k.block_current(wake, ptr::null_mut(), false);
+    k.block_current(call.wake, ptr::null_mut(), false);
     unsafe {
         (*task).stream = stream;
     }
     (Step::Blocked, 0)
 }
 
+/// @relation(SRS-BUF-002)
 fn stream_recv_step(
     k: &mut Kernel,
     stream: *mut Stream,
     data: *mut c_void,
     len: usize,
     wait: TickType_t,
+    call: &mut StreamCall,
 ) -> (super::queue::Step, usize) {
     use super::queue::Step;
     if stream.is_null() || unsafe { !(*stream).live } {
@@ -674,48 +739,26 @@ fn stream_recv_step(
         if !task.is_null() {
             (*stream).reader = task;
         }
-        if !task.is_null() && (*task).timed_out {
+        if call.resumed && !task.is_null() {
+            (*task).event_ok = false;
             (*task).timed_out = false;
-            return (Step::Done(pdFAIL), 0);
-        }
-        if (*stream).message {
-            if (*stream).count >= 4 {
-                let mut prefix = [0u8; 4];
-                let saved_tail = (*stream).tail;
-                let saved_count = (*stream).count;
-                stream_read(stream, prefix.as_mut_ptr(), 4);
-                let need = u32::from_ne_bytes(prefix) as usize;
-                if (*stream).count >= need && need <= len {
-                    let got = stream_read(stream, data.cast(), need);
-                    let waiter = (*stream).send_wait;
-                    (*stream).send_wait = ptr::null_mut();
-                    wake_stream(k, waiter);
-                    return (Step::Done(pdPASS), got);
-                }
-                (*stream).tail = saved_tail;
-                (*stream).count = saved_count;
-            }
-        } else if (*stream).count > 0 {
-            let got = stream_read(stream, data.cast(), len);
-            let waiter = (*stream).send_wait;
-            (*stream).send_wait = ptr::null_mut();
-            wake_stream(k, waiter);
-            return (Step::Done(pdPASS), got);
+            clear_stream_wait(task);
         }
     }
-    if wait == 0 || !k.task_context() {
-        return (Step::Done(pdFAIL), 0);
+    let floor = if unsafe { (*stream).message } { 4 } else { 0 };
+    if unsafe { (*stream).count } > floor || call.resumed || wait == 0 || !k.task_context() {
+        let got = stream_take(k, stream, data.cast(), len);
+        return (Step::Done(if got > 0 { pdPASS } else { pdFAIL }), got);
     }
-    unsafe {
-        (*stream).recv_wait = task;
-        (*task).stream = stream;
-    }
-    let wake = if wait == portMAX_DELAY {
+    call.wake = if wait == portMAX_DELAY {
         None
     } else {
         Some(k.tick.wrapping_add(wait))
     };
-    k.block_current(wake, ptr::null_mut(), false);
+    unsafe {
+        (*stream).recv_wait = task;
+    }
+    k.block_current(call.wake, ptr::null_mut(), false);
     unsafe {
         (*task).stream = stream;
     }
@@ -1844,15 +1887,22 @@ pub extern "C" fn xStreamBufferSend(
     len: usize,
     wait: TickType_t,
 ) -> usize {
+    let mut call = StreamCall {
+        resumed: false,
+        wake: None,
+    };
     loop {
-        let (step, wrote) = super::run::with_kernel(|k| stream_send_step(k, stream.cast(), data, len, wait));
+        let (step, wrote) = super::run::with_kernel(|k| stream_send_step(k, stream.cast(), data, len, wait, &mut call));
         super::run::flush_assert();
         match step {
             super::queue::Step::Done(_) => {
                 super::run::reschedule();
                 return wrote;
             }
-            super::queue::Step::Blocked => super::run::reschedule(),
+            super::queue::Step::Blocked => {
+                super::run::reschedule();
+                call.resumed = true;
+            }
         }
     }
 }
@@ -1880,7 +1930,11 @@ pub extern "C" fn xStreamBufferSendFromISR(
         if !k.in_isr {
             k.asserts_fire();
         }
-        let (step, wrote) = stream_send_step(k, stream.cast(), data, len, 0);
+        let mut call = StreamCall {
+            resumed: false,
+            wake: None,
+        };
+        let (step, wrote) = stream_send_step(k, stream.cast(), data, len, 0, &mut call);
         let wrote = match step {
             super::queue::Step::Done(_) => wrote,
             super::queue::Step::Blocked => 0,
@@ -1895,7 +1949,7 @@ pub extern "C" fn xStreamBufferSendFromISR(
     wrote
 }
 
-/// @relation(SRS-BUF-003)
+/// @relation(SRS-BUF-002)
 ///
 /// Copy bytes out of a stream buffer. One reader may use the buffer.
 ///
@@ -1915,15 +1969,22 @@ pub extern "C" fn xStreamBufferReceive(
     len: usize,
     wait: TickType_t,
 ) -> usize {
+    let mut call = StreamCall {
+        resumed: false,
+        wake: None,
+    };
     loop {
-        let (step, got) = super::run::with_kernel(|k| stream_recv_step(k, stream.cast(), data, len, wait));
+        let (step, got) = super::run::with_kernel(|k| stream_recv_step(k, stream.cast(), data, len, wait, &mut call));
         super::run::flush_assert();
         match step {
             super::queue::Step::Done(_) => {
                 super::run::reschedule();
                 return got;
             }
-            super::queue::Step::Blocked => super::run::reschedule(),
+            super::queue::Step::Blocked => {
+                super::run::reschedule();
+                call.resumed = true;
+            }
         }
     }
 }
@@ -1951,7 +2012,11 @@ pub extern "C" fn xStreamBufferReceiveFromISR(
         if !k.in_isr {
             k.asserts_fire();
         }
-        let (step, got) = stream_recv_step(k, stream.cast(), data, len, 0);
+        let mut call = StreamCall {
+            resumed: false,
+            wake: None,
+        };
+        let (step, got) = stream_recv_step(k, stream.cast(), data, len, 0, &mut call);
         let got = match step {
             super::queue::Step::Done(_) => got,
             super::queue::Step::Blocked => 0,

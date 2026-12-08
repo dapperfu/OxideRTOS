@@ -579,3 +579,181 @@ fn std_buf_001_failed_dynamic_creation_returns_null() {
     assert!(!fixed.is_null());
     assert_eq!(MALLOC_FAIL_HITS.load(Ordering::SeqCst), hooks_before + 1);
 }
+
+static STREAM: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+
+fn stream() -> StreamBufferHandle_t {
+    STREAM.load(Ordering::SeqCst)
+}
+
+fn new_stream(capacity: usize, trigger: usize) {
+    let handle = xStreamBufferCreate(capacity, trigger);
+    assert!(!handle.is_null());
+    STREAM.store(handle, Ordering::SeqCst);
+}
+
+fn receive_one(wait: u32) -> u32 {
+    let mut out = [0xEEu8; 1];
+    if receive_bytes(stream(), &mut out, wait) == 1 {
+        u32::from(out[0])
+    } else {
+        0xFFFF
+    }
+}
+
+fn pack(bytes: &[u8]) -> u32 {
+    bytes.iter().fold(0u32, |acc, byte| (acc << 8) | u32::from(*byte))
+}
+
+extern "C" fn buf002_order(_arg: *mut c_void) {
+    // Step 1: send the three bytes and receive them.
+    put(0, send_bytes(stream(), &[1, 2, 3], 0) as u32);
+    put(1, receive_one(0));
+    put(2, receive_one(0));
+    put(3, receive_one(0));
+    // The order also holds when the stored bytes wrap past the end of the storage.
+    let mut wrapped = 1;
+    for round in 0u8..6 {
+        let data = [round, round.wrapping_add(50), round.wrapping_add(100)];
+        let mut out = [0u8; 3];
+        if send_bytes(stream(), &data, 0) != 3 || receive_bytes(stream(), &mut out, 0) != 3 || out != data {
+            wrapped = 0;
+        }
+    }
+    put(4, wrapped);
+    // Step 2: receive on the empty buffer.
+    vTaskDelay(1);
+    let mut out = [0u8; 4];
+    let start = xTaskGetTickCount();
+    put(5, receive_bytes(stream(), &mut out, 4) as u32);
+    put(6, xTaskGetTickCount().wrapping_sub(start));
+    let start = xTaskGetTickCount();
+    put(7, receive_bytes(stream(), &mut out, 0) as u32);
+    put(8, xTaskGetTickCount().wrapping_sub(start));
+    put(9, 1);
+    vTaskEndScheduler();
+}
+
+/// STD-BUF-002: Stream byte order
+/// @relation(SRS-BUF-002)
+#[test]
+fn std_buf_002_bytes_come_out_in_order_and_empty_receive_times_out() {
+    let _guard = test_lock();
+    clear_records();
+    new_stream(8, 1);
+    spawn(Some(buf002_order), c"order", 2);
+    vTaskStartScheduler();
+    assert_eq!(get(9), 1);
+    assert_eq!(get(0), 3);
+    assert_eq!(
+        [get(1), get(2), get(3)],
+        [1, 2, 3],
+        "bytes were not received in the order sent"
+    );
+    assert_eq!(get(4), 1, "byte order was lost when the storage wrapped");
+    assert_eq!(get(5), 0, "the empty receive returned bytes");
+    assert_eq!(get(6), 4, "the empty receive did not block for 4 ticks");
+    assert_eq!(get(7), 0);
+    assert_eq!(get(8), 0, "a zero-tick receive blocked");
+}
+
+extern "C" fn buf002_send_timeout(_arg: *mut c_void) {
+    put(0, send_bytes(stream(), &[1, 2], 0) as u32);
+    vTaskDelay(1);
+    // Room for two of four bytes: the send waits, then moves the part that fits.
+    let start = xTaskGetTickCount();
+    put(1, send_bytes(stream(), &[3, 4, 5, 6], 3) as u32);
+    put(2, xTaskGetTickCount().wrapping_sub(start));
+    // Full buffer.
+    let start = xTaskGetTickCount();
+    put(3, send_bytes(stream(), &[9], 0) as u32);
+    put(4, xTaskGetTickCount().wrapping_sub(start));
+    let start = xTaskGetTickCount();
+    put(5, send_bytes(stream(), &[9], 2) as u32);
+    put(6, xTaskGetTickCount().wrapping_sub(start));
+    let mut out = [0u8; 8];
+    put(7, receive_bytes(stream(), &mut out, 0) as u32);
+    put(8, pack(&out[..4]));
+    // A zero-tick send of more than fits moves the part that fits at once.
+    let start = xTaskGetTickCount();
+    put(9, send_bytes(stream(), &[1, 2, 3, 4, 5, 6], 0) as u32);
+    put(10, xTaskGetTickCount().wrapping_sub(start));
+    put(11, 1);
+    vTaskEndScheduler();
+}
+
+/// STD-BUF-002: Stream byte order
+/// @relation(SRS-BUF-002)
+#[test]
+fn std_buf_002_send_blocks_up_to_the_tick_count_then_moves_what_fits() {
+    let _guard = test_lock();
+    clear_records();
+    new_stream(4, 1);
+    spawn(Some(buf002_send_timeout), c"send", 2);
+    vTaskStartScheduler();
+    assert_eq!(get(11), 1);
+    assert_eq!(get(0), 2);
+    assert_eq!(get(1), 2, "a timed-out send did not return the count that fit");
+    assert_eq!(
+        get(2),
+        3,
+        "the send did not wait 3 ticks for room for the whole request"
+    );
+    assert_eq!(get(3), 0);
+    assert_eq!(get(4), 0, "a zero-tick send to a full buffer blocked");
+    assert_eq!(get(5), 0);
+    assert_eq!(get(6), 2, "a send to a full buffer did not block for 2 ticks");
+    assert_eq!(get(7), 4);
+    assert_eq!(get(8), 0x0102_0304, "a partial send broke the byte order");
+    assert_eq!(get(9), 4);
+    assert_eq!(get(10), 0);
+}
+
+extern "C" fn buf002_writer(_arg: *mut c_void) {
+    put(0, send_bytes(stream(), &[1, 2, 3, 4], 0) as u32);
+    // The reader frees one byte after 2 ticks. That is not enough room, so the wait goes on
+    // to the supplied tick count, measured from the call.
+    let start = xTaskGetTickCount();
+    put(1, send_bytes(stream(), &[5, 6, 7], 6) as u32);
+    put(2, xTaskGetTickCount().wrapping_sub(start));
+    // The reader frees two bytes, one tick apart. The send completes on the second.
+    let start = xTaskGetTickCount();
+    put(3, send_bytes(stream(), &[8, 9], 10) as u32);
+    put(4, xTaskGetTickCount().wrapping_sub(start));
+    put(5, 1);
+    vTaskEndScheduler();
+}
+
+extern "C" fn buf002_reader(_arg: *mut c_void) {
+    vTaskDelay(2);
+    put(6, receive_one(0));
+    vTaskDelay(5);
+    put(7, receive_one(0));
+    vTaskDelay(1);
+    // The writer runs as soon as this receive makes room.
+    let _ = receive_one(0);
+}
+
+/// STD-BUF-002: Stream byte order
+/// @relation(SRS-BUF-002)
+#[test]
+fn std_buf_002_send_wait_is_limited_to_the_supplied_tick_count() {
+    let _guard = test_lock();
+    clear_records();
+    new_stream(4, 1);
+    spawn(Some(buf002_writer), c"writer", 2);
+    spawn(Some(buf002_reader), c"reader", 1);
+    vTaskStartScheduler();
+    assert_eq!(get(5), 1);
+    assert_eq!(get(0), 4);
+    assert_eq!(get(6), 1);
+    assert_eq!(get(1), 1, "the timed-out send did not move the one byte that fit");
+    assert_eq!(get(2), 6, "the send wait was not 6 ticks from the call");
+    assert_eq!(get(7), 2);
+    assert_eq!(
+        get(3),
+        2,
+        "the send did not complete when room for the whole request appeared"
+    );
+    assert_eq!(get(4), 2, "the send did not complete on the tick that made room");
+}
