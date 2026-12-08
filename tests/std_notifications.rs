@@ -238,3 +238,45 @@ fn std_ntf_002_04_notify_by_overwrite() {
     assert_eq!(got(5), pdTRUE as u32);
     assert_eq!(got(6), 4);
 }
+
+extern "C" fn without_overwrite_app(_arg: *mut c_void) {
+    let me = xTaskGetCurrentTaskHandle();
+    preset(0);
+    put(0, xTaskNotify(me, 3, eNotifyAction::eSetValueWithoutOverwrite) as u32);
+    put(1, value_of(me));
+    put(2, xTaskNotify(me, 4, eNotifyAction::eSetValueWithoutOverwrite) as u32);
+    put(3, value_of(me));
+    // The indexed name fails the same way while the notification is pending.
+    put(
+        4,
+        xTaskNotifyIndexed(me, 0, 6, eNotifyAction::eSetValueWithoutOverwrite) as u32,
+    );
+    put(5, value_of(me));
+    let mut waited = 0u32;
+    put(6, xTaskNotifyWait(0, 0, &mut waited, 0) as u32);
+    put(7, waited);
+    // After the wait no notification is pending, so the value is stored again.
+    put(8, xTaskNotify(me, 4, eNotifyAction::eSetValueWithoutOverwrite) as u32);
+    put(9, value_of(me));
+    vTaskEndScheduler();
+}
+
+/// STD-NTF-002-05: Notify without overwrite
+/// @relation(LLR-NTF-002-05)
+#[test]
+fn std_ntf_002_05_notify_without_overwrite() {
+    let _guard = test_lock();
+    clear_record();
+    spawn(Some(without_overwrite_app), c"ntf-002-05", 1, core::ptr::null_mut());
+    vTaskStartScheduler();
+    assert_eq!(got(0), pdPASS as u32, "the first call returns pdPASS");
+    assert_eq!(got(1), 3, "the first call stores the value");
+    assert_eq!(got(2), pdFAIL as u32, "the second call returns pdFAIL");
+    assert_eq!(got(3), 3, "the second call leaves the stored value unchanged");
+    assert_eq!(got(4), pdFAIL as u32, "the indexed call returns pdFAIL");
+    assert_eq!(got(5), 3, "the indexed call leaves the stored value unchanged");
+    assert_eq!(got(6), pdTRUE as u32, "the first notification is still pending");
+    assert_eq!(got(7), 3, "the waiter reads the first value");
+    assert_eq!(got(8), pdPASS as u32, "a call after the wait returns pdPASS");
+    assert_eq!(got(9), 4, "a call after the wait stores the value");
+}

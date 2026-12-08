@@ -278,6 +278,7 @@ pub enum eTaskState {
 /// @relation(LLR-NTF-002-02)
 /// @relation(LLR-NTF-002-03)
 /// @relation(LLR-NTF-002-04)
+/// @relation(LLR-NTF-002-05)
 ///
 /// Notification update actions.
 #[repr(C)]
