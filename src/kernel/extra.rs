@@ -283,6 +283,7 @@ fn notify_index(index: UBaseType_t) -> Option<usize> {
 }
 
 /// @relation(LLR-NTF-002-01)
+/// @relation(LLR-NTF-002-02)
 fn notify_apply(task: *mut Task, index: usize, action: eNotifyAction, value: u32) -> bool {
     unsafe {
         let pending = (*task).notify_state[index] == NOTIFY_PENDING;
@@ -306,6 +307,7 @@ fn notify_apply(task: *mut Task, index: usize, action: eNotifyAction, value: u32
 }
 
 /// @relation(LLR-NTF-002-01)
+/// @relation(LLR-NTF-002-02)
 fn notify_step(k: &mut Kernel, task: *mut Task, index: usize, action: eNotifyAction, value: u32) -> super::queue::Step {
     use super::queue::Step;
     if task.is_null() || unsafe { !(*task).live } {
@@ -1104,6 +1106,7 @@ pub extern "C" fn vEventGroupDelete(group: EventGroupHandle_t) {
 
 /// @relation(LLR-NTF-002-01)
 /// @relation(SRS-NTF-001)
+/// @relation(LLR-NTF-002-02)
 ///
 /// Update one notification entry and wake the task when it is waiting on that entry.
 ///
@@ -1147,6 +1150,7 @@ pub extern "C" fn xTaskGenericNotify(
 
 /// @relation(SRS-NTF-001)
 /// @relation(LLR-NTF-002-01)
+/// @relation(LLR-NTF-002-02)
 ///
 /// Notify one entry of the notification array of a task. The entry index is below
 /// `configTASK_NOTIFICATION_ARRAY_ENTRIES`.
@@ -1168,6 +1172,7 @@ pub extern "C" fn xTaskNotifyIndexed(
 }
 
 /// @relation(LLR-NTF-002-01)
+/// @relation(LLR-NTF-002-02)
 ///
 /// Notify entry zero of the notification array of a task with one of the notify actions.
 ///
@@ -1183,6 +1188,7 @@ pub extern "C" fn xTaskNotify(task: TaskHandle_t, value: u32, action: eNotifyAct
 }
 
 /// @relation(LLR-NTF-002-01)
+/// @relation(LLR-NTF-002-02)
 ///
 /// Update a notification from interrupt context. This does not block.
 ///

@@ -124,3 +124,43 @@ fn std_ntf_002_01_notify_with_no_action() {
     assert_eq!(got(6), 5, "the value still remains 5");
     assert_eq!(got(7), pdTRUE as u32, "the notification is still pending");
 }
+
+extern "C" fn set_bits_app(_arg: *mut c_void) {
+    let me = xTaskGetCurrentTaskHandle();
+    preset(0x1);
+    put(0, xTaskNotify(me, 0x4, eNotifyAction::eSetBits) as u32);
+    let mut waited = 0u32;
+    put(1, xTaskNotifyWait(0, 0, &mut waited, 0) as u32);
+    put(2, waited);
+    // No bits: the value stays and the notification still pends.
+    put(3, xTaskNotify(me, 0, eNotifyAction::eSetBits) as u32);
+    put(4, xTaskNotifyWait(0, 0, &mut waited, 0) as u32);
+    put(5, waited);
+    // All bits, through the indexed name.
+    put(
+        6,
+        xTaskNotifyIndexed(me, 0, 0xFFFF_FFFF, eNotifyAction::eSetBits) as u32,
+    );
+    put(7, xTaskNotifyWait(0, 0, &mut waited, 0) as u32);
+    put(8, waited);
+    vTaskEndScheduler();
+}
+
+/// STD-NTF-002-02: Notify by setting bits
+/// @relation(LLR-NTF-002-02)
+#[test]
+fn std_ntf_002_02_notify_by_setting_bits() {
+    let _guard = test_lock();
+    clear_record();
+    spawn(Some(set_bits_app), c"ntf-002-02", 1, core::ptr::null_mut());
+    vTaskStartScheduler();
+    assert_eq!(got(0), pdPASS as u32, "eSetBits returns pdPASS");
+    assert_eq!(got(1), pdTRUE as u32, "the wait finds the notification");
+    assert_eq!(got(2), 0x5, "the waited value is 0x5");
+    assert_eq!(got(3), pdPASS as u32, "eSetBits with no bits returns pdPASS");
+    assert_eq!(got(4), pdTRUE as u32, "eSetBits with no bits pends the notification");
+    assert_eq!(got(5), 0x5, "eSetBits with no bits leaves the value");
+    assert_eq!(got(6), pdPASS as u32, "eSetBits with all bits returns pdPASS");
+    assert_eq!(got(7), pdTRUE as u32);
+    assert_eq!(got(8), 0xFFFF_FFFF, "all notified bits are set");
+}
