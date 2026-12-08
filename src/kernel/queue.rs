@@ -344,6 +344,7 @@ fn aborted_or_timeout(k: &mut Kernel) -> Option<Step> {
     None
 }
 
+/// @relation(LLR-QUEUE-005-01)
 pub(super) fn queue_recv_step(
     k: &mut Kernel,
     queue: *mut Queue,

@@ -6,7 +6,7 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use oxide_rtos::{
-    errQUEUE_FULL, pdPASS, pvPortMalloc, queueSEND_TO_BACK, test_lock, uxQueueMessagesWaiting,
+    errQUEUE_FULL, pdPASS, portMAX_DELAY, pvPortMalloc, queueSEND_TO_BACK, test_lock, uxQueueMessagesWaiting,
     vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskEndScheduler, vTaskStartScheduler, xQueueAddToSet,
     xQueueCreate, xQueueCreateSet, xQueueCreateStatic, xQueueGenericSendFromISR, xQueueOverwrite, xQueueReceive,
     xQueueReceiveFromISR, xQueueSend, xQueueSendToBack, xQueueSendToFront, xTaskCreate, xTaskGetTickCount,
@@ -63,6 +63,16 @@ fn item_in(value: &u32) -> *const c_void {
 
 fn item_out(value: &mut u32) -> *mut c_void {
     (value as *mut u32).cast()
+}
+
+static SHARED_QUEUE: AtomicUsize = AtomicUsize::new(0);
+
+fn share_queue(queue: QueueHandle_t) {
+    SHARED_QUEUE.store(queue as usize, Ordering::SeqCst);
+}
+
+fn shared_queue() -> QueueHandle_t {
+    SHARED_QUEUE.load(Ordering::SeqCst) as QueueHandle_t
 }
 
 const fn blank_queue() -> StaticQueue_t {
@@ -268,4 +278,45 @@ fn std_queue_004_overwrite_a_length_one_queue() {
     run_in_task(overwrite_app);
     let pass = pdPASS as u32;
     assert_eq!(recorded(), [pass, pass, 0, 1, 2, pass, 3, pass, 1, 2, 1, 1, 1]);
+}
+
+extern "C" fn late_sender(_arg: *mut c_void) {
+    let _ = xQueueSend(shared_queue(), item_in(&ITEM_C), 0);
+    let _ = xQueueSend(shared_queue(), item_in(&ITEM_D), 0);
+    loop {
+        oxide_rtos::vTaskDelay(portMAX_DELAY);
+    }
+}
+
+fn receive_app() {
+    // Inputs: a queue holding A then B.
+    let queue = xQueueCreate(2, 4);
+    let _ = xQueueSend(queue, item_in(&ITEM_A), 0);
+    let _ = xQueueSend(queue, item_in(&ITEM_B), 0);
+    record(uxQueueMessagesWaiting(queue));
+    // Step 1: receive once. Step 2: record the item and the waiting count.
+    let mut out = 0u32;
+    record(xQueueReceive(queue, item_out(&mut out), 0) as u32);
+    record(out);
+    record(uxQueueMessagesWaiting(queue));
+    // The next receive takes the item that is now the oldest.
+    record(receive_now(queue));
+    record(uxQueueMessagesWaiting(queue));
+
+    // A receive that waits on the empty queue gets the oldest item once one is sent.
+    share_queue(queue);
+    spawn(late_sender, c"std-send", 1);
+    out = 0;
+    record(xQueueReceive(queue, item_out(&mut out), portMAX_DELAY) as u32);
+    record(out);
+}
+
+/// STD-QUEUE-005-01: Receive removes the oldest item
+/// @relation(LLR-QUEUE-005-01)
+#[test]
+fn std_queue_005_01_receive_removes_the_oldest_item() {
+    let _guard = test_lock();
+    run_in_task(receive_app);
+    let pass = pdPASS as u32;
+    assert_eq!(recorded(), [2, pass, ITEM_A, 1, ITEM_B, 0, pass, ITEM_C]);
 }
