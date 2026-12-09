@@ -141,5 +141,8 @@ fn overwrite_of_a_longer_queue_reaches_the_assertion_hook() {
     let _guard = test_lock();
     set_asserts(true);
     run(task_longer);
-    assert!(got(0) >= 1, "xQueueOverwrite on a length-two queue did not reach the assertion hook");
+    assert!(
+        got(0) >= 1,
+        "xQueueOverwrite on a length-two queue did not reach the assertion hook"
+    );
 }
