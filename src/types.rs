@@ -234,10 +234,16 @@ pub const errQUEUE_EMPTY: BaseType_t = 0;
 pub const errCOULD_NOT_ALLOCATE_REQUIRED_MEMORY: BaseType_t = -1;
 
 /// Scheduler is suspended.
+///
+/// @relation(SRS-STATE-006)
 pub const taskSCHEDULER_SUSPENDED: BaseType_t = 0;
 /// Scheduler has not been started.
+///
+/// @relation(SRS-STATE-006)
 pub const taskSCHEDULER_NOT_STARTED: BaseType_t = 1;
 /// Scheduler is running.
+///
+/// @relation(SRS-STATE-006)
 pub const taskSCHEDULER_RUNNING: BaseType_t = 2;
 
 /// Append a queue item.

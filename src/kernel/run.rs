@@ -131,6 +131,9 @@ impl Kernel {
         false
     }
 
+    /// @relation(SRS-STATE-006)
+    ///
+    /// Reference values: not started, suspended by vTaskSuspendAll, or running.
     fn scheduler_state(&self) -> BaseType_t {
         if !self.running {
             taskSCHEDULER_NOT_STARTED
@@ -1149,6 +1152,7 @@ pub extern "C" fn xTaskResumeAll() -> BaseType_t {
 }
 
 /// @relation(SRS-STATE-001)
+/// @relation(SRS-STATE-006)
 ///
 /// Return whether the scheduler is running, suspended, or not started.
 ///
