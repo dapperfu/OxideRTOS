@@ -1605,7 +1605,11 @@ pub extern "C" fn xStreamBufferSend(
     let start = super::run::with_kernel(|k| k.tick);
     loop {
         let (step, wrote) = super::run::with_kernel(|k| {
-            let left = if wait == portMAX_DELAY { wait } else { wait.saturating_sub(k.tick.wrapping_sub(start)) };
+            let left = if wait == portMAX_DELAY {
+                wait
+            } else {
+                wait.saturating_sub(k.tick.wrapping_sub(start))
+            };
             stream_send_step(k, stream.cast(), data, len, left)
         });
         super::run::flush_assert();

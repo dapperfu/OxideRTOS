@@ -25,7 +25,10 @@ extern "C" fn sender(_arg: *mut c_void) {
     // then writes the two bytes that fit.
     let more = [3u8, 4, 5, 6];
     let start = xTaskGetTickCount();
-    SENT.store(xStreamBufferSend(stream(), more.as_ptr().cast(), 4, 3), Ordering::SeqCst);
+    SENT.store(
+        xStreamBufferSend(stream(), more.as_ptr().cast(), 4, 3),
+        Ordering::SeqCst,
+    );
     TICKS.store(xTaskGetTickCount().wrapping_sub(start), Ordering::SeqCst);
     let mut out = [0u8; 4];
     let got = xStreamBufferReceive(stream(), out.as_mut_ptr().cast(), 4, 0);
@@ -41,7 +44,17 @@ fn a_send_that_cannot_complete_blocks_for_its_wait_then_writes_what_fits() {
     let s = xStreamBufferCreate(4, 1);
     assert!(!s.is_null());
     STREAM.store(s as usize, Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(sender), c"s".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(sender),
+            c"s".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     assert_eq!(SENT.load(Ordering::SeqCst), 2);
     assert_eq!(TICKS.load(Ordering::SeqCst), 3);
