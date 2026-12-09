@@ -415,6 +415,7 @@ fn mutex_give(k: &mut Kernel, queue: *mut Queue) -> Step {
             return Step::Done(pdPASS);
         }
         (*current).mutexes_held = (*current).mutexes_held.saturating_sub(1);
+        // @relation(SRS-TIME-008)
         if (*current).mutexes_held == 0 {
             k.set_effective(current, (*current).base_prio);
         }
@@ -463,10 +464,12 @@ fn mutex_take(k: &mut Kernel, queue: *mut Queue, wait: TickType_t) -> Step {
         if (*current).timed_out {
             // @relation(SRS-STATE-007)
             (*current).timed_out = false;
+            k.disinherit_after_timeout(queue);
             return Step::Done(pdFAIL);
         }
         if (*current).aborted {
             (*current).aborted = false;
+            k.disinherit_after_timeout(queue);
             return Step::Done(pdFAIL);
         }
     }
@@ -474,6 +477,7 @@ fn mutex_take(k: &mut Kernel, queue: *mut Queue, wait: TickType_t) -> Step {
         return Step::Done(pdFAIL);
     }
     unsafe {
+        // @relation(SRS-TIME-008)
         k.inherit((*queue).holder, (*current).eff_prio);
     }
     // @relation(SRS-STATE-007)
@@ -530,6 +534,9 @@ impl Kernel {
         }
     }
 
+    /// @relation(SRS-TIME-008)
+    ///
+    /// Raise the mutex holder to the priority of a task that now waits for the mutex.
     pub(super) fn inherit(&mut self, holder: *mut Task, prio: usize) {
         if holder.is_null() {
             return;
@@ -540,6 +547,28 @@ impl Kernel {
         }
         self.set_effective(holder, prio);
         self.note_preempt(holder);
+    }
+
+    /// @relation(SRS-TIME-008)
+    ///
+    /// After a waiter stops waiting without the mutex, set a holder that holds only this mutex to the higher of
+    /// its base priority and the priority of the highest task still waiting, as the reference does after a
+    /// timeout.
+    pub(super) fn disinherit_after_timeout(&mut self, queue: *mut Queue) {
+        let holder = unsafe { (*queue).holder };
+        if holder.is_null() || unsafe { (*holder).mutexes_held } != 1 {
+            return;
+        }
+        let waiters = unsafe { (*queue).recv_bmp };
+        let highest = if waiters == 0 {
+            0
+        } else {
+            31 - waiters.leading_zeros() as usize
+        };
+        let target = unsafe { (*holder).base_prio }.max(highest);
+        if unsafe { (*holder).eff_prio } != target {
+            self.set_effective(holder, target);
+        }
     }
 
     pub(super) fn asserts_fire(&mut self) {
