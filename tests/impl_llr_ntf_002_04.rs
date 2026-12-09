@@ -49,7 +49,14 @@ extern "C" fn body(_arg: *mut c_void) {
 fn action_matches_the_requirement() {
     let _guard = test_lock();
     FAILED.store(u32::MAX, Ordering::SeqCst);
-    let code = xTaskCreate(Some(body), c"ntf".as_ptr(), 4096, core::ptr::null_mut(), 1, core::ptr::null_mut());
+    let code = xTaskCreate(
+        Some(body),
+        c"ntf".as_ptr(),
+        4096,
+        core::ptr::null_mut(),
+        1,
+        core::ptr::null_mut(),
+    );
     assert_eq!(code, pdPASS);
     vTaskStartScheduler();
     assert_eq!(FAILED.load(Ordering::SeqCst), 0);
