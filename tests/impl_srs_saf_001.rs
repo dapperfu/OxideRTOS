@@ -63,7 +63,14 @@ fn medium_task_does_not_run_while_the_high_task_waits_on_the_mutex() {
     MEDIUM_TICKS.store(0, Ordering::SeqCst);
     MUTEX.store(xSemaphoreCreateMutex(), Ordering::SeqCst);
     for (entry, priority) in [(low as extern "C" fn(*mut c_void), 1), (medium, 2), (high, 3)] {
-        let code = xTaskCreate(Some(entry), c"t".as_ptr(), 2048, core::ptr::null_mut(), priority, core::ptr::null_mut());
+        let code = xTaskCreate(
+            Some(entry),
+            c"t".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            priority,
+            core::ptr::null_mut(),
+        );
         assert_eq!(code, pdPASS);
     }
     vTaskStartScheduler();
