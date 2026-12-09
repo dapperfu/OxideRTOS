@@ -46,8 +46,28 @@ fn both_callers_complete_the_rendezvous_and_an_already_set_call_does_not_block()
     let g = xEventGroupCreate();
     assert!(!g.is_null());
     GROUP.store(g as usize, Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(a), c"a".as_ptr(), 2048, core::ptr::null_mut(), 2, core::ptr::null_mut()), pdPASS);
-    assert_eq!(xTaskCreate(Some(b), c"b".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(a),
+            c"a".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            2,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
+    assert_eq!(
+        xTaskCreate(
+            Some(b),
+            c"b".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     assert_eq!(A_GOT.load(Ordering::SeqCst) & 0x3, 0x3);
     assert_eq!(B_GOT.load(Ordering::SeqCst) & 0x3, 0x3);
