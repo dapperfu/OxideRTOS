@@ -40,11 +40,39 @@ pub const configUSE_TASK_NOTIFICATIONS: u32 = 1;
 pub const configTASK_NOTIFICATION_ARRAY_ENTRIES: usize = 1;
 /// Tick width. Zero selects a 32-bit tick.
 pub const configUSE_16_BIT_TICKS: u32 = 0;
-/// Default configuration is one core. Multicore builds may raise this value.
+/// Default configuration is one core. Multicore host tests enable `multicore-host`.
 ///
 /// @relation(SRS-MC-001)
 /// @relation(SRS-ADP-002)
+#[cfg(not(feature = "multicore-host"))]
 pub const configNUMBER_OF_CORES: u32 = 1;
+/// Host SMP model uses two logical cores.
+///
+/// @relation(SRS-MC-001)
+/// @relation(SRS-ADP-002)
+#[cfg(feature = "multicore-host")]
+pub const configNUMBER_OF_CORES: u32 = 2;
+/// Enable FreeRTOS-named core affinity services when more than one core is configured.
+///
+/// @relation(SRS-MC-003)
+/// @relation(SRS-MC-007)
+pub const configUSE_CORE_AFFINITY: u32 = if configNUMBER_OF_CORES > 1 { 1 } else { 0 };
+/// Default affinity mask for new tasks when affinity is enabled (`tskNO_AFFINITY` style).
+///
+/// @relation(SRS-MC-003)
+pub const configTASK_DEFAULT_CORE_AFFINITY: u32 = 0xFFFF_FFFF;
+/// Allow different priorities to run concurrently across cores.
+///
+/// @relation(SRS-MC-002)
+pub const configRUN_MULTIPLE_PRIORITIES: u32 = if configNUMBER_OF_CORES > 1 { 1 } else { 0 };
+/// Task preemption-disable APIs (SMP).
+///
+/// @relation(SRS-MC-007)
+pub const configUSE_TASK_PREEMPTION_DISABLE: u32 = 0;
+/// Passive idle hook enable (SMP).
+///
+/// @relation(SRS-MC-007)
+pub const configUSE_PASSIVE_IDLE_HOOK: u32 = 0;
 /// Idle hook is enabled.
 pub const configUSE_IDLE_HOOK: u32 = 1;
 /// Tick hook is enabled.

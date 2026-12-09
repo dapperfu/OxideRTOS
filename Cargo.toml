@@ -18,10 +18,20 @@ default = ["default-hooks", "test-hooks"]
 default-hooks = []
 # Host verification controls. Excluded from the qualified configuration.
 test-hooks = []
+# Host SMP model with configNUMBER_OF_CORES == 2. Excluded from the qualified configuration.
+multicore-host = []
 # Qualified configuration: kernel library, no host operating system, no verification hooks.
 qualified = []
+# Select Cortex-M7 assumptions on thumbv7em-none-eabihf (cache/TCM/barriers). @relation(SRS-PORT-006)
+cortex-m7 = []
 
 [dependencies]
+# Re-exports native atomics when the target has CAS.
+portable-atomic = { version = "1", default-features = false }
+
+# Cortex-M0+ has no exclusive-monitor CAS; single-core interrupt masking provides RMW.
+[target.thumbv6m-none-eabi.dependencies]
+portable-atomic = { version = "1", default-features = false, features = ["unsafe-assume-single-core"] }
 
 [dev-dependencies]
 log = "0.4"
