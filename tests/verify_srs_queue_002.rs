@@ -16,8 +16,7 @@ use core::ptr::null_mut;
 use core::sync::atomic::{AtomicI64, Ordering::SeqCst};
 use oxide_rtos::*;
 
-const ZERO: AtomicI64 = AtomicI64::new(0);
-static R: [AtomicI64; 32] = [ZERO; 32];
+static R: [AtomicI64; 32] = [const { AtomicI64::new(0) }; 32];
 
 fn rec(slot: usize, value: i64) {
     R[slot].store(value, SeqCst);
@@ -125,7 +124,7 @@ extern "C" fn task_pointer(_arg: *mut c_void) {
     let _ = pointer;
     let mut out: *const u32 = core::ptr::null();
     rec(1, xQueueReceive(queue, &mut out as *mut *const u32 as *mut c_void, 0) as i64);
-    rec(2, (out == &TARGET as *const u32) as i64);
+    rec(2, core::ptr::eq(out, &TARGET) as i64);
     vTaskEndScheduler();
 }
 
