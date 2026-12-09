@@ -82,17 +82,32 @@ extern "C" fn task_u32(_arg: *mut c_void) {
 extern "C" fn task_struct(_arg: *mut c_void) {
     let size = core::mem::size_of::<Record>();
     let queue = xQueueCreate(2, size as UBaseType_t);
-    let mut first = Record { a: 0x1122_3344, b: 0x5566, c: [1, 2, 3, 4, 5, 6] };
+    let mut first = Record {
+        a: 0x1122_3344,
+        b: 0x5566,
+        c: [1, 2, 3, 4, 5, 6],
+    };
     let second = Record { a: 7, b: 8, c: [9; 6] };
     rec(0, xQueueSend(queue, &first as *const Record as *const c_void, 0) as i64);
-    rec(1, xQueueSend(queue, &second as *const Record as *const c_void, 0) as i64);
+    rec(
+        1,
+        xQueueSend(queue, &second as *const Record as *const c_void, 0) as i64,
+    );
     // The caller reuses its buffer after the send.
     first = Record { a: 0, b: 0, c: [0; 6] };
     let _ = first;
     let mut out = [0xA5u8; 64];
     rec(2, xQueueReceive(queue, out.as_mut_ptr() as *mut c_void, 0) as i64);
     let got_first = unsafe { core::ptr::read_unaligned(out.as_ptr() as *const Record) };
-    rec(3, (got_first == Record { a: 0x1122_3344, b: 0x5566, c: [1, 2, 3, 4, 5, 6] }) as i64);
+    rec(
+        3,
+        (got_first
+            == Record {
+                a: 0x1122_3344,
+                b: 0x5566,
+                c: [1, 2, 3, 4, 5, 6],
+            }) as i64,
+    );
     rec(4, out[size..].iter().all(|byte| *byte == 0xA5) as i64);
     let mut out2 = [0xA5u8; 64];
     rec(5, xQueueReceive(queue, out2.as_mut_ptr() as *mut c_void, 0) as i64);
@@ -119,11 +134,17 @@ extern "C" fn task_pointer(_arg: *mut c_void) {
     let size = core::mem::size_of::<*const u32>();
     let queue = xQueueCreate(1, size as UBaseType_t);
     let mut pointer: *const u32 = &TARGET;
-    rec(0, xQueueSend(queue, &pointer as *const *const u32 as *const c_void, 0) as i64);
+    rec(
+        0,
+        xQueueSend(queue, &pointer as *const *const u32 as *const c_void, 0) as i64,
+    );
     pointer = core::ptr::null();
     let _ = pointer;
     let mut out: *const u32 = core::ptr::null();
-    rec(1, xQueueReceive(queue, &mut out as *mut *const u32 as *mut c_void, 0) as i64);
+    rec(
+        1,
+        xQueueReceive(queue, &mut out as *mut *const u32 as *mut c_void, 0) as i64,
+    );
     rec(2, core::ptr::eq(out, &TARGET) as i64);
     vTaskEndScheduler();
 }
