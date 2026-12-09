@@ -23,8 +23,8 @@ Recorded 2026-12-08. Development tools only. Not qualified under DO-330 / ISO 26
 | `-Zcoverage-options=condition` accepted | Yes (compile to object succeeded) |
 | Legacy `-Zcoverage-options=mcdc` | Rejected; valid values are `block` \| `branch` \| `condition` |
 | System `llvm-cov` / `llvm-profdata` | Present (LLVM 18.1.3) |
-| `rustup component add llvm-tools-preview` (nightly) | Failed: download retry exhaustion from static.rust-lang.org |
-| `cargo install cargo-llvm-cov` | May fail when linker TMPDIR is not writable; re-run with writable `TMPDIR` |
+| `rustup component add llvm-tools-preview` (nightly) | Installed 2026-12-08; use toolchain `llvm-profdata`/`llvm-cov` (not system LLVM 18) for nightly profraw |
+| `cargo install cargo-llvm-cov` | Available under `/tmp/cargo-llvm-cov-root/bin` when installed with writable `TMPDIR` |
 
 OxideRTOS MC/DC evidence shall use nightly condition coverage plus system LLVM 18 report tools. Do not equate branch coverage with MC/DC.
 
