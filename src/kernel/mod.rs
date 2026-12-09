@@ -365,6 +365,10 @@ struct Kernel {
     pub crit: u32,
     pub irq_masked: bool,
     pub pended_ticks: u32,
+    /// @relation(SRS-KRN-003)
+    ///
+    /// Pended ticks whose tick hook already ran during vTaskSuspendAll.
+    pub pended_hooked: u32,
     pub task_count: u32,
     pub registry: *mut Task,
     pub termination: *mut Task,
@@ -406,6 +410,7 @@ impl Kernel {
             crit: 0,
             irq_masked: false,
             pended_ticks: 0,
+            pended_hooked: 0,
             task_count: 0,
             registry: ptr::null_mut(),
             termination: ptr::null_mut(),

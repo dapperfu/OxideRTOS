@@ -397,18 +397,22 @@ extern "C" fn idle_entry(_param: *mut c_void) {
 
 fn apply_pended() {
     loop {
-        let more = with_kernel(|kernel| {
+        let step = with_kernel(|kernel| {
             if kernel.pended_ticks == 0 || kernel.suspend != 0 || kernel.crit != 0 || kernel.irq_masked {
-                return false;
+                return None;
             }
             kernel.pended_ticks -= 1;
             kernel.advance_one_tick();
-            true
+            // @relation(SRS-KRN-003)
+            // A tick that ran its hook while scheduling was suspended does not run it again.
+            let hooked = kernel.pended_hooked > 0;
+            kernel.pended_hooked = kernel.pended_hooked.saturating_sub(1);
+            Some(!hooked)
         });
-        if !more {
+        let Some(run_hook) = step else {
             break;
-        }
-        if configUSE_TICK_HOOK != 0 {
+        };
+        if run_hook && configUSE_TICK_HOOK != 0 {
             call_tick_hook();
         }
         with_kernel(|kernel| kernel.tick_hook_due = false);
@@ -1316,6 +1320,12 @@ pub extern "C" fn xPortSysTickHandler() {
         }
         if kernel.suspend > 0 || kernel.irq_masked || kernel.crit > 0 {
             kernel.pended_ticks = kernel.pended_ticks.saturating_add(1);
+            // @relation(SRS-KRN-003)
+            // vTaskSuspendAll does not mask interrupts, so the tick and its hook still run.
+            if kernel.suspend > 0 && !kernel.irq_masked && kernel.crit == 0 {
+                kernel.pended_hooked = kernel.pended_hooked.saturating_add(1);
+                return true;
+            }
             return false;
         }
         kernel.in_isr = true;
