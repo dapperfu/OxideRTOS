@@ -48,7 +48,9 @@ impl Heap {
     }
 
     pub fn alloc(&mut self, size: usize) -> *mut c_void {
-        if size == 0 {
+        // @relation(SRS-KRN-008)
+        // A request larger than the largest class has no block that can hold it.
+        if size == 0 || size > class_bytes(CLASS_COUNT - 1) {
             return core::ptr::null_mut();
         }
         let class = size_class(size);
