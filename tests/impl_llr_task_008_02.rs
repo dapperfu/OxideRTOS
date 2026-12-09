@@ -19,7 +19,14 @@ extern "C" fn reader(_arg: *mut c_void) {
 fn handle_query_returns_the_created_priority() {
     let _guard = test_lock();
     let mut handle: TaskHandle_t = core::ptr::null_mut();
-    let code = xTaskCreate(Some(reader), c"p3".as_ptr(), 2048, core::ptr::null_mut(), 3, &mut handle);
+    let code = xTaskCreate(
+        Some(reader),
+        c"p3".as_ptr(),
+        2048,
+        core::ptr::null_mut(),
+        3,
+        &mut handle,
+    );
     assert_eq!(code, pdPASS);
     assert_eq!(uxTaskPriorityGet(handle), 3);
 }
@@ -28,7 +35,14 @@ fn handle_query_returns_the_created_priority() {
 fn null_query_returns_the_caller_priority() {
     let _guard = test_lock();
     SEEN.store(99, Ordering::SeqCst);
-    let code = xTaskCreate(Some(reader), c"p3".as_ptr(), 2048, core::ptr::null_mut(), 3, core::ptr::null_mut());
+    let code = xTaskCreate(
+        Some(reader),
+        c"p3".as_ptr(),
+        2048,
+        core::ptr::null_mut(),
+        3,
+        core::ptr::null_mut(),
+    );
     assert_eq!(code, pdPASS);
     vTaskStartScheduler();
     assert_eq!(SEEN.load(Ordering::SeqCst), 3);
