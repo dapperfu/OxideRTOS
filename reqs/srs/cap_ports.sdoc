@@ -46,6 +46,77 @@ RELATIONS:
   VALUE: SSS-MC-004
 
 [REQUIREMENT]
+UID: LLR-PORT-002-01
+TITLE: Three independent MPC5748G images
+STATEMENT: The OxideRTOS CSCI shall provide three independently linked images for DEVKIT-MPC5748G core instances with distinct target JSON, linker, and startup artifacts per core variant.
+RATIONALE: Independent images enable AMP and per-core bring-up.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-002
+
+[REQUIREMENT]
+UID: LLR-PORT-002-02
+TITLE: z4 versus z2 ISA separation
+STATEMENT: The OxideRTOS CSCI shall keep e200z4-class and e200z2-class DEVKIT-MPC5748G images on ISA-compatible builds and shall refuse illegal task migration between those ISA classes.
+RATIONALE: Heterogeneous cores are not architecturally equivalent.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-002
+- TYPE: Parent
+  VALUE: SRS-MC-004
+
+[REQUIREMENT]
+UID: LLR-PORT-002-03
+TITLE: Secondary-core release sequence
+STATEMENT: The OxideRTOS CSCI shall document and implement the secondary-core release sequence required to start non-boot cores on DEVKIT-MPC5748G under stated NXP assumptions when manuals are available, and shall mark the sequence BLOCKED with named missing manuals otherwise.
+RATIONALE: Secondary cores do not start without a defined release path.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-002
+
+[REQUIREMENT]
+UID: LLR-PORT-002-04
+TITLE: Shared memory ownership and ICC
+STATEMENT: The OxideRTOS CSCI shall define shared-memory ownership regions and inter-core communication endpoints for DEVKIT-MPC5748G AMP and concurrent SMP-plus-AMP configurations, including cache or ordering maintenance hooks required by the port.
+RATIONALE: Cross-core communication needs owned regions and ordering rules.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-002
+- TYPE: Parent
+  VALUE: SRS-AMP-002
+
+[REQUIREMENT]
+UID: LLR-PORT-002-05
+TITLE: Owner flash and HIL procedures
+STATEMENT: The OxideRTOS project shall provide owner-side flash, debug, and HIL procedures for DEVKIT-MPC5748G images and shall import owner results through the verification owner-import path without inventing physical evidence.
+RATIONALE: Physical execution remains owner-side until hardware is attached.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-002
+- TYPE: Parent
+  VALUE: SSS-VER-003
+
+[REQUIREMENT]
 UID: SRS-PORT-003
 TITLE: Cortex-M4F port
 STATEMENT: The OxideRTOS CSCI shall provide a Cortex-M4F port for thumbv7em-none-eabihf that preserves integer and floating-point context, integrates NVIC priorities, and documents privilege and MPU integration points.
@@ -111,3 +182,81 @@ STATUS: Draft
 RELATIONS:
 - TYPE: Parent
   VALUE: SRS-PORT-001
+
+[REQUIREMENT]
+UID: SRS-PORT-006
+TITLE: Cortex-M7 port
+STATEMENT: The OxideRTOS CSCI shall provide a Cortex-M7 port for thumbv7em-none-eabihf that documents cache, TCM, and barrier assumptions separately from the Cortex-M4F port and preserves required execution state across context switches.
+RATIONALE: M7 is not treated as identical to M4F.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-006
+
+[REQUIREMENT]
+UID: SRS-PORT-007
+TITLE: Cortex-M33 port
+STATEMENT: The OxideRTOS CSCI shall provide a Cortex-M33 port for thumbv8m.main-none-eabihf that integrates interrupt masking and documents TrustZone and MPU hooks without claiming TrustZone certification.
+RATIONALE: M33 requires its own privilege and protection integration points.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-006
+
+[REQUIREMENT]
+UID: SRS-PORT-008
+TITLE: Cortex-M0+ port
+STATEMENT: The OxideRTOS CSCI shall provide a Cortex-M0+ port for thumbv6m-none-eabi that preserves integer context without floating-point assumptions.
+RATIONALE: M0+ has no FP unit and must not inherit M4F FP paths.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-006
+
+[REQUIREMENT]
+UID: SRS-PORT-009
+TITLE: RV64GC port
+STATEMENT: The OxideRTOS CSCI shall provide an RV64GC port for riscv64gc-unknown-none-elf that preserves 64-bit integer context and states privilege, interrupt, and timer assumptions separately from RV32IMAC.
+RATIONALE: 64-bit width bugs must be exposed early.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-007
+
+[REQUIREMENT]
+UID: SRS-PORT-010
+TITLE: RV32IMAFC port
+STATEMENT: The OxideRTOS CSCI shall provide an RV32IMAFC port that preserves integer and single-precision floating-point context and states privilege, interrupt, and timer assumptions.
+RATIONALE: Single-precision FP context is a distinct portability profile.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-007
+
+[REQUIREMENT]
+UID: SRS-PORT-011
+TITLE: RV32IMAFDC port
+STATEMENT: The OxideRTOS CSCI shall provide an RV32IMAFDC port that preserves integer and double-precision floating-point context and states privilege, interrupt, and timer assumptions.
+RATIONALE: Double-precision FP context is a distinct portability profile.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-007
