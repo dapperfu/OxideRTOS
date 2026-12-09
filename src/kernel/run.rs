@@ -45,12 +45,18 @@ pub(super) fn pend_assert() {
     PENDING_ASSERT.store(true, Ordering::SeqCst);
 }
 
+/// @relation(SRS-KRN-007)
+///
+/// Runs the assert hook after the kernel borrow ends.
 pub(super) fn flush_assert() {
     if PENDING_ASSERT.swap(false, Ordering::SeqCst) {
         call_assert_hook();
     }
 }
 
+/// @relation(SRS-KRN-007)
+///
+/// Runs the malloc-failed hook after the kernel borrow ends.
 pub(super) fn malloc_failed() {
     if configUSE_MALLOC_FAILED_HOOK != 0 {
         call_malloc_hook();
@@ -67,6 +73,9 @@ pub(super) fn reschedule() {
     }
 }
 
+/// @relation(SRS-KRN-007)
+///
+/// Runs the stack-overflow hook after `plan` returns.
 fn report_overflow() {
     let task = OVERFLOW.swap(ptr::null_mut(), Ordering::SeqCst);
     if !task.is_null() {
@@ -354,6 +363,8 @@ extern "C" fn idle_entry(_param: *mut c_void) {
     loop {
         with_kernel(Kernel::reap);
         if configUSE_IDLE_HOOK != 0 {
+            // @relation(SRS-KRN-007)
+            // The idle hook runs only when no kernel or application mask is held.
             let masked = with_kernel(|kernel| kernel.irq_masked || kernel.crit != 0);
             if !masked {
                 call_idle_hook();
@@ -1311,6 +1322,8 @@ pub extern "C" fn xPortSysTickHandler() {
         kernel.tick_hook_due = false;
         due
     });
+    // @relation(SRS-KRN-007)
+    // The tick hook runs from tick processing, the reference exception, after the kernel borrow ends.
     if hooked && configUSE_TICK_HOOK != 0 {
         call_tick_hook();
     }
