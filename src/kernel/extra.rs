@@ -1960,6 +1960,7 @@ pub extern "C" fn xTimerChangePeriod(timer: TimerHandle_t, period: TickType_t, w
 }
 
 /// @relation(SRS-TMR-004)
+/// @relation(LLR-TMR-003-05)
 ///
 /// Queue a delete command.
 ///
