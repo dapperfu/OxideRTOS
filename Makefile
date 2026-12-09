@@ -3,7 +3,8 @@ REQS := reqs
 STAGING := .strictdoc-export
 STRICTDOC ?= strictdoc
 
-.PHONY: help pages serve clean requirements-html build run test test-verbose test-doc test-coverage lint lint-fix format fmt-check check qualified devkit flash c-abi-headers
+.PHONY: help pages serve clean requirements-html build run test test-verbose test-doc test-coverage lint lint-fix format fmt-check check qualified devkit flash c-abi-headers \
+	devkit-mpc5748g devkit-mpc5748g-z4a devkit-mpc5748g-z4b devkit-mpc5748g-z2
 
 .DEFAULT_GOAL := pages
 
@@ -29,6 +30,10 @@ help:
 	@echo "qualified          cargo build without verification hooks"
 	@echo "devkit             development VLE archive, ELF, and Intel HEX for the DEVKIT-MPC5744P"
 	@echo "flash              program that HEX with OpenSDA"
+	@echo "devkit-mpc5748g    assemble and link z4a, z4b, and z2 bring-up stubs"
+	@echo "devkit-mpc5748g-z4a  independent z4a boot stub image"
+	@echo "devkit-mpc5748g-z4b  independent z4b secondary stub image"
+	@echo "devkit-mpc5748g-z2   independent z2 AMP stub image"
 	@echo "c-abi-headers      syntax-check C and C++ ABI smoke sources against include/"
 
 pages: $(DOCS)/index.html requirements-html
@@ -187,3 +192,60 @@ flash: devkit
 		port=$$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'); \
 	fi; \
 	"$(OPENSDA)" flash --port "$$port" $(DEVKIT_OUT)/devkit-mpc5744p.hex
+
+# DEVKIT-MPC5748G bring-up scaffolding: three independent stub images.
+# @relation(LLR-PORT-002-01)
+# @relation(LLR-PORT-002-02)
+# @relation(LLR-PORT-002-03)
+# @relation(SRS-PORT-002)
+# powerpc-unknown-eabi-clang is a development compiler. It needs qualification
+# before it is used on a certification build. These targets are not that build.
+# Secondary-core release remains BLOCKED; see targets/mpc5748g-assumptions.md.
+# ASSUMPTION: assemble with CPUs the development toolchain already accepts.
+# True MPC5748G z4/z2 ids (e200z4204n3 / e200z210n3) need reference/MPC5748G.md
+# instruction ledger + manuals; see targets/mpc5748g-assumptions.md (BLOCKED).
+MPC5748G_Z4_CPU := e200z4251n3
+MPC5748G_Z2_CPU := e200z1
+MPC5748G_Z2_FLOAT := -msoft-float
+MPC5748G_OUT_Z4A := $(CARGO_TARGET_DIR)/powerpc-mpc5748g-z4a-none-eabi/release/devkit-mpc5748g
+MPC5748G_OUT_Z4B := $(CARGO_TARGET_DIR)/powerpc-mpc5748g-z4b-none-eabi/release/devkit-mpc5748g
+MPC5748G_OUT_Z2 := $(CARGO_TARGET_DIR)/powerpc-mpc5748g-z2-none-eabi/release/devkit-mpc5748g
+
+define MPC5748G_REQUIRE_TOOLCHAIN
+	@if [ ! -x "$(E200_CLANG)" ]; then \
+		echo "BLOCKED: missing $(E200_CLANG); cannot build DEVKIT-MPC5748G stub images."; \
+		echo "Install the e200 development toolchain or set E200_BIN. Sources remain under examples/mpc5748g/ and targets/."; \
+		exit 1; \
+	fi
+	@if [ ! -x "$(E200_OBJCOPY)" ]; then \
+		echo "BLOCKED: missing $(E200_OBJCOPY); cannot emit HEX for DEVKIT-MPC5748G stubs."; \
+		exit 1; \
+	fi
+endef
+
+devkit-mpc5748g: devkit-mpc5748g-z4a devkit-mpc5748g-z4b devkit-mpc5748g-z2
+	@echo "devkit-mpc5748g stub images ready (physical flash BLOCKED without owner hardware)"
+
+devkit-mpc5748g-z4a:
+	$(MPC5748G_REQUIRE_TOOLCHAIN)
+	mkdir -p $(MPC5748G_OUT_Z4A)
+	$(E200_CLANG) --target=powerpc-unknown-eabi -mcpu=$(MPC5748G_Z4_CPU) -mvle -c examples/mpc5748g/z4a_boot.s -o $(MPC5748G_OUT_Z4A)/z4a_boot.o
+	$(E200_CLANG) --target=powerpc-unknown-eabi -mcpu=$(MPC5748G_Z4_CPU) -mvle -nostdlib -ffreestanding -Wl,--gc-sections -T targets/devkit-mpc5748g-z4a.ld $(MPC5748G_OUT_Z4A)/z4a_boot.o -o $(MPC5748G_OUT_Z4A)/z4a.elf
+	$(E200_OBJCOPY) -O ihex $(MPC5748G_OUT_Z4A)/z4a.elf $(MPC5748G_OUT_Z4A)/z4a.hex
+	@echo "devkit-mpc5748g z4a image $(MPC5748G_OUT_Z4A)/z4a.elf"
+
+devkit-mpc5748g-z4b:
+	$(MPC5748G_REQUIRE_TOOLCHAIN)
+	mkdir -p $(MPC5748G_OUT_Z4B)
+	$(E200_CLANG) --target=powerpc-unknown-eabi -mcpu=$(MPC5748G_Z4_CPU) -mvle -c examples/mpc5748g/z4b_startup.s -o $(MPC5748G_OUT_Z4B)/z4b_startup.o
+	$(E200_CLANG) --target=powerpc-unknown-eabi -mcpu=$(MPC5748G_Z4_CPU) -mvle -nostdlib -ffreestanding -Wl,--gc-sections -T targets/devkit-mpc5748g-z4b.ld $(MPC5748G_OUT_Z4B)/z4b_startup.o -o $(MPC5748G_OUT_Z4B)/z4b.elf
+	$(E200_OBJCOPY) -O ihex $(MPC5748G_OUT_Z4B)/z4b.elf $(MPC5748G_OUT_Z4B)/z4b.hex
+	@echo "devkit-mpc5748g z4b image $(MPC5748G_OUT_Z4B)/z4b.elf"
+
+devkit-mpc5748g-z2:
+	$(MPC5748G_REQUIRE_TOOLCHAIN)
+	mkdir -p $(MPC5748G_OUT_Z2)
+	$(E200_CLANG) --target=powerpc-unknown-eabi -mcpu=$(MPC5748G_Z2_CPU) -mvle $(MPC5748G_Z2_FLOAT) -c examples/mpc5748g/z2_startup.s -o $(MPC5748G_OUT_Z2)/z2_startup.o
+	$(E200_CLANG) --target=powerpc-unknown-eabi -mcpu=$(MPC5748G_Z2_CPU) -mvle $(MPC5748G_Z2_FLOAT) -nostdlib -ffreestanding -Wl,--gc-sections -T targets/devkit-mpc5748g-z2.ld $(MPC5748G_OUT_Z2)/z2_startup.o -o $(MPC5748G_OUT_Z2)/z2.elf
+	$(E200_OBJCOPY) -O ihex $(MPC5748G_OUT_Z2)/z2.elf $(MPC5748G_OUT_Z2)/z2.hex
+	@echo "devkit-mpc5748g z2 image $(MPC5748G_OUT_Z2)/z2.elf"
