@@ -670,6 +670,7 @@ impl Kernel {
             self.wake_task(task, false);
             link = next;
         }
+        // @relation(SRS-TIME-003)
         if self.preempt && self.time_slice {
             let current = self.current;
             if !current.is_null() {
