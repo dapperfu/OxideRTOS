@@ -25,10 +25,19 @@ fn asserts() -> u32 {
 extern "C" fn notifier(_arg: *mut c_void) {
     let me = xTaskGetCurrentTaskHandle();
     let action = eNotifyAction::eSetValueWithOverwrite;
-    FIRST.store(xTaskGenericNotify(me, 0, 1, action, core::ptr::null_mut()), Ordering::SeqCst);
-    LAST.store(xTaskGenericNotify(me, N - 1, 2, action, core::ptr::null_mut()), Ordering::SeqCst);
+    FIRST.store(
+        xTaskGenericNotify(me, 0, 1, action, core::ptr::null_mut()),
+        Ordering::SeqCst,
+    );
+    LAST.store(
+        xTaskGenericNotify(me, N - 1, 2, action, core::ptr::null_mut()),
+        Ordering::SeqCst,
+    );
     let before = asserts();
-    OUTSIDE.store(xTaskGenericNotify(me, N, 3, action, core::ptr::null_mut()), Ordering::SeqCst);
+    OUTSIDE.store(
+        xTaskGenericNotify(me, N, 3, action, core::ptr::null_mut()),
+        Ordering::SeqCst,
+    );
     OUTSIDE_ASSERTS.store(asserts() - before, Ordering::SeqCst);
     vTaskEndScheduler();
 }
@@ -36,7 +45,14 @@ extern "C" fn notifier(_arg: *mut c_void) {
 #[test]
 fn indexes_zero_and_n_minus_one_succeed_and_index_n_asserts() {
     let _guard = test_lock();
-    let code = xTaskCreate(Some(notifier), c"ntf".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut());
+    let code = xTaskCreate(
+        Some(notifier),
+        c"ntf".as_ptr(),
+        2048,
+        core::ptr::null_mut(),
+        1,
+        core::ptr::null_mut(),
+    );
     assert_eq!(code, pdPASS);
     vTaskStartScheduler();
     assert_eq!(FIRST.load(Ordering::SeqCst), pdPASS);
@@ -51,7 +67,10 @@ extern "C" fn parked(_arg: *mut c_void) {}
 fn every_indexed_service_asserts_on_index_n() {
     let _guard = test_lock();
     let mut task: TaskHandle_t = core::ptr::null_mut();
-    assert_eq!(xTaskCreate(Some(parked), c"tgt".as_ptr(), 256, core::ptr::null_mut(), 1, &mut task), pdPASS);
+    assert_eq!(
+        xTaskCreate(Some(parked), c"tgt".as_ptr(), 256, core::ptr::null_mut(), 1, &mut task),
+        pdPASS
+    );
 
     let before = asserts();
     assert_eq!(xTaskGenericNotifyStateClear(task, N), pdFAIL);
@@ -83,10 +102,16 @@ fn every_indexed_service_asserts_on_index_n() {
 fn in_range_indexed_services_do_not_assert() {
     let _guard = test_lock();
     let mut task: TaskHandle_t = core::ptr::null_mut();
-    assert_eq!(xTaskCreate(Some(parked), c"tgt".as_ptr(), 256, core::ptr::null_mut(), 1, &mut task), pdPASS);
+    assert_eq!(
+        xTaskCreate(Some(parked), c"tgt".as_ptr(), 256, core::ptr::null_mut(), 1, &mut task),
+        pdPASS
+    );
     let before = asserts();
     for index in [0, N - 1] {
-        assert_eq!(xTaskGenericNotify(task, index, 4, eNotifyAction::eSetBits, core::ptr::null_mut()), pdPASS);
+        assert_eq!(
+            xTaskGenericNotify(task, index, 4, eNotifyAction::eSetBits, core::ptr::null_mut()),
+            pdPASS
+        );
         assert_eq!(xTaskGenericNotifyStateClear(task, index), pdPASS);
         assert_eq!(ulTaskGenericNotifyValueClear(task, index, 4), 4);
     }
