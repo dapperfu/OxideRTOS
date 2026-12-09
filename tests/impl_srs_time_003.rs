@@ -32,7 +32,14 @@ fn equal_priority_ready_tasks_rotate_at_each_tick() {
     TURNS.store(0, Ordering::SeqCst);
     COUNT.store(0, Ordering::SeqCst);
     for id in [1usize, 2] {
-        let code = xTaskCreate(Some(turn_taker), c"slice".as_ptr(), 2048, id as *mut c_void, 1, core::ptr::null_mut());
+        let code = xTaskCreate(
+            Some(turn_taker),
+            c"slice".as_ptr(),
+            2048,
+            id as *mut c_void,
+            1,
+            core::ptr::null_mut(),
+        );
         assert_eq!(code, pdPASS);
     }
     vTaskStartScheduler();
