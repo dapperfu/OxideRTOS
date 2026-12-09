@@ -20,7 +20,7 @@
 1. [x] Save this plan to `plans/devkit-mpc5744p-hil-harness.md`
 2. [x] Create `hil/` scaffold (README, pinmap, results gitignore, common helpers, Make targets)
 3. [x] Implement `STD-TIME-001` case app (`UID=STD-TIME-001`) under `SRS-TIME-001`
-4. [ ] Update `plans/project-status-done-and-remaining.md` HIL checkboxes
+4. [x] Update `plans/project-status-done-and-remaining.md` HIL checkboxes
 
 ## Non-goals
 

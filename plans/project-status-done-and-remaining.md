@@ -75,9 +75,9 @@ Unordered. These are code and verification gaps, not a priority ranking.
 - [ ] Full IRS-style C-callable / FreeRTOS-name conformance hardening beyond types and existing entry points
 - [ ] Qualified adaptation / alternate `FreeRTOSConfig.h` images exercised in product builds
 - [ ] Host test breadth for the implemented-but-unverified object APIs above
-- [ ] STP/STD-shaped HIL harness on DEVKIT-MPC5744P (loadable cases, `TEST_CASE_UID`, GPIO instrumentation, analyzer scoring)
+- [ ] Full STP/STD HIL suite on DEVKIT-MPC5744P (remaining UIDs beyond `STD-TIME-001`, alternate configs, analyzer auto-scoring)
 - [ ] WCET / memory-ceiling analysis artifacts that support timing and resource claims in code verification
-- [ ] Production-grade bare-metal tick and interrupt integration on DEVKIT beyond the blink example
+- [ ] Production-grade bare-metal tick and interrupt integration on DEVKIT beyond the blink and first HIL case
 - [ ] Independent human review / verification records for product artifacts (agent output is not independent verification)
 
 ---
@@ -90,16 +90,18 @@ Unordered. These are code and verification gaps, not a priority ranking.
 | e200 VLE context switch assembly | Present |
 | `make devkit` / flash-oriented image pipeline | Present (development toolchain; not a certified build path) |
 | RGB blink example using delays / tick | Present (feature-complete demo) |
-| HIL qualification runner for STD-style cases | Not feature-complete |
-| Alternate config images for comparative timing | Not feature-complete |
-| Logic-analyzer / GPIO pass-fail automation | Not feature-complete |
+| HIL qualification runner for STD-style cases | Scaffold + `STD-TIME-001` image path present; suite not feature-complete |
+| Alternate config images for comparative timing | Override headers documented; Rust `CONFIG=` wiring not feature-complete |
+| Logic-analyzer / GPIO pass-fail automation | GPIO channels present; scoring remains human (not automated) |
 
 Checklist:
 
 - [x] Board example builds on the DEVKIT product path
-- [ ] HIL case harness feature-complete
+- [x] HIL scaffold (`hil/`, pin map, `make hil-build` / `hil-flash`, results layout)
+- [x] First loadable case path: `UID=STD-TIME-001` (human-scored; not independently verified)
+- [ ] HIL case harness feature-complete (full STD suite)
 - [ ] Timing / analyzer scoring feature-complete on DEVKIT
-- [ ] Qualified (no default hooks) image proven on DEVKIT with app-supplied hooks
+- [x] Qualified (no default hooks) development image with app-supplied hooks (blink + HIL case)
 
 ---
 
@@ -108,7 +110,7 @@ Checklist:
 Gaps that matter before any later independent assessment. This is **not** a claim that any standard objective is met or unmet as a formal finding.
 
 1. **Verification independence** — Product tests and code were authored in the same development stream; independent review/verification is still required.
-2. **HIL / STD execution** — Host smoke tests exist; DEVKIT HIL harness keyed to qualification cases does not.
+2. **HIL / STD execution** — Host smoke tests exist; DEVKIT HIL scaffold and `STD-TIME-001` image path exist; full STD suite execution and independent scoring do not.
 3. **Timing evidence** — Scheduling structure aims at bounded work; WCET / comparative “does not grow” measurements on target are not in place.
 4. **Trace density** — Many parent capabilities are marked; LLR-level and unmarked timing/state/adaptation areas still need code-side completion and markers as work lands.
 5. **Interface conformance evidence** — Headers and many C entry points exist; unmodified C-callability and full symbol/header inspection evidence are incomplete.
