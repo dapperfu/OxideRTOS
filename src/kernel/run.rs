@@ -1380,46 +1380,56 @@ pub extern "C" fn xPortGetMinimumEverFreeHeapSize() -> usize {
     with_kernel(|kernel| kernel.heap.min_free())
 }
 
+/// @relation(SRS-KRN-006)
 #[cfg(feature = "default-hooks")]
 fn call_idle_hook() {
     crate::hooks::vApplicationIdleHook();
 }
+/// @relation(SRS-KRN-006)
 #[cfg(not(feature = "default-hooks"))]
 fn call_idle_hook() {
     unsafe { vApplicationIdleHook() }
 }
 
+/// @relation(SRS-KRN-006)
 #[cfg(feature = "default-hooks")]
 fn call_tick_hook() {
     crate::hooks::vApplicationTickHook();
 }
+/// @relation(SRS-KRN-006)
 #[cfg(not(feature = "default-hooks"))]
 fn call_tick_hook() {
     unsafe { vApplicationTickHook() }
 }
 
+/// @relation(SRS-KRN-006)
 #[cfg(feature = "default-hooks")]
 fn call_malloc_hook() {
     crate::hooks::vApplicationMallocFailedHook();
 }
+/// @relation(SRS-KRN-006)
 #[cfg(not(feature = "default-hooks"))]
 fn call_malloc_hook() {
     unsafe { vApplicationMallocFailedHook() }
 }
 
+/// @relation(SRS-KRN-006)
 #[cfg(feature = "default-hooks")]
 fn call_assert_hook() {
     crate::hooks::vApplicationAssertHook();
 }
+/// @relation(SRS-KRN-006)
 #[cfg(not(feature = "default-hooks"))]
 fn call_assert_hook() {
     unsafe { vApplicationAssertHook() }
 }
 
+/// @relation(SRS-KRN-006)
 #[cfg(feature = "default-hooks")]
 fn call_overflow_hook(task: TaskHandle_t, name: *mut c_char) {
     crate::hooks::vApplicationStackOverflowHook(task, name);
 }
+/// @relation(SRS-KRN-006)
 #[cfg(not(feature = "default-hooks"))]
 fn call_overflow_hook(task: TaskHandle_t, name: *mut c_char) {
     unsafe { vApplicationStackOverflowHook(task, name) }
