@@ -36,8 +36,28 @@ fn equal_priority_task_keeps_running_across_ticks_until_it_yields() {
     set_preemption(true);
     set_time_slicing(false);
     TURNS.store(0, Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(first), c"a".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
-    assert_eq!(xTaskCreate(Some(second), c"b".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(first),
+            c"a".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
+    assert_eq!(
+        xTaskCreate(
+            Some(second),
+            c"b".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     set_time_slicing(true);
     assert_eq!(TURNS.load(Ordering::SeqCst), 1112);
