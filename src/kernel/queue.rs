@@ -539,6 +539,7 @@ impl Kernel {
     }
 
     /// @relation(SRS-TIME-008)
+    /// @relation(SRS-SAF-001)
     ///
     /// Raise the mutex holder to the priority of a task that now waits for the mutex.
     pub(super) fn inherit(&mut self, holder: *mut Task, prio: usize) {
