@@ -76,6 +76,9 @@ fn report_overflow() {
 }
 
 impl Kernel {
+    /// @relation(SRS-STATE-005)
+    ///
+    /// Choose the next task. No switch is planned while vTaskSuspendAll is in force.
     fn plan(&mut self) -> Option<(*mut u64, *mut u64)> {
         if !self.running || self.suspend != 0 || self.in_isr || self.crit != 0 || self.irq_masked {
             return None;
