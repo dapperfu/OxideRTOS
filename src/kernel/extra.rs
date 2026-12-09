@@ -390,7 +390,9 @@ fn notify_wait_step(
         } else {
             pending
         };
-        if !(*task).waiting_notify && !take {
+        // @relation(SRS-NTF-003)
+        // The entry bits clear only when no notification is pending.
+        if !(*task).waiting_notify && !take && !pending {
             (*task).notify_value[index] &= !clear_entry;
         }
         if ready || (*task).notify_state[index] == NOTIFY_PENDING && !take {
@@ -412,7 +414,13 @@ fn notify_wait_step(
         }
     }
     if wait == 0 {
-        return (Step::Done(if take { 0 } else { pdFAIL }), 0);
+        // @relation(SRS-NTF-003)
+        // A wait that does not block still reports the current value.
+        let value = unsafe { (*task).notify_value[index] };
+        if !take && !out.is_null() {
+            unsafe { *out = value };
+        }
+        return (Step::Done(if take { 0 } else { pdFAIL }), value);
     }
     unsafe {
         (*task).waiting_notify = true;
