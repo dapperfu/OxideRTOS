@@ -52,8 +52,22 @@ eTaskState eTaskGetState(TaskHandle_t xTask);
 UBaseType_t uxTaskGetStackHighWaterMark(TaskHandle_t xTask);
 const char *pcTaskGetName(TaskHandle_t xTaskToQuery);
 TaskHandle_t xTaskGetCurrentTaskHandle(void);
+TaskHandle_t xTaskGetCurrentTaskHandleForCore(BaseType_t xCoreID);
 TaskHandle_t xTaskGetIdleTaskHandle(void);
+TaskHandle_t xTaskGetIdleTaskHandleForCore(BaseType_t xCoreID);
 TaskHandle_t xTaskGetHandle(const char *pcNameToQuery);
+BaseType_t xTaskCreateAffinitySet(TaskFunction_t pxTaskCode, const char *pcName, uint32_t usStackDepth, void *pvParameters, UBaseType_t uxPriority, UBaseType_t uxCoreAffinityMask, TaskHandle_t *pxCreatedTask);
+TaskHandle_t xTaskCreateStaticAffinitySet(TaskFunction_t pxTaskCode, const char *pcName, uint32_t ulStackDepth, void *pvParameters, UBaseType_t uxPriority, StackType_t *puxStackBuffer, StaticTask_t *pxTaskBuffer, UBaseType_t uxCoreAffinityMask);
+void vTaskCoreAffinitySet(TaskHandle_t xTask, UBaseType_t uxCoreAffinityMask);
+UBaseType_t vTaskCoreAffinityGet(TaskHandle_t xTask);
+void vTaskPreemptionDisable(TaskHandle_t xTask);
+void vTaskPreemptionEnable(TaskHandle_t xTask);
+void vTaskYieldWithinAPI(void);
+UBaseType_t vTaskEnterCriticalFromISR(void);
+void vTaskExitCriticalFromISR(UBaseType_t uxSavedInterruptStatus);
+#define taskVALID_CORE_ID(xCoreID) ((((BaseType_t)0 <= (xCoreID)) && ((xCoreID) < (BaseType_t)configNUMBER_OF_CORES)) ? pdTRUE : pdFALSE)
+#define taskYIELD_WITHIN_API() vTaskYieldWithinAPI()
+
 UBaseType_t uxTaskGetNumberOfTasks(void);
 BaseType_t xTaskAbortDelay(TaskHandle_t xTask);
 TickType_t xTaskGetTickCount(void);

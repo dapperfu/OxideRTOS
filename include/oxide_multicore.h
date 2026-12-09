@@ -28,6 +28,11 @@ UBaseType_t oxideGetCoreId(void);
 BaseType_t oxideSetCoreId(UBaseType_t core);
 BaseType_t oxideRequestCoreReschedule(UBaseType_t core);
 BaseType_t oxideTakeCoreReschedule(UBaseType_t core);
+BaseType_t oxideEnterMulticoreCritical(void);
+BaseType_t oxideExitMulticoreCritical(void);
+#define portGET_CORE_ID() oxideGetCoreId()
+#define portYIELD_CORE(x) oxideRequestCoreReschedule((UBaseType_t)(x))
+
 BaseType_t oxideIccInit(OxideIccEndpoint *endpoint, uint8_t *bytes, uint32_t capacity);
 BaseType_t oxideIccSend(OxideIccEndpoint *endpoint, const uint8_t *data, uint32_t len);
 uint32_t oxideIccReceive(OxideIccEndpoint *endpoint, uint8_t *data, uint32_t max_len);

@@ -24,7 +24,23 @@
 #define configTASK_NOTIFICATION_ARRAY_ENTRIES 1
 #define configUSE_16_BIT_TICKS 0
 #define configNUMBER_OF_CORES 1
+#ifndef configUSE_CORE_AFFINITY
+#define configUSE_CORE_AFFINITY 0
+#endif
+#ifndef configRUN_MULTIPLE_PRIORITIES
+#define configRUN_MULTIPLE_PRIORITIES 0
+#endif
+#ifndef configUSE_TASK_PREEMPTION_DISABLE
+#define configUSE_TASK_PREEMPTION_DISABLE 0
+#endif
+#ifndef configUSE_PASSIVE_IDLE_HOOK
+#define configUSE_PASSIVE_IDLE_HOOK 0
+#endif
+#ifndef configTASK_DEFAULT_CORE_AFFINITY
+#define configTASK_DEFAULT_CORE_AFFINITY ((UBaseType_t)0xffffffffUL)
+#endif
 #define configUSE_IDLE_HOOK 1
+
 #define configUSE_TICK_HOOK 1
 #define configUSE_MALLOC_FAILED_HOOK 1
 #define configCHECK_FOR_STACK_OVERFLOW 2
