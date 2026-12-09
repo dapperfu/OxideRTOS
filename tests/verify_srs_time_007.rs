@@ -9,7 +9,7 @@
 //! the delayed state on that tick, for 2 and for 32 delayed tasks. The time bound needs the tick-hook
 //! interval on target hardware (STD-TIME-007) and is not shown by this file.
 
-use core::ffi::{c_void, CStr};
+use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, Ordering::SeqCst};
 use oxide_rtos::*;
 
@@ -69,8 +69,8 @@ fn run(population: usize) {
     );
     vTaskStartScheduler();
     assert_eq!(EARLY.load(SeqCst), 0);
-    for index in 0..population {
-        assert_eq!(WOKE_AT[index].load(SeqCst), 5, "sleeper {index} of {population}");
+    for (index, woke) in WOKE_AT.iter().enumerate().take(population) {
+        assert_eq!(woke.load(SeqCst), 5, "sleeper {index} of {population}");
     }
 }
 
