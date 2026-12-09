@@ -128,7 +128,14 @@ fn dynamic_creation_succeeds_writes_the_handle_and_runs_the_task() {
 fn dynamic_creation_with_a_null_handle_pointer_still_succeeds() {
     let _guard = test_lock();
     clear();
-    let code = xTaskCreate(Some(body), c"worker".as_ptr(), DEPTH, core::ptr::null_mut(), 1, core::ptr::null_mut());
+    let code = xTaskCreate(
+        Some(body),
+        c"worker".as_ptr(),
+        DEPTH,
+        core::ptr::null_mut(),
+        1,
+        core::ptr::null_mut(),
+    );
     assert_eq!(code, pdPASS);
     vTaskStartScheduler();
     assert_eq!(RAN.load(SeqCst), 1);
@@ -147,7 +154,14 @@ fn dynamic_creation_with_the_heap_exhausted_returns_the_allocation_failure_resul
         blocks.push(block);
     }
     let mut handle: TaskHandle_t = core::ptr::null_mut();
-    let code = xTaskCreate(Some(body), c"worker".as_ptr(), DEPTH, core::ptr::null_mut(), 1, &mut handle);
+    let code = xTaskCreate(
+        Some(body),
+        c"worker".as_ptr(),
+        DEPTH,
+        core::ptr::null_mut(),
+        1,
+        &mut handle,
+    );
     assert_eq!(code, errCOULD_NOT_ALLOCATE_REQUIRED_MEMORY);
     assert!(handle.is_null());
     assert_eq!(uxTaskGetNumberOfTasks(), 0);
