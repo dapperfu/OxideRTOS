@@ -152,3 +152,22 @@ fn a_wait_satisfied_before_the_limit_returns_early_with_the_item() {
     assert_eq!(ITEM.load(SeqCst), 5);
     assert_eq!(ELAPSED.load(SeqCst), 3);
 }
+
+extern "C" fn delay_then_wait(_arg: *mut c_void) {
+    let mut item = 0u32;
+    vTaskDelay(2);
+    let start = xTaskGetTickCount();
+    CODE.store(xQueueReceive(QUEUE.load(SeqCst), (&raw mut item).cast(), 8), SeqCst);
+    ELAPSED.store(xTaskGetTickCount() - start, SeqCst);
+    vTaskEndScheduler();
+}
+
+#[test]
+fn a_timed_wait_right_after_a_delay_still_lasts_its_ticks() {
+    let _guard = test_lock();
+    clear();
+    spawn(delay_then_wait, c"after", 1);
+    vTaskStartScheduler();
+    assert_eq!(CODE.load(SeqCst), errQUEUE_EMPTY);
+    assert_eq!(ELAPSED.load(SeqCst), 8);
+}
