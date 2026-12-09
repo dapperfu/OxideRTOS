@@ -112,7 +112,11 @@ fn reset_discards_the_items_and_keeps_the_queue() {
     assert_eq!(got(1), 0, "STD-QUEUE-008-01: items remain after reset");
     assert_eq!(got(2), 3, "free slots after reset are not the queue length");
     assert_eq!(got(3), errQUEUE_EMPTY as i64, "a discarded item was received");
-    assert_eq!(got(4), pdPASS as i64, "STD-QUEUE-008-01: later send did not return pdPASS");
+    assert_eq!(
+        got(4),
+        pdPASS as i64,
+        "STD-QUEUE-008-01: later send did not return pdPASS"
+    );
     assert_eq!(got(5), pdPASS as i64);
     assert_eq!(got(6), 3);
 }
