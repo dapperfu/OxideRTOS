@@ -1016,6 +1016,7 @@ pub extern "C" fn xEventGroupSetBitsFromISR(
     woken: *mut BaseType_t,
 ) -> BaseType_t {
     let (code, higher) = super::run::with_kernel(|k| {
+        // @relation(SRS-STATE-004)
         if !k.in_isr {
             k.asserts_fire();
         }
@@ -1029,6 +1030,8 @@ pub extern "C" fn xEventGroupSetBitsFromISR(
         wake_matching(k, group);
         (pdPASS, k.yield_pending)
     });
+    // @relation(SRS-STATE-004)
+    super::run::flush_assert();
     if !woken.is_null() && higher {
         unsafe {
             *woken = pdTRUE;
@@ -1181,6 +1184,7 @@ pub extern "C" fn xTaskGenericNotifyFromISR(
     woken: *mut BaseType_t,
 ) -> BaseType_t {
     let (code, higher) = super::run::with_kernel(|k| {
+        // @relation(SRS-STATE-004)
         if !k.in_isr {
             k.asserts_fire();
         }
@@ -1569,6 +1573,7 @@ pub extern "C" fn xStreamBufferSendFromISR(
     woken: *mut BaseType_t,
 ) -> usize {
     let (wrote, higher) = super::run::with_kernel(|k| {
+        // @relation(SRS-STATE-004)
         if !k.in_isr {
             k.asserts_fire();
         }
@@ -1579,6 +1584,8 @@ pub extern "C" fn xStreamBufferSendFromISR(
         };
         (wrote, k.yield_pending)
     });
+    // @relation(SRS-STATE-004)
+    super::run::flush_assert();
     if !woken.is_null() && higher {
         unsafe {
             *woken = pdTRUE;
@@ -1640,6 +1647,7 @@ pub extern "C" fn xStreamBufferReceiveFromISR(
     woken: *mut BaseType_t,
 ) -> usize {
     let (got, higher) = super::run::with_kernel(|k| {
+        // @relation(SRS-STATE-004)
         if !k.in_isr {
             k.asserts_fire();
         }
@@ -1650,6 +1658,8 @@ pub extern "C" fn xStreamBufferReceiveFromISR(
         };
         (got, k.yield_pending)
     });
+    // @relation(SRS-STATE-004)
+    super::run::flush_assert();
     if !woken.is_null() && higher {
         unsafe {
             *woken = pdTRUE;
@@ -1863,6 +1873,7 @@ pub extern "C" fn xTimerGenericCommand(
     loop {
         let (step_blocked, code, higher) = super::run::with_kernel(|k| {
             let from_isr = command >= tmrCOMMAND_START_FROM_ISR;
+            // @relation(SRS-STATE-004)
             if from_isr && !k.in_isr {
                 k.asserts_fire();
             }

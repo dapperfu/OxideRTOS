@@ -248,6 +248,7 @@ fn from_isr(
     woken: *mut BaseType_t,
 ) -> BaseType_t {
     let (code, higher) = super::run::with_kernel(|kernel| {
+        // @relation(SRS-STATE-004)
         if !kernel.in_isr {
             kernel.asserts_fire();
             return (errQUEUE_FULL, false);

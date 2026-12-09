@@ -685,6 +685,7 @@ fn resume_task(kernel: &mut Kernel, task: *mut Task) -> bool {
 #[no_mangle]
 pub extern "C" fn xTaskResumeFromISR(task: TaskHandle_t, woken: *mut BaseType_t) -> BaseType_t {
     let higher = with_kernel(|kernel| {
+        // @relation(SRS-STATE-004)
         if !kernel.in_isr {
             kernel.raise_assert();
         }
@@ -773,6 +774,7 @@ pub extern "C" fn uxTaskPriorityGet(task: TaskHandle_t) -> UBaseType_t {
 #[no_mangle]
 pub extern "C" fn uxTaskPriorityGetFromISR(task: TaskHandle_t) -> UBaseType_t {
     let value = with_kernel(|kernel| {
+        // @relation(SRS-STATE-004)
         if !kernel.in_isr {
             kernel.raise_assert();
         }
@@ -1032,6 +1034,7 @@ pub extern "C" fn xTaskGetTickCount() -> TickType_t {
 #[no_mangle]
 pub extern "C" fn xTaskGetTickCountFromISR() -> TickType_t {
     let tick = with_kernel(|kernel| {
+        // @relation(SRS-STATE-004)
         if !kernel.in_isr {
             kernel.raise_assert();
         }
