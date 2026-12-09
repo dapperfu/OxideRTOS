@@ -18,7 +18,14 @@ extern "C" fn parked(_arg: *mut c_void) {}
 extern "C" fn counter(_arg: *mut c_void) {
     IDLE_SEEN.store(u32::from(!xTaskGetIdleTaskHandle().is_null()), Ordering::SeqCst);
     BEFORE.store(uxTaskGetNumberOfTasks(), Ordering::SeqCst);
-    let code = xTaskCreate(Some(parked), c"extra".as_ptr(), 256, core::ptr::null_mut(), 0, core::ptr::null_mut());
+    let code = xTaskCreate(
+        Some(parked),
+        c"extra".as_ptr(),
+        256,
+        core::ptr::null_mut(),
+        0,
+        core::ptr::null_mut(),
+    );
     assert_eq!(code, pdPASS);
     AFTER.store(uxTaskGetNumberOfTasks(), Ordering::SeqCst);
     vTaskEndScheduler();
@@ -27,7 +34,14 @@ extern "C" fn counter(_arg: *mut c_void) {
 #[test]
 fn count_includes_the_idle_task_and_grows_by_one_per_creation() {
     let _guard = test_lock();
-    let code = xTaskCreate(Some(counter), c"count".as_ptr(), 2048, core::ptr::null_mut(), 2, core::ptr::null_mut());
+    let code = xTaskCreate(
+        Some(counter),
+        c"count".as_ptr(),
+        2048,
+        core::ptr::null_mut(),
+        2,
+        core::ptr::null_mut(),
+    );
     assert_eq!(code, pdPASS);
     let created = uxTaskGetNumberOfTasks();
     assert_eq!(created, 1);
