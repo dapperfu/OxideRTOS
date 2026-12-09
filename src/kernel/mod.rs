@@ -19,6 +19,9 @@ use core::ffi::c_void;
 use core::ptr;
 
 const MAX_PRIO: usize = configMAX_PRIORITIES;
+/// @relation(SRS-ADP-006)
+///
+/// The wake trie is a fixed pool inside the kernel, so a delay never allocates.
 const TRIE_NODES: usize = 512;
 const TRIE_FANOUT: usize = 16;
 pub(super) struct WakeLink {

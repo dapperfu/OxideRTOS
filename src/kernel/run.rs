@@ -216,6 +216,9 @@ impl Kernel {
         place
     }
 
+    /// @relation(SRS-ADP-006)
+    ///
+    /// The idle and timer tasks use application-provided static memory, not the heap.
     fn create_system(&mut self, entry: TaskFunction_t, priority: usize, name: *const c_char, idle: bool) -> *mut Task {
         let (tcb, stack, words) = if idle { idle_memory() } else { timer_memory() };
         if tcb.is_null() || stack.is_null() || words < MIN_STACK_WORDS {
