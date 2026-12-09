@@ -48,16 +48,61 @@ RELATIONS:
 [TEST_CASE]
 UID: STD-MC-002
 TITLE: SMP ready-state selection
-OBJECTIVE: Qualify SRS-MC-002.
-PRECONDITIONS: An SMP configuration or host model is available.
-INPUTS: Two ready tasks of unequal priority on an SMP build.
-EXPECTED_RESULTS: The higher-priority ready task is selected on an available compatible core before the lower-priority task.
-PROCEDURE: Create both tasks, start the scheduler, record running order under STD-MC-002.
-EVALUATION_CRITERIA: Pass when fixed-priority selection is observed.
+OBJECTIVE: Qualify SRS-MC-002 and LLR-MC-002-01 through LLR-MC-002-05.
+PRECONDITIONS: An SMP configuration or host model is available with configNUMBER_OF_CORES greater than 1.
+INPUTS: Two ready tasks of unequal priority that share a global ready-state set; affinity masks that permit both cores; a third ready task already marked running on one core.
+EXPECTED_RESULTS: The higher-priority affinity-eligible non-running ready task is selected; the already-running task is not selected on a second core; each core reports a distinct current and idle identity.
+PROCEDURE: Create the tasks on the host multicore model, run selection, record running order and current/idle identities under STD-MC-002.
+EVALUATION_CRITERIA: Pass when global affinity-filtered fixed-priority selection and dual-run prevention are observed.
 STATUS: Draft
 RELATIONS:
 - TYPE: Parent
   VALUE: SRS-MC-002
+  ROLE: Qualifies
+- TYPE: Parent
+  VALUE: LLR-MC-002-01
+  ROLE: Qualifies
+- TYPE: Parent
+  VALUE: LLR-MC-002-02
+  ROLE: Qualifies
+- TYPE: Parent
+  VALUE: LLR-MC-002-03
+  ROLE: Qualifies
+- TYPE: Parent
+  VALUE: LLR-MC-002-04
+  ROLE: Qualifies
+- TYPE: Parent
+  VALUE: LLR-MC-002-05
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-MC-007
+TITLE: Dual-execution refusal
+OBJECTIVE: Qualify LLR-MC-002-03.
+PRECONDITIONS: An SMP host model with two cores is available.
+INPUTS: One ready high-priority task whose affinity permits both cores.
+EXPECTED_RESULTS: After the task is running on core 0, core 1 does not select the same task.
+PROCEDURE: Mark the task running on core 0; invoke selection for core 1; store the selected identity under STD-MC-007.
+EVALUATION_CRITERIA: Pass when the same task is never current on two cores at once.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-MC-002-03
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-MC-008
+TITLE: FreeRTOS SMP API symbol presence
+OBJECTIVE: Qualify SRS-MC-007.
+PRECONDITIONS: The SMP inventory and IF-API headers are available.
+INPUTS: The Applicable rows of reference/freertos-smp-api-inventory.md.
+EXPECTED_RESULTS: Every Applicable public symbol is declared under the FreeRTOS name, and every Excluded row records a rationale.
+PROCEDURE: Inspect headers and the inventory; store the checklist under STD-MC-008.
+EVALUATION_CRITERIA: Pass when no Applicable row is missing and no Excluded row lacks rationale.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-007
   ROLE: Qualifies
 
 [TEST_CASE]
@@ -93,8 +138,8 @@ RELATIONS:
 [TEST_CASE]
 UID: STD-MC-006
 TITLE: Multicore critical section bound
-OBJECTIVE: Qualify SRS-MC-006.
-PRECONDITIONS: An SMP build is available.
+OBJECTIVE: Qualify SRS-MC-006 and LLR-MC-006-01.
+PRECONDITIONS: An SMP build is available and the contention bound document is present.
 INPUTS: Contending cores entering a multicore critical section under the documented contention limit.
 EXPECTED_RESULTS: Shared kernel state remains consistent and acquisition completes within the documented bound or fails per the documented fault behavior.
 PROCEDURE: Run the contention scenario; store timing or model results under STD-MC-006.
@@ -103,6 +148,9 @@ STATUS: Draft
 RELATIONS:
 - TYPE: Parent
   VALUE: SRS-MC-006
+  ROLE: Qualifies
+- TYPE: Parent
+  VALUE: LLR-MC-006-01
   ROLE: Qualifies
 
 [TEST_CASE]
