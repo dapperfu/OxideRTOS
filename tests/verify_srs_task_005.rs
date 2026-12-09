@@ -39,7 +39,14 @@ fn clear() {
 
 fn spawn(entry: extern "C" fn(*mut c_void), label: &CStr, priority: u32) -> TaskHandle_t {
     let mut handle: TaskHandle_t = core::ptr::null_mut();
-    let code = xTaskCreate(Some(entry), label.as_ptr(), 2048, core::ptr::null_mut(), priority, &mut handle);
+    let code = xTaskCreate(
+        Some(entry),
+        label.as_ptr(),
+        2048,
+        core::ptr::null_mut(),
+        priority,
+        &mut handle,
+    );
     assert_eq!(code, pdPASS);
     handle
 }
