@@ -62,7 +62,10 @@ fn static_task_uses_the_provided_task_control_block_and_stack() {
     let base = STORE.stack.get() as usize;
     let end = base + DEPTH * core::mem::size_of::<StackType_t>();
     let at = WORD_AT.load(SeqCst);
-    assert!(at >= base && at + 4 <= end, "task stack word {at:#x} outside provided stack {base:#x}..{end:#x}");
+    assert!(
+        at >= base && at + 4 <= end,
+        "task stack word {at:#x} outside provided stack {base:#x}..{end:#x}"
+    );
     let read_back = unsafe { core::ptr::read_volatile(at as *const u32) };
     assert_eq!(read_back, WORD);
     assert_eq!(MALLOC_FAIL_HITS.load(SeqCst), malloc_fails);
