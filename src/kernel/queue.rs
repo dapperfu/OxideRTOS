@@ -313,11 +313,15 @@ pub(super) fn queue_send_step(
         }
         return Step::Done(errQUEUE_FULL);
     }
+    // @relation(SRS-STATE-007)
     let wake = finite_wake(k, wait);
     k.block_current(wake, queue, true);
     Step::Blocked
 }
 
+/// @relation(SRS-STATE-007)
+///
+/// Return the send timeout result once the wake tick has passed.
 fn aborted_or_timeout(k: &mut Kernel) -> Option<Step> {
     let task = k.current;
     if task.is_null() {
@@ -329,6 +333,7 @@ fn aborted_or_timeout(k: &mut Kernel) -> Option<Step> {
             return Some(Step::Done(errQUEUE_FULL));
         }
         if (*task).timed_out {
+            // @relation(SRS-STATE-007)
             (*task).timed_out = false;
             return Some(Step::Done(errQUEUE_FULL));
         }
@@ -371,6 +376,7 @@ pub(super) fn queue_recv_step(
     let task = k.current;
     unsafe {
         if (*task).timed_out {
+            // @relation(SRS-STATE-007)
             (*task).timed_out = false;
             return Step::Done(errQUEUE_EMPTY);
         }
@@ -379,15 +385,20 @@ pub(super) fn queue_recv_step(
             return Step::Done(errQUEUE_EMPTY);
         }
     }
+    // @relation(SRS-STATE-007)
     let wake = finite_wake(k, wait);
     k.block_current(wake, queue, false);
     Step::Blocked
 }
 
+/// @relation(SRS-STATE-007)
+///
+/// Wake tick for a wait of `wait` ticks from now. `portMAX_DELAY` waits without a wake tick.
 fn finite_wake(k: &Kernel, wait: TickType_t) -> Option<u32> {
     if wait == portMAX_DELAY {
         None
     } else {
+        // @relation(SRS-STATE-007)
         Some(k.tick.wrapping_add(wait))
     }
 }
@@ -450,6 +461,7 @@ fn mutex_take(k: &mut Kernel, queue: *mut Queue, wait: TickType_t) -> Step {
             return Step::Done(pdFAIL);
         }
         if (*current).timed_out {
+            // @relation(SRS-STATE-007)
             (*current).timed_out = false;
             return Step::Done(pdFAIL);
         }
@@ -464,6 +476,7 @@ fn mutex_take(k: &mut Kernel, queue: *mut Queue, wait: TickType_t) -> Step {
     unsafe {
         k.inherit((*queue).holder, (*current).eff_prio);
     }
+    // @relation(SRS-STATE-007)
     let wake = finite_wake(k, wait);
     k.block_current(wake, queue, false);
     Step::Blocked

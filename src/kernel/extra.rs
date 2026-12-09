@@ -236,6 +236,7 @@ fn event_wait_step(
             return (Step::Done(pdPASS), (*task).event_got);
         }
         if !task.is_null() && (*task).timed_out {
+            // @relation(SRS-STATE-007)
             (*task).timed_out = false;
             return (Step::Done(pdFAIL), (*group).bits);
         }
@@ -263,6 +264,7 @@ fn event_wait_step(
     let wake = if wait == portMAX_DELAY {
         None
     } else {
+        // @relation(SRS-STATE-007)
         Some(k.tick.wrapping_add(wait))
     };
     k.block_current(wake, ptr::null_mut(), false);
@@ -371,6 +373,7 @@ fn notify_wait_step(
             return (Step::Done(pdPASS), value);
         }
         if (*task).timed_out {
+            // @relation(SRS-STATE-007)
             (*task).timed_out = false;
             let value = (*task).notify_value[index];
             if !out.is_null() {
@@ -416,6 +419,7 @@ fn notify_wait_step(
     let wake = if wait == portMAX_DELAY {
         None
     } else {
+        // @relation(SRS-STATE-007)
         Some(k.tick.wrapping_add(wait))
     };
     k.block_current(wake, ptr::null_mut(), false);
@@ -490,6 +494,7 @@ fn stream_send_step(
             (*task).event_ok = false;
         }
         if !task.is_null() && (*task).timed_out && (*task).stream.is_null() && (*stream).send_wait.is_null() {
+            // @relation(SRS-STATE-007)
             (*task).timed_out = false;
             return (Step::Done(pdFAIL), 0);
         }
@@ -538,6 +543,7 @@ fn stream_send_step(
     let wake = if wait == portMAX_DELAY {
         None
     } else {
+        // @relation(SRS-STATE-007)
         Some(k.tick.wrapping_add(wait))
     };
     k.block_current(wake, ptr::null_mut(), false);
@@ -567,6 +573,7 @@ fn stream_recv_step(
             (*stream).reader = task;
         }
         if !task.is_null() && (*task).timed_out {
+            // @relation(SRS-STATE-007)
             (*task).timed_out = false;
             return (Step::Done(pdFAIL), 0);
         }
@@ -609,6 +616,7 @@ fn stream_recv_step(
     let wake = if wait == portMAX_DELAY {
         None
     } else {
+        // @relation(SRS-STATE-007)
         Some(k.tick.wrapping_add(wait))
     };
     k.block_current(wake, ptr::null_mut(), false);

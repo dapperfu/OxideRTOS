@@ -1,0 +1,58 @@
+//! Host checks written from the text of SRS-STATE-007.
+//!
+//! @relation(SRS-STATE-007)
+
+use core::ffi::c_void;
+use core::sync::atomic::{AtomicU32, Ordering};
+use oxide_rtos::*;
+
+const WAIT: u32 = 8;
+
+/// Bit per service whose wait did not last 8 ticks or did not return the reference timeout result.
+static BAD: AtomicU32 = AtomicU32::new(u32::MAX);
+
+/// Run `call` from the task. It must return the timeout result after exactly `WAIT` ticks.
+fn timed(bit: u32, bad: &mut u32, call: impl FnOnce() -> bool) {
+    let tick = xTaskGetTickCount();
+    let timed_out = call();
+    if !timed_out || xTaskGetTickCount().wrapping_sub(tick) != WAIT {
+        *bad |= 1 << bit;
+    }
+}
+
+extern "C" fn body(_arg: *mut c_void) {
+    let queue = xQueueCreate(1, 4);
+    let sem = xSemaphoreCreateBinary();
+    let group = xEventGroupCreate();
+    let stream = xStreamBufferCreate(8, 1);
+    let message = xMessageBufferCreate(16);
+    let mut out = 0u32;
+    let mut bytes = [0u8; 8];
+    let item = 1u32;
+    let mut bad = 0u32;
+    timed(0, &mut bad, || xQueueReceive(queue, &mut out as *mut u32 as *mut c_void, WAIT) == errQUEUE_EMPTY);
+    timed(1, &mut bad, || xQueuePeek(queue, &mut out as *mut u32 as *mut c_void, WAIT) == errQUEUE_EMPTY);
+    let _ = xQueueSend(queue, &item as *const u32 as *const c_void, 0);
+    timed(2, &mut bad, || xQueueSend(queue, &item as *const u32 as *const c_void, WAIT) == errQUEUE_FULL);
+    timed(3, &mut bad, || xSemaphoreTake(sem, WAIT) == pdFAIL);
+    timed(4, &mut bad, || xEventGroupWaitBits(group, 1, pdTRUE, pdFALSE, WAIT) & 1 == 0);
+    timed(5, &mut bad, || xTaskNotifyWait(0, 0, &mut out, WAIT) == pdFAIL);
+    timed(6, &mut bad, || ulTaskNotifyTake(pdTRUE, WAIT) == 0);
+    timed(7, &mut bad, || xStreamBufferReceive(stream, bytes.as_mut_ptr().cast(), 8, WAIT) == 0);
+    let _ = xStreamBufferSend(stream, bytes.as_ptr().cast(), 8, 0);
+    timed(8, &mut bad, || xStreamBufferSend(stream, bytes.as_ptr().cast(), 1, WAIT) == 0);
+    timed(9, &mut bad, || xMessageBufferReceive(message, bytes.as_mut_ptr().cast(), 8, WAIT) == 0);
+    timed(10, &mut bad, || xEventGroupSync(group, 0, 2, WAIT) & 2 == 0);
+    BAD.store(bad, Ordering::SeqCst);
+    vTaskEndScheduler();
+}
+
+#[test]
+fn each_blocking_wait_ends_after_the_supplied_ticks_with_the_timeout_result() {
+    let _guard = test_lock();
+    BAD.store(u32::MAX, Ordering::SeqCst);
+    let code = xTaskCreate(Some(body), c"s7".as_ptr(), 8192, core::ptr::null_mut(), 1, core::ptr::null_mut());
+    assert_eq!(code, pdPASS);
+    vTaskStartScheduler();
+    assert_eq!(BAD.load(Ordering::SeqCst), 0, "bitmask of services that misbehaved");
+}
