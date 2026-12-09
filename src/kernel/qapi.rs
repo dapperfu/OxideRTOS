@@ -96,7 +96,9 @@ pub extern "C" fn xQueueCreateStatic(
     storage: *mut u8,
     object: *mut StaticQueue_t,
 ) -> QueueHandle_t {
-    if object.is_null() || length == 0 || (item != 0 && storage.is_null()) {
+    // @relation(SRS-QUEUE-001)
+    // Storage is required for a non-zero item size and refused for a zero item size.
+    if object.is_null() || length == 0 || (item != 0 && storage.is_null()) || (item == 0 && !storage.is_null()) {
         return ptr::null_mut();
     }
     super::run::with_kernel(|kernel| {
