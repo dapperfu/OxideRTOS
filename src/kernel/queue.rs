@@ -307,6 +307,7 @@ pub(super) fn queue_send_step(
         return done;
     }
     if wait == 0 || !k.task_context() {
+        // @relation(SRS-STATE-003)
         if !k.task_context() && wait != 0 {
             k.asserts_fire();
         }
@@ -361,6 +362,7 @@ pub(super) fn queue_recv_step(
         return Step::Done(errQUEUE_EMPTY);
     }
     if wait == 0 || !k.task_context() {
+        // @relation(SRS-STATE-003)
         if !k.task_context() && wait != 0 {
             k.asserts_fire();
         }

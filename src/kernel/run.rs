@@ -541,6 +541,7 @@ pub extern "C" fn vTaskDelay(ticks: TickType_t) {
         return;
     }
     let blocked = with_kernel(|kernel| {
+        // @relation(SRS-STATE-003)
         if !kernel.task_context() {
             if kernel.running {
                 kernel.raise_assert();
@@ -586,7 +587,14 @@ pub extern "C" fn xTaskDelayUntil(previous: *mut TickType_t, increment: TickType
         } else {
             wake < last || wake > tick
         };
-        if !should || !kernel.task_context() {
+        // @relation(SRS-STATE-003)
+        if !kernel.task_context() {
+            if kernel.running {
+                kernel.raise_assert();
+            }
+            return false;
+        }
+        if !should {
             return false;
         }
         kernel.block_current(Some(wake), ptr::null_mut(), false);

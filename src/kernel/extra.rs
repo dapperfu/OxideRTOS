@@ -248,6 +248,7 @@ fn event_wait_step(
         }
     }
     if wait == 0 || !k.task_context() {
+        // @relation(SRS-STATE-003)
         if !k.task_context() && wait != 0 {
             k.asserts_fire();
         }
@@ -342,6 +343,7 @@ fn notify_wait_step(
 ) -> (super::queue::Step, u32) {
     use super::queue::Step;
     let task = k.current;
+    // @relation(SRS-STATE-003)
     if task.is_null() || !k.task_context() {
         if wait != 0 {
             k.asserts_fire();
@@ -523,6 +525,10 @@ fn stream_send_step(
         }
     }
     if wait == 0 || !k.task_context() {
+        // @relation(SRS-STATE-003)
+        if !k.task_context() && wait != 0 {
+            k.asserts_fire();
+        }
         return (Step::Done(pdFAIL), 0);
     }
     unsafe {
@@ -590,6 +596,10 @@ fn stream_recv_step(
         }
     }
     if wait == 0 || !k.task_context() {
+        // @relation(SRS-STATE-003)
+        if !k.task_context() && wait != 0 {
+            k.asserts_fire();
+        }
         return (Step::Done(pdFAIL), 0);
     }
     unsafe {
