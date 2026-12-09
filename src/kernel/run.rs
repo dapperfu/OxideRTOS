@@ -559,7 +559,24 @@ pub extern "C" fn vTaskDelay(ticks: TickType_t) {
     flush_assert();
     if blocked {
         reschedule();
+        end_delay();
     }
+}
+
+/// @relation(SRS-STATE-007)
+///
+/// Clear the expiry and abort marks a finished delay leaves on the calling task, so the next blocking service
+/// waits for its own tick count instead of reporting a timeout at once.
+fn end_delay() {
+    with_kernel(|kernel| {
+        let task = kernel.current;
+        if !task.is_null() {
+            unsafe {
+                (*task).timed_out = false;
+                (*task).aborted = false;
+            }
+        }
+    });
 }
 
 /// @relation(SRS-TASK-006)
@@ -603,6 +620,7 @@ pub extern "C" fn xTaskDelayUntil(previous: *mut TickType_t, increment: TickType
     flush_assert();
     if blocked {
         reschedule();
+        end_delay();
         return pdTRUE;
     }
     pdFALSE
