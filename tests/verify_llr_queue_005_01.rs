@@ -89,5 +89,9 @@ fn receive_returns_and_removes_the_oldest_item() {
     assert_eq!(got(4), pdPASS as i64);
     assert_eq!(got(5), B as i64, "second receive did not return B");
     assert_eq!(got(6), 0);
-    assert_eq!(got(7), errQUEUE_EMPTY as i64, "receive on a drained queue returned an item");
+    assert_eq!(
+        got(7),
+        errQUEUE_EMPTY as i64,
+        "receive on a drained queue returned an item"
+    );
 }
