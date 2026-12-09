@@ -376,7 +376,7 @@ pub extern "C" fn uxQueueSpacesAvailable(queue: QueueHandle_t) -> UBaseType_t {
 /// ```
 #[no_mangle]
 pub extern "C" fn xQueueReset(queue: QueueHandle_t) -> BaseType_t {
-    super::run::with_kernel(|kernel| {
+    let code = super::run::with_kernel(|kernel| {
         let queue = queue.cast::<Queue>();
         if queue.is_null() {
             return pdFAIL;
@@ -402,7 +402,11 @@ pub extern "C" fn xQueueReset(queue: QueueHandle_t) -> BaseType_t {
             (*queue).send_bmp = 0;
         }
         pdPASS
-    })
+    });
+    // @relation(SRS-TIME-001)
+    // A higher-priority sender the reset readies runs before the reset returns.
+    super::run::reschedule();
+    code
 }
 
 /// @relation(SRS-QUEUE-008)
