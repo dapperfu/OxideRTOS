@@ -107,9 +107,17 @@ fn mutex_is_released_when_gives_match_takes() {
     assert_eq!(got(10), pdFAIL as i64, "STD-SEM-006: non-owner take did not fail");
     assert_eq!(got(2), 0, "contender did not block");
     assert_eq!(got(3), pdPASS as i64);
-    assert_eq!(got(4), 0, "STD-SEM-006: contender acquired the mutex after one of two gives");
+    assert_eq!(
+        got(4),
+        0,
+        "STD-SEM-006: contender acquired the mutex after one of two gives"
+    );
     assert_eq!(got(5), pdPASS as i64);
-    assert_eq!(got(6), 1, "STD-SEM-006: contender did not acquire the mutex after the second give");
+    assert_eq!(
+        got(6),
+        1,
+        "STD-SEM-006: contender did not acquire the mutex after the second give"
+    );
     assert_eq!(got(12), pdPASS as i64);
 }
 
