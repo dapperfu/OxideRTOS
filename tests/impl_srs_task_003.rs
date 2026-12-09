@@ -13,7 +13,14 @@ extern "C" fn parked(_arg: *mut c_void) {}
 
 fn create_at(priority: u32) -> TaskHandle_t {
     let mut handle: TaskHandle_t = core::ptr::null_mut();
-    let code = xTaskCreate(Some(parked), c"p".as_ptr(), 256, core::ptr::null_mut(), priority, &mut handle);
+    let code = xTaskCreate(
+        Some(parked),
+        c"p".as_ptr(),
+        256,
+        core::ptr::null_mut(),
+        priority,
+        &mut handle,
+    );
     assert_eq!(code, pdPASS);
     handle
 }
