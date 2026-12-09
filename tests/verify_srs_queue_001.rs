@@ -101,10 +101,19 @@ extern "C" fn task_invalid(_arg: *mut c_void) {
     let mut storage = [0u8; 16];
     let mut object = StaticQueue_t { bytes: [0; 768] };
     rec(0, xQueueCreate(0, 4).is_null() as i64);
-    rec(1, xQueueCreateStatic(0, 4, storage.as_mut_ptr(), &mut object).is_null() as i64);
-    rec(2, xQueueCreateStatic(2, 4, storage.as_mut_ptr(), null_mut()).is_null() as i64);
+    rec(
+        1,
+        xQueueCreateStatic(0, 4, storage.as_mut_ptr(), &mut object).is_null() as i64,
+    );
+    rec(
+        2,
+        xQueueCreateStatic(2, 4, storage.as_mut_ptr(), null_mut()).is_null() as i64,
+    );
     rec(3, xQueueCreateStatic(2, 4, null_mut(), &mut object).is_null() as i64);
-    rec(4, xQueueCreateStatic(2, 0, storage.as_mut_ptr(), &mut object).is_null() as i64);
+    rec(
+        4,
+        xQueueCreateStatic(2, 0, storage.as_mut_ptr(), &mut object).is_null() as i64,
+    );
     rec(5, xQueueCreate(UBaseType_t::MAX, UBaseType_t::MAX).is_null() as i64);
     vTaskEndScheduler();
 }
@@ -160,7 +169,19 @@ fn creation_the_reference_rejects_returns_null() {
     assert_eq!(got(0), 1, "xQueueCreate with length 0 returned a handle");
     assert_eq!(got(1), 1, "xQueueCreateStatic with length 0 returned a handle");
     assert_eq!(got(2), 1, "xQueueCreateStatic with no control block returned a handle");
-    assert_eq!(got(3), 1, "xQueueCreateStatic with item size 4 and no storage returned a handle");
-    assert_eq!(got(4), 1, "xQueueCreateStatic with storage and item size 0 returned a handle");
-    assert_eq!(got(5), 1, "xQueueCreate with a size that cannot be held returned a handle");
+    assert_eq!(
+        got(3),
+        1,
+        "xQueueCreateStatic with item size 4 and no storage returned a handle"
+    );
+    assert_eq!(
+        got(4),
+        1,
+        "xQueueCreateStatic with storage and item size 0 returned a handle"
+    );
+    assert_eq!(
+        got(5),
+        1,
+        "xQueueCreate with a size that cannot be held returned a handle"
+    );
 }
