@@ -504,10 +504,16 @@ fn stream_send_step(
         if !task.is_null() && (*task).event_ok && (*task).stream == stream {
             (*task).event_ok = false;
         }
+        let mut last = false;
         if !task.is_null() && (*task).timed_out && (*task).stream.is_null() && (*stream).send_wait.is_null() {
             // @relation(SRS-STATE-007)
             (*task).timed_out = false;
-            return (Step::Done(pdFAIL), 0);
+            if (*stream).message {
+                return (Step::Done(pdFAIL), 0);
+            }
+            // @relation(SRS-BUF-002)
+            // After the wait ends, the send writes what fits.
+            last = true;
         }
         if (*stream).message {
             let need = len.saturating_add(4);
@@ -526,17 +532,21 @@ fn stream_send_step(
                 return (Step::Done(pdPASS), len);
             }
         } else {
-            let wrote = stream_write(stream, data.cast(), len);
-            if wrote > 0 && (*stream).count >= (*stream).trigger {
-                let waiter = (*stream).recv_wait;
-                (*stream).recv_wait = ptr::null_mut();
-                wake_stream(k, waiter);
-            }
-            if wrote == len || (wrote > 0 && wait == 0) {
-                return (Step::Done(pdPASS), wrote);
-            }
-            if wrote > 0 {
-                return (Step::Done(pdPASS), wrote);
+            // @relation(SRS-BUF-002)
+            // A task send with a wait blocks until the whole request fits, capped at the
+            // buffer size, or the wait ends. A send without a wait writes what fits now.
+            let required = len.min((*stream).cap);
+            let blocks = wait != 0 && k.task_context() && !last;
+            if stream_space(stream) >= required || !blocks {
+                let wrote = stream_write(stream, data.cast(), len);
+                if wrote > 0 && (*stream).count >= (*stream).trigger {
+                    let waiter = (*stream).recv_wait;
+                    (*stream).recv_wait = ptr::null_mut();
+                    wake_stream(k, waiter);
+                }
+                if wrote > 0 || last {
+                    return (Step::Done(pdPASS), wrote);
+                }
             }
         }
     }
@@ -1586,8 +1596,14 @@ pub extern "C" fn xStreamBufferSend(
     len: usize,
     wait: TickType_t,
 ) -> usize {
+    // @relation(SRS-BUF-002)
+    // A sender woken before the whole request fits blocks again only for the ticks left.
+    let start = super::run::with_kernel(|k| k.tick);
     loop {
-        let (step, wrote) = super::run::with_kernel(|k| stream_send_step(k, stream.cast(), data, len, wait));
+        let (step, wrote) = super::run::with_kernel(|k| {
+            let left = if wait == portMAX_DELAY { wait } else { wait.saturating_sub(k.tick.wrapping_sub(start)) };
+            stream_send_step(k, stream.cast(), data, len, left)
+        });
         super::run::flush_assert();
         match step {
             super::queue::Step::Done(_) => {
