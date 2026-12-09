@@ -3,7 +3,7 @@ REQS := reqs
 STAGING := .strictdoc-export
 STRICTDOC ?= strictdoc
 
-.PHONY: help pages serve clean requirements-html build run test test-verbose test-doc test-coverage lint lint-fix format fmt-check check qualified devkit flash
+.PHONY: help pages serve clean requirements-html build run test test-verbose test-doc test-coverage lint lint-fix format fmt-check check qualified devkit flash c-abi-headers
 
 .DEFAULT_GOAL := pages
 
@@ -29,6 +29,7 @@ help:
 	@echo "qualified          cargo build without verification hooks"
 	@echo "devkit             development VLE archive, ELF, and Intel HEX for the DEVKIT-MPC5744P"
 	@echo "flash              program that HEX with OpenSDA"
+	@echo "c-abi-headers      syntax-check C and C++ ABI smoke sources against include/"
 
 pages: $(DOCS)/index.html requirements-html
 	mkdir -p $(DOCS)
@@ -87,6 +88,11 @@ check:
 
 qualified:
 	cargo build --no-default-features --features qualified
+
+# Header syntax check only. Does not link the Rust archive.
+c-abi-headers:
+	$(CC) -std=c11 -Iinclude -fsyntax-only examples/c_abi_smoke.c
+	$(CXX) -std=c++17 -Iinclude -fsyntax-only examples/cxx_abi_smoke.cpp
 
 # Development build for the DEVKIT-MPC5744P (e200z4251n3, VLE).
 # @relation(SRS-ENV-001)

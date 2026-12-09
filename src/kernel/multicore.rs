@@ -98,19 +98,37 @@ pub extern "C" fn oxideTakeCoreReschedule(core: UBaseType_t) -> BaseType_t {
 
 /// Static AMP inter-core message slot.
 ///
+/// Layout matches `include/oxide_multicore.h`. Concurrent access uses atomic
+/// operations on the `u32` fields through raw pointers.
+///
 /// @relation(SRS-AMP-002)
 #[repr(C)]
 pub struct OxideIccEndpoint {
     /// Capacity of `bytes` in octets.
     pub capacity: u32,
     /// Occupied octet count of the pending message.
-    pub length: AtomicU32,
+    pub length: u32,
     /// Sequence number of the last accepted message.
-    pub sequence: AtomicU32,
+    pub sequence: u32,
     /// Non-zero when the peer has been marked failed.
-    pub peer_failed: AtomicU32,
+    pub peer_failed: u32,
     /// Message bytes.
     pub bytes: *mut u8,
+}
+
+fn length_atomic<'a>(endpoint: *mut OxideIccEndpoint) -> &'a AtomicU32 {
+    // SAFETY: Caller provides a live endpoint; `length` is accessed only atomically.
+    unsafe { AtomicU32::from_ptr(core::ptr::addr_of_mut!((*endpoint).length)) }
+}
+
+fn sequence_atomic<'a>(endpoint: *mut OxideIccEndpoint) -> &'a AtomicU32 {
+    // SAFETY: Caller provides a live endpoint; `sequence` is accessed only atomically.
+    unsafe { AtomicU32::from_ptr(core::ptr::addr_of_mut!((*endpoint).sequence)) }
+}
+
+fn peer_failed_atomic<'a>(endpoint: *mut OxideIccEndpoint) -> &'a AtomicU32 {
+    // SAFETY: Caller provides a live endpoint; `peer_failed` is accessed only atomically.
+    unsafe { AtomicU32::from_ptr(core::ptr::addr_of_mut!((*endpoint).peer_failed)) }
 }
 
 /// Initializes a statically allocated ICC endpoint.
@@ -128,9 +146,9 @@ pub unsafe extern "C" fn oxideIccInit(endpoint: *mut OxideIccEndpoint, bytes: *m
     // SAFETY: Caller provides a valid endpoint and buffer of `capacity` bytes.
     unsafe {
         (*endpoint).capacity = capacity;
-        (*endpoint).length.store(0, Ordering::SeqCst);
-        (*endpoint).sequence.store(0, Ordering::SeqCst);
-        (*endpoint).peer_failed.store(0, Ordering::SeqCst);
+        (*endpoint).length = 0;
+        (*endpoint).sequence = 0;
+        (*endpoint).peer_failed = 0;
         (*endpoint).bytes = bytes;
     }
     pdPASS
@@ -146,18 +164,18 @@ pub unsafe extern "C" fn oxideIccSend(endpoint: *mut OxideIccEndpoint, data: *co
     }
     // SAFETY: Caller owns endpoint and provides `len` readable octets.
     unsafe {
-        if (*endpoint).peer_failed.load(Ordering::SeqCst) != 0 {
+        if peer_failed_atomic(endpoint).load(Ordering::SeqCst) != 0 {
             return pdFALSE;
         }
         if len > (*endpoint).capacity {
             return pdFALSE;
         }
-        if (*endpoint).length.load(Ordering::SeqCst) != 0 {
+        if length_atomic(endpoint).load(Ordering::SeqCst) != 0 {
             return pdFALSE;
         }
         core::ptr::copy_nonoverlapping(data, (*endpoint).bytes, len as usize);
-        (*endpoint).length.store(len, Ordering::SeqCst);
-        (*endpoint).sequence.fetch_add(1, Ordering::SeqCst);
+        length_atomic(endpoint).store(len, Ordering::SeqCst);
+        sequence_atomic(endpoint).fetch_add(1, Ordering::SeqCst);
     }
     pdPASS
 }
@@ -172,15 +190,15 @@ pub unsafe extern "C" fn oxideIccReceive(endpoint: *mut OxideIccEndpoint, data: 
     }
     // SAFETY: Caller owns endpoint and provides `max_len` writable octets.
     unsafe {
-        if (*endpoint).peer_failed.load(Ordering::SeqCst) != 0 {
+        if peer_failed_atomic(endpoint).load(Ordering::SeqCst) != 0 {
             return 0;
         }
-        let len = (*endpoint).length.load(Ordering::SeqCst);
+        let len = length_atomic(endpoint).load(Ordering::SeqCst);
         if len == 0 || len > max_len {
             return 0;
         }
         core::ptr::copy_nonoverlapping((*endpoint).bytes, data, len as usize);
-        (*endpoint).length.store(0, Ordering::SeqCst);
+        length_atomic(endpoint).store(0, Ordering::SeqCst);
         len
     }
 }
@@ -194,9 +212,7 @@ pub unsafe extern "C" fn oxideIccMarkPeerFailed(endpoint: *mut OxideIccEndpoint)
         return pdFALSE;
     }
     // SAFETY: Caller owns the endpoint.
-    unsafe {
-        (*endpoint).peer_failed.store(1, Ordering::SeqCst);
-    }
+    peer_failed_atomic(endpoint).store(1, Ordering::SeqCst);
     pdPASS
 }
 
@@ -215,9 +231,9 @@ mod tests {
         let mut storage = [0u8; 16];
         let mut endpoint = OxideIccEndpoint {
             capacity: 0,
-            length: AtomicU32::new(0),
-            sequence: AtomicU32::new(0),
-            peer_failed: AtomicU32::new(0),
+            length: 0,
+            sequence: 0,
+            peer_failed: 0,
             bytes: core::ptr::null_mut(),
         };
         unsafe {
