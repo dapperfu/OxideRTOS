@@ -1943,6 +1943,7 @@ pub extern "C" fn xTimerReset(timer: TimerHandle_t, wait: TickType_t) -> BaseTyp
 }
 
 /// @relation(SRS-TMR-004)
+/// @relation(LLR-TMR-003-04)
 ///
 /// Queue a period change. The value is the new period in ticks.
 ///
