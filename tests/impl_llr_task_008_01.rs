@@ -14,7 +14,14 @@ static SEEN: AtomicU32 = AtomicU32::new(0);
 static OTHER: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 
 fn spawn(entry: extern "C" fn(*mut c_void), priority: u32, handle: *mut TaskHandle_t) {
-    let code = xTaskCreate(Some(entry), c"t".as_ptr(), 2048, core::ptr::null_mut(), priority, handle);
+    let code = xTaskCreate(
+        Some(entry),
+        c"t".as_ptr(),
+        2048,
+        core::ptr::null_mut(),
+        priority,
+        handle,
+    );
     assert_eq!(code, pdPASS);
 }
 
