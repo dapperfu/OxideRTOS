@@ -328,3 +328,31 @@ fn scheduler_returns_to_the_caller() {
     vTaskStartScheduler();
     assert_eq!(xTaskGetSchedulerState(), taskSCHEDULER_NOT_STARTED);
 }
+
+static DELAYS_THAT_WAITED: AtomicU32 = AtomicU32::new(0);
+static LONG_DELAY_TICKS: AtomicU32 = AtomicU32::new(0);
+
+extern "C" fn many_delays(_arg: *mut c_void) {
+    for _ in 0..2000 {
+        let before = xTaskGetTickCount();
+        vTaskDelay(1);
+        if xTaskGetTickCount().wrapping_sub(before) == 1 {
+            DELAYS_THAT_WAITED.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+    let before = xTaskGetTickCount();
+    vTaskDelay(10);
+    LONG_DELAY_TICKS.store(xTaskGetTickCount().wrapping_sub(before), Ordering::SeqCst);
+    vTaskEndScheduler();
+}
+
+#[test]
+fn every_delay_blocks_for_its_tick_count_after_many_wake_ticks() {
+    let _guard = test_lock();
+    DELAYS_THAT_WAITED.store(0, Ordering::SeqCst);
+    LONG_DELAY_TICKS.store(0, Ordering::SeqCst);
+    spawn(Some(many_delays), c"many", 1, core::ptr::null_mut());
+    vTaskStartScheduler();
+    assert_eq!(DELAYS_THAT_WAITED.load(Ordering::SeqCst), 2000);
+    assert_eq!(LONG_DELAY_TICKS.load(Ordering::SeqCst), 10);
+}

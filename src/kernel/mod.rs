@@ -91,6 +91,26 @@ impl Trie {
         Some(node)
     }
 
+    /// @relation(SRS-TASK-005)
+    ///
+    /// Return `node` and each ancestor left with no wake links and no children to the free list.
+    /// The walk is at most the 8 trie levels.
+    fn prune(&mut self, mut node: u16) {
+        while node != 0 && (node as usize) < TRIE_NODES {
+            let entry = &self.nodes[node as usize];
+            if !entry.head.is_null() || entry.child.iter().any(|&child| child != 0) {
+                return;
+            }
+            let parent = entry.parent;
+            let nibble = entry.nibble as usize;
+            self.nodes[parent as usize].child[nibble] = 0;
+            self.nodes[node as usize] = TrieNode::empty();
+            self.nodes[node as usize].child[0] = self.free_head;
+            self.free_head = node;
+            node = parent;
+        }
+    }
+
     fn insert(&mut self, tick: u32, link: *mut WakeLink) -> bool {
         self.remove(link);
         let mut node: u16 = 0;
@@ -100,6 +120,7 @@ impl Trie {
             let mut child = self.nodes[node as usize].child[nibble];
             if child == 0 {
                 let Some(fresh) = self.alloc() else {
+                    self.prune(node);
                     return false;
                 };
                 self.nodes[fresh as usize].parent = node;
@@ -144,6 +165,9 @@ impl Trie {
             (*link).attached = false;
             (*link).next = ptr::null_mut();
             (*link).prev = ptr::null_mut();
+            if leaf < TRIE_NODES && self.nodes[leaf].head.is_null() {
+                self.prune(leaf as u16);
+            }
         }
     }
 
@@ -160,6 +184,7 @@ impl Trie {
         }
         let head = self.nodes[node as usize].head;
         self.nodes[node as usize].head = ptr::null_mut();
+        self.prune(node);
         let mut link = head;
         while !link.is_null() {
             // SAFETY: links in the leaf were inserted by `insert`.
