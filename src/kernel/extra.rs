@@ -586,6 +586,7 @@ fn stream_recv_step(
         return (Step::Done(pdFAIL), 0);
     }
     let task = k.current;
+    let mut last = false;
     unsafe {
         if !(*stream).reader.is_null() && (*stream).reader != task && !task.is_null() {
             return (Step::Done(pdFAIL), 0);
@@ -596,7 +597,9 @@ fn stream_recv_step(
         if !task.is_null() && (*task).timed_out {
             // @relation(SRS-STATE-007)
             (*task).timed_out = false;
-            return (Step::Done(pdFAIL), 0);
+            // @relation(SRS-BUF-003)
+            // After the wait ends, the receive reads the bytes stored below the trigger level.
+            last = true;
         }
         if (*stream).message {
             if (*stream).count >= 4 {
@@ -622,6 +625,9 @@ fn stream_recv_step(
             wake_stream(k, waiter);
             return (Step::Done(pdPASS), got);
         }
+    }
+    if last {
+        return (Step::Done(pdFAIL), 0);
     }
     if wait == 0 || !k.task_context() {
         // @relation(SRS-STATE-003)
