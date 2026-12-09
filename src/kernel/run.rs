@@ -1319,7 +1319,13 @@ pub extern "C" fn xPortSysTickHandler() {
             return false;
         }
         kernel.in_isr = true;
+        let pending = kernel.yield_pending;
         kernel.advance_one_tick();
+        // @relation(SRS-TIME-002)
+        // Without preemption, a task the tick readies waits for the next cooperative point.
+        if !kernel.preempt {
+            kernel.yield_pending = pending;
+        }
         kernel.in_isr = false;
         let due = kernel.tick_hook_due;
         kernel.tick_hook_due = false;

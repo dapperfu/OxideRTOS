@@ -98,3 +98,33 @@ fn lowering_the_caller_priority_does_not_switch_until_the_yield() {
     start(lowers_itself, 2);
     assert_eq!(ORDER.load(Ordering::SeqCst), 19);
 }
+
+extern "C" fn tick_sleeper(_arg: *mut c_void) {
+    vTaskDelay(1);
+    note(2);
+    vTaskEndScheduler();
+}
+
+extern "C" fn tick_spinner(_arg: *mut c_void) {
+    // The ticks end the higher task's delay, but without preemption it waits for the yield.
+    for _ in 0..3 {
+        xPortSysTickHandler();
+    }
+    note(1);
+    taskYIELD();
+    note(9);
+    vTaskDelay(portMAX_DELAY);
+}
+
+#[test]
+fn a_tick_wake_waits_for_the_cooperative_yield() {
+    let _guard = test_lock();
+    set_preemption(false);
+    ORDER.store(0, Ordering::SeqCst);
+    let none = core::ptr::null_mut();
+    assert_eq!(xTaskCreate(Some(tick_sleeper), c"hs".as_ptr(), 2048, none, 3, core::ptr::null_mut()), pdPASS);
+    assert_eq!(xTaskCreate(Some(tick_spinner), c"ls".as_ptr(), 2048, none, 1, core::ptr::null_mut()), pdPASS);
+    vTaskStartScheduler();
+    set_preemption(true);
+    assert_eq!(ORDER.load(Ordering::SeqCst), 12);
+}
