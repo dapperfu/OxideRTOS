@@ -59,7 +59,14 @@ fn command_returns_the_queue_result_and_takes_effect() {
     assert!(!handle.is_null());
     TIMER.store(handle, Ordering::SeqCst);
     assert_eq!(xTimerStart(handle, 0), pdPASS);
-    let code = xTaskCreate(Some(driver), c"drv".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut());
+    let code = xTaskCreate(
+        Some(driver),
+        c"drv".as_ptr(),
+        2048,
+        core::ptr::null_mut(),
+        1,
+        core::ptr::null_mut(),
+    );
     assert_eq!(code, pdPASS);
     vTaskStartScheduler();
     assert_eq!(CODE.load(Ordering::SeqCst), pdPASS);
