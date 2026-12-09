@@ -45,10 +45,40 @@ fn run(tasks: usize) -> u32 {
     assert!(!sem.is_null());
     SEM.store(sem as usize, Ordering::SeqCst);
     for _ in 0..tasks - 2 {
-        assert_eq!(xTaskCreate(Some(filler), c"f".as_ptr(), 256, core::ptr::null_mut(), 2, core::ptr::null_mut()), pdPASS);
+        assert_eq!(
+            xTaskCreate(
+                Some(filler),
+                c"f".as_ptr(),
+                256,
+                core::ptr::null_mut(),
+                2,
+                core::ptr::null_mut()
+            ),
+            pdPASS
+        );
     }
-    assert_eq!(xTaskCreate(Some(high), c"hi".as_ptr(), 2048, core::ptr::null_mut(), 4, core::ptr::null_mut()), pdPASS);
-    assert_eq!(xTaskCreate(Some(low), c"lo".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(high),
+            c"hi".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            4,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
+    assert_eq!(
+        xTaskCreate(
+            Some(low),
+            c"lo".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     assert!(RAN_BEFORE_GIVE_RETURNED.load(Ordering::SeqCst));
     STEPS.load(Ordering::SeqCst)
