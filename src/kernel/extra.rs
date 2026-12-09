@@ -1909,6 +1909,7 @@ pub extern "C" fn xTimerStart(timer: TimerHandle_t, wait: TickType_t) -> BaseTyp
 }
 
 /// @relation(SRS-TMR-004)
+/// @relation(LLR-TMR-003-02)
 ///
 /// Queue a stop command.
 ///
