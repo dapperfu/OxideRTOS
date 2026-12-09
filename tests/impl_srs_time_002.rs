@@ -26,7 +26,17 @@ fn start(entry: extern "C" fn(*mut c_void), priority: u32) {
     set_preemption(false);
     ORDER.store(0, Ordering::SeqCst);
     SEM.store(xSemaphoreCreateBinary(), Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(entry), c"t".as_ptr(), 2048, core::ptr::null_mut(), priority, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(entry),
+            c"t".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            priority,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     set_preemption(true);
 }
@@ -37,7 +47,17 @@ extern "C" fn ready_high(_arg: *mut c_void) {
 }
 
 extern "C" fn spins_then_yields(_arg: *mut c_void) {
-    assert_eq!(xTaskCreate(Some(ready_high), c"hi".as_ptr(), 2048, core::ptr::null_mut(), 2, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(ready_high),
+            c"hi".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            2,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     for _ in 0..3 {
         xPortSysTickHandler();
         note(1);
@@ -61,7 +81,17 @@ extern "C" fn waiting_high(_arg: *mut c_void) {
 }
 
 extern "C" fn gives_then_blocks(_arg: *mut c_void) {
-    assert_eq!(xTaskCreate(Some(waiting_high), c"hi".as_ptr(), 2048, core::ptr::null_mut(), 2, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(waiting_high),
+            c"hi".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            2,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     taskYIELD();
     note(1);
     let _ = xSemaphoreGive(sem());
@@ -84,7 +114,17 @@ extern "C" fn equal_low(_arg: *mut c_void) {
 }
 
 extern "C" fn lowers_itself(_arg: *mut c_void) {
-    assert_eq!(xTaskCreate(Some(equal_low), c"lo".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(equal_low),
+            c"lo".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskPrioritySet(core::ptr::null_mut(), 0);
     note(1);
     taskYIELD();
@@ -122,8 +162,14 @@ fn a_tick_wake_waits_for_the_cooperative_yield() {
     set_preemption(false);
     ORDER.store(0, Ordering::SeqCst);
     let none = core::ptr::null_mut();
-    assert_eq!(xTaskCreate(Some(tick_sleeper), c"hs".as_ptr(), 2048, none, 3, core::ptr::null_mut()), pdPASS);
-    assert_eq!(xTaskCreate(Some(tick_spinner), c"ls".as_ptr(), 2048, none, 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(Some(tick_sleeper), c"hs".as_ptr(), 2048, none, 3, core::ptr::null_mut()),
+        pdPASS
+    );
+    assert_eq!(
+        xTaskCreate(Some(tick_spinner), c"ls".as_ptr(), 2048, none, 1, core::ptr::null_mut()),
+        pdPASS
+    );
     vTaskStartScheduler();
     set_preemption(true);
     assert_eq!(ORDER.load(Ordering::SeqCst), 12);
