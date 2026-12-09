@@ -732,7 +732,9 @@ pub extern "C" fn vTaskPrioritySet(task: TaskHandle_t, priority: UBaseType_t) {
             }
         }
         kernel.note_preempt(task);
-        if task == kernel.current {
+        // @relation(SRS-TIME-002)
+        // A cooperative scheduler does not switch here. The reference yields only when preemption is on.
+        if task == kernel.current && kernel.preempt {
             kernel.yield_pending = true;
         }
     });
@@ -789,6 +791,7 @@ pub extern "C" fn uxTaskPriorityGetFromISR(task: TaskHandle_t) -> UBaseType_t {
     value
 }
 
+/// @relation(SRS-TIME-002)
 /// @relation(SRS-TASK-009)
 ///
 /// Yield to another ready task of equal priority.
