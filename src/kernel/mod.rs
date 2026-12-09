@@ -6,9 +6,12 @@
 //! where the reference permits an unbounded walk.
 
 mod extra;
+mod multicore;
 mod qapi;
 mod queue;
 mod run;
+
+pub use multicore::*;
 
 use crate::config::{
     self, configMAX_PRIORITIES, configMAX_TASK_NAME_LEN, configUSE_PREEMPTION, configUSE_TIMERS, configUSE_TIME_SLICING,
