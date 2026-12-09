@@ -111,10 +111,21 @@ fn blocked_take_completes_on_a_give() {
     assert_eq!(got(0), 1, "taker did not run");
     assert_eq!(got(1), -1, "STD-SEM-003: taker did not block before the give");
     assert_eq!(got(2), pdPASS as i64, "give did not return pdPASS");
-    assert_eq!(got(11), pdPASS as i64, "STD-SEM-003: blocked take did not return pdPASS");
-    assert!(got(12) < 10, "the take waited for its whole timeout instead of the give");
+    assert_eq!(
+        got(11),
+        pdPASS as i64,
+        "STD-SEM-003: blocked take did not return pdPASS"
+    );
+    assert!(
+        got(12) < 10,
+        "the take waited for its whole timeout instead of the give"
+    );
     assert_eq!(got(3), pdPASS as i64, "give of the empty semaphore failed");
-    assert_eq!(got(4), pdFAIL as i64, "STD-SEM-003: give of an available binary semaphore did not fail");
+    assert_eq!(
+        got(4),
+        pdFAIL as i64,
+        "STD-SEM-003: give of an available binary semaphore did not fail"
+    );
     assert_eq!(got(5), pdPASS as i64, "STD-SEM-003: semaphore not left available");
     assert_eq!(got(6), pdFAIL as i64, "the extra give was counted");
 }
