@@ -122,8 +122,15 @@ fn only_the_owner_gives_the_mutex() {
     run(owner);
     assert_eq!(got(0), pdPASS as i64, "owner could not take the mutex");
     assert_eq!(got(10), pdFAIL as i64, "STD-SEM-005: another task gave the mutex");
-    assert_eq!(got(11), pdFAIL as i64, "the mutex was released by the other task's give");
-    assert!(got(1) >= 1, "STD-SEM-005: xSemaphoreGiveFromISR on a mutex did not reach the assertion hook");
+    assert_eq!(
+        got(11),
+        pdFAIL as i64,
+        "the mutex was released by the other task's give"
+    );
+    assert!(
+        got(1) >= 1,
+        "STD-SEM-005: xSemaphoreGiveFromISR on a mutex did not reach the assertion hook"
+    );
     assert_ne!(got(2), pdPASS as i64, "xSemaphoreGiveFromISR on a mutex was accepted");
     assert_eq!(got(3), pdPASS as i64, "STD-SEM-005: owner give did not return pdPASS");
 }
@@ -134,8 +141,16 @@ fn interrupt_give_of_a_binary_semaphore_wakes_a_waiter() {
     run(interrupter);
     assert_eq!(got(0), 1, "waiter did not run");
     assert_eq!(got(1), -1, "waiter did not block");
-    assert_eq!(got(2), pdPASS as i64, "xSemaphoreGiveFromISR on a binary semaphore failed");
+    assert_eq!(
+        got(2),
+        pdPASS as i64,
+        "xSemaphoreGiveFromISR on a binary semaphore failed"
+    );
     assert_eq!(got(3), 0, "xSemaphoreGiveFromISR blocked");
-    assert_eq!(got(4), pdTRUE as i64, "a higher-priority waiter was not reported as woken");
+    assert_eq!(
+        got(4),
+        pdTRUE as i64,
+        "a higher-priority waiter was not reported as woken"
+    );
     assert_eq!(got(5), pdPASS as i64, "STD-SEM-005: the waiter was not woken");
 }
