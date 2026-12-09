@@ -25,7 +25,14 @@ fn mutex() -> SemaphoreHandle_t {
 }
 
 fn create(entry: extern "C" fn(*mut c_void), priority: u32) {
-    let code = xTaskCreate(Some(entry), c"t".as_ptr(), 2048, core::ptr::null_mut(), priority, core::ptr::null_mut());
+    let code = xTaskCreate(
+        Some(entry),
+        c"t".as_ptr(),
+        2048,
+        core::ptr::null_mut(),
+        priority,
+        core::ptr::null_mut(),
+    );
     assert_eq!(code, pdPASS);
 }
 
