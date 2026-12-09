@@ -33,8 +33,8 @@ RELATIONS:
 [REQUIREMENT]
 UID: SRS-MC-002
 TITLE: SMP ready-state management
-STATEMENT: When SMP is enabled, the OxideRTOS CSCI shall maintain per-core current-task and idle-task state and shall select ready tasks according to fixed-priority rules under documented global or partitioned ready-state management.
-RATIONALE: SMP scheduling must remain deterministic under stated contention assumptions.
+STATEMENT: When SMP is enabled, the OxideRTOS CSCI shall maintain one global priority-indexed ready-state set, shall filter ready-task selection by each task's affinity mask, shall maintain per-core current-task and idle-task state, and shall select the highest-priority affinity-eligible non-running ready task under fixed-priority rules with deterministic equal-priority order.
+RATIONALE: The project locked global ready-state with affinity filtering; partitioned ready queues are not used.
 QUALIFICATION_METHOD: Test, Analysis
 CRITICALITY: High
 APPLICABLE_STATES: TaskContext, InterruptContext
@@ -44,6 +44,75 @@ RELATIONS:
   VALUE: SSS-MC-001
 - TYPE: Parent
   VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: LLR-MC-002-01
+TITLE: Global ready-state set
+STATEMENT: When SMP is enabled, the OxideRTOS CSCI shall keep every ready task in one shared priority-indexed ready-state set that is not partitioned by core.
+RATIONALE: Global ready-state is the locked SMP model under SRS-MC-002.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-002
+
+[REQUIREMENT]
+UID: LLR-MC-002-02
+TITLE: Affinity-filtered selection
+STATEMENT: When selecting a task for a core, the OxideRTOS CSCI shall consider only ready tasks whose affinity mask permits that core and that are not already running on another core.
+RATIONALE: Affinity filtering and dual-run prevention are required for correct SMP selection.
+QUALIFICATION_METHOD: Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-002
+- TYPE: Parent
+  VALUE: SRS-MC-003
+
+[REQUIREMENT]
+UID: LLR-MC-002-03
+TITLE: Dual-execution prevention
+STATEMENT: The OxideRTOS CSCI shall prevent the same task from running concurrently on two cores.
+RATIONALE: Dual execution of one task would corrupt task context and violate hard real-time assumptions.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-002
+
+[REQUIREMENT]
+UID: LLR-MC-002-04
+TITLE: Bounded ready selection
+STATEMENT: When SMP is enabled, the OxideRTOS CSCI shall complete one ready-task selection for a core within a documented bound that is a function of configNUMBER_OF_CORES, the configured maximum priority, and the number of ready tasks examined under the stated assumptions.
+RATIONALE: Selection time must remain analyzable for hard real-time use.
+QUALIFICATION_METHOD: Analysis, Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-002
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: LLR-MC-002-05
+TITLE: Per-core current and idle
+STATEMENT: When SMP is enabled, the OxideRTOS CSCI shall maintain a distinct current-task identity and a distinct idle-task identity for each configured core.
+RATIONALE: FreeRTOS SMP requires per-core current and idle state.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-002
 
 [REQUIREMENT]
 UID: SRS-MC-003
@@ -102,6 +171,36 @@ RELATIONS:
   VALUE: SSS-MC-001
 - TYPE: Parent
   VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: LLR-MC-006-01
+TITLE: Documented contention bound
+STATEMENT: When SMP is enabled, the OxideRTOS CSCI shall document the maximum contention wait assumed for multicore critical-section acquisition and shall not spin without a documented bound or fault path under that assumption.
+RATIONALE: Contended locks need an analyzable wait bound.
+QUALIFICATION_METHOD: Analysis, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-006
+
+[REQUIREMENT]
+UID: SRS-MC-007
+TITLE: FreeRTOS SMP public API surface
+STATEMENT: When SMP is enabled, the OxideRTOS CSCI shall provide every Applicable FreeRTOS Kernel V11.3.3 SMP public symbol listed in reference/freertos-smp-api-inventory.md under the FreeRTOS name and shall record each Excluded symbol with its rationale.
+RATIONALE: The project locked complete applicable SMP API parity to baseline 89592801dd8b73329a7583719b7e3567b50910e5.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+- TYPE: Parent
+  VALUE: SSS-MC-001
+- TYPE: Parent
+  VALUE: SSS-BEH-001
 
 [REQUIREMENT]
 UID: SRS-AMP-001
