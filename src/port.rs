@@ -196,7 +196,7 @@ mod abi {
             top &= !7;
             // 16 FPU words + 8 GPRs + LR.
             let frame_words = 16 + 8 + 1;
-            let mut sp = (top as *mut u32).sub(frame_words);
+            let sp = (top as *mut u32).sub(frame_words);
             core::ptr::write_bytes(sp, 0, frame_words);
             sp.add(frame_words - 1).write(entry as u32);
             sp as u64
