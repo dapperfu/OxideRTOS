@@ -1,0 +1,26 @@
+{
+  "arch": "powerpc",
+  "data-layout": "E-m:e-p:32:32-Fn32-i64:64-n32",
+  "disable-redzone": true,
+  "env": "",
+  "executables": true,
+  "features": "-altivec",
+  "linker-flavor": "ld.lld",
+  "llvm-target": "powerpc-unknown-unknown-eabi",
+  "max-atomic-width": 32,
+  "metadata": {
+    "description": "DEVKIT-MPC5748G e200z4 core 0 (z4a) boot image. Desired CPU e200z4204n3 is BLOCKED pending manuals and reference/MPC5748G.md; scaffolding uses e200z4251n3. @relation(LLR-PORT-002-01) @relation(SRS-PORT-002)",
+    "host_tools": false,
+    "std": false,
+    "tier": 3,
+    "oxide_core": "z4a",
+    "oxide_isa_class": "e200z4",
+    "oxide_boot_core": true
+  },
+  "os": "none",
+  "panic-strategy": "abort",
+  "relocation-model": "static",
+  "target-endian": "big",
+  "target-pointer-width": 32,
+  "vendor": "unknown"
+}
