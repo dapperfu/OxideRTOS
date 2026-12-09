@@ -91,5 +91,9 @@ fn send_and_send_to_back_append_in_order() {
     for slot in 0..4 {
         assert_eq!(got(4 + 2 * slot), pdPASS as i64, "receive {slot} failed");
     }
-    assert_eq!(order, vec![A as i64, B as i64, C as i64, D as i64], "STD-QUEUE-003-01 order is not A then B");
+    assert_eq!(
+        order,
+        vec![A as i64, B as i64, C as i64, D as i64],
+        "STD-QUEUE-003-01 order is not A then B"
+    );
 }
