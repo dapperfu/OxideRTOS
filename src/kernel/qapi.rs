@@ -544,18 +544,27 @@ pub extern "C" fn xQueueRemoveFromSet(member: QueueHandle_t, set: QueueHandle_t)
 
 /// @relation(SRS-QUEUE-009)
 ///
-/// Receive the handle of a member that gained data.
+/// Return the handle of a member that gained data, or null when none is
+/// selected before the wait ends or the handle is not a queue set.
 ///
 /// # Examples
 ///
 /// ```
 /// let set = oxide_rtos::xQueueCreateSet(1);
-/// let mut member = core::ptr::null_mut();
-/// assert_eq!(oxide_rtos::xQueueSelectFromSet(set, &mut member, 0), oxide_rtos::pdFAIL);
+/// assert!(oxide_rtos::xQueueSelectFromSet(set, 0).is_null());
 /// ```
 #[no_mangle]
-pub extern "C" fn xQueueSelectFromSet(set: QueueHandle_t, member: *mut QueueHandle_t, wait: TickType_t) -> BaseType_t {
-    xQueueReceive(set, member.cast(), wait)
+pub extern "C" fn xQueueSelectFromSet(set: QueueHandle_t, wait: TickType_t) -> QueueHandle_t {
+    let queue: *mut queue::Queue = set.cast();
+    if queue.is_null() || !super::run::with_kernel(|_| unsafe { (*queue).live && (*queue).is_set }) {
+        return ptr::null_mut();
+    }
+    let mut member: QueueHandle_t = ptr::null_mut();
+    if xQueueReceive(set, (&mut member as *mut QueueHandle_t).cast(), wait) == pdPASS {
+        member
+    } else {
+        ptr::null_mut()
+    }
 }
 
 fn make_sem(length: usize, initial: usize, kind: u8) -> QueueHandle_t {

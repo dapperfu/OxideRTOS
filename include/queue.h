@@ -38,6 +38,7 @@ void vQueueDelete(QueueHandle_t xQueue);
 QueueSetHandle_t xQueueCreateSet(UBaseType_t uxEventQueueLength);
 BaseType_t xQueueAddToSet(QueueSetMemberHandle_t xQueueOrSemaphore, QueueSetHandle_t xQueueSet);
 BaseType_t xQueueRemoveFromSet(QueueSetMemberHandle_t xQueueOrSemaphore, QueueSetHandle_t xQueueSet);
-BaseType_t xQueueSelectFromSet(QueueSetHandle_t xQueueSet, QueueSetMemberHandle_t *pxMember, TickType_t xTicksToWait);
+/* @relation(SRS-QUEUE-009) */
+QueueSetMemberHandle_t xQueueSelectFromSet(QueueSetHandle_t xQueueSet, TickType_t xTicksToWait);
 
 #endif
