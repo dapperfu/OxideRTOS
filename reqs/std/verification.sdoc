@@ -1,0 +1,91 @@
+[DOCUMENT]
+TITLE: Coverage and timing verification tests
+UID: DOC-STD-VER
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify MC/DC, WCET, and owner-import verification requirements. Physical measurement steps may remain BLOCKED until owner evidence is imported.
+<<<
+
+[TEST_CASE]
+UID: STD-VER-001
+TITLE: Condition-coverage MC/DC report generation
+OBJECTIVE: Qualify SRS-VER-001.
+PRECONDITIONS: Nightly Rust and llvm-cov/llvm-profdata are available as pinned in reference/toolchain-pins.md.
+INPUTS: A known-boolean reference suite and a host kernel path suite.
+EXPECTED_RESULTS: A condition-coverage report is produced; the record states that branch coverage alone is not MC/DC.
+PROCEDURE: Instrument with -Zcoverage-options=condition; merge profiles; export llvm-cov report under STD-VER-001.
+EVALUATION_CRITERIA: Pass when the report exists and uses condition coverage instrumentation.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-VER-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-VER-002
+TITLE: MC/DC gap labeling
+OBJECTIVE: Qualify SRS-VER-002.
+PRECONDITIONS: An MC/DC report from STD-VER-001 is available.
+INPUTS: Uncovered conditions and known assembly/ISR paths.
+EXPECTED_RESULTS: Infeasible combinations and non-executed target/assembly paths are labeled.
+PROCEDURE: Review the report; write the gap record under STD-VER-002.
+EVALUATION_CRITERIA: Pass when gaps are labeled and host coverage is not over-claimed.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-VER-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-VER-003
+TITLE: Analytical WCET package presence
+OBJECTIVE: Qualify SRS-VER-003.
+PRECONDITIONS: Timing-critical operations list is available.
+INPUTS: Scheduler, IRQ mask, lock, inversion, and multicore contention paths.
+EXPECTED_RESULTS: Analytical bounds and assumptions are published for each enumerated operation.
+PROCEDURE: Inspect the WCET analysis package under STD-VER-003.
+EVALUATION_CRITERIA: Pass when every enumerated operation has a bound and assumptions.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-VER-003
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-VER-004
+TITLE: WCET measurement procedure and compare
+OBJECTIVE: Qualify SRS-VER-004.
+PRECONDITIONS: Measurement procedures exist; owner hardware may be absent.
+INPUTS: DEVKIT-MPC5744P and DEVKIT-MPC5748G measurement procedures.
+EXPECTED_RESULTS: Procedures are complete; imported measurements are compared to analysis; missing imports are BLOCKED; measurements are not labeled as absolute WCET proof.
+PROCEDURE: Inspect procedures; import owner data when present; record BLOCKED otherwise under STD-VER-004.
+EVALUATION_CRITERIA: Pass when procedures and labeling rules are satisfied.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-VER-004
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-VER-005
+TITLE: Owner import path inspection
+OBJECTIVE: Qualify SRS-VER-005.
+PRECONDITIONS: Repository layout is available.
+INPUTS: verification/owner/ paths and import README.
+EXPECTED_RESULTS: Import locations and BLOCKED handling instructions exist.
+PROCEDURE: Inspect verification/owner/; store the checklist under STD-VER-005.
+EVALUATION_CRITERIA: Pass when the import path and BLOCKED rule are present.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-VER-005
+  ROLE: Qualifies

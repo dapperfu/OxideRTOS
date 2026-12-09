@@ -1,0 +1,61 @@
+[DOCUMENT]
+TITLE: Memory protection tests
+UID: DOC-STD-PROT
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These cases qualify portable protection and backend requirements.
+<<<
+
+[TEST_CASE]
+UID: STD-PROT-001
+TITLE: Portable protection failure on unsupported config
+OBJECTIVE: Qualify SRS-PROT-001.
+PRECONDITIONS: The portable protection module is built.
+INPUTS: An unsupported region count or alignment.
+EXPECTED_RESULTS: The interface returns a documented failure and does not report success.
+PROCEDURE: Call the portable configure entry with an unsupported request; store the result under STD-PROT-001.
+EVALUATION_CRITERIA: Pass when failure is reported and no silent success occurs.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PROT-001
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PROT-002
+TITLE: Cortex-M MPU backend program and reject
+OBJECTIVE: Qualify SRS-PROT-002.
+PRECONDITIONS: Cortex-M4F MPU backend is present; host model or target build is available.
+INPUTS: One valid region set and one invalid alignment or count.
+EXPECTED_RESULTS: Valid configuration succeeds in the model or on target registers; invalid configuration fails.
+PROCEDURE: Exercise both paths; store evidence under STD-PROT-002.
+EVALUATION_CRITERIA: Pass when both success and failure paths match the requirement.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PROT-002
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PROT-003
+TITLE: e200 protection backend fail-closed or programmed
+OBJECTIVE: Qualify SRS-PROT-003.
+PRECONDITIONS: e200 protection backend source is present.
+INPUTS: A protection enable request when manuals are absent or when the unit is unprogrammed.
+EXPECTED_RESULTS: The backend returns failure or BLOCKED status and never reports success for an unprogrammed unit.
+PROCEDURE: Inspect and call the backend; store the result under STD-PROT-003.
+EVALUATION_CRITERIA: Pass when no silent success is possible.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PROT-003
+  ROLE: Qualifies

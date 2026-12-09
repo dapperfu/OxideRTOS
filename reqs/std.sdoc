@@ -153,6 +153,12 @@ FILE: std/multicore.sdoc
 FILE: std/ports.sdoc
 
 [DOCUMENT_FROM_FILE]
+FILE: std/protection.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: std/verification.sdoc
+
+[DOCUMENT_FROM_FILE]
 FILE: std/interface.sdoc
 
 [[/SECTION]]
