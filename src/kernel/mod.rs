@@ -528,6 +528,9 @@ impl Kernel {
         }
     }
 
+    /// @relation(SRS-TIME-001)
+    ///
+    /// Head of the highest non-empty ready list, found from the priority bitmap.
     fn pick(&mut self) -> *mut Task {
         self.pick_steps = 1;
         if self.ready_bmp == 0 {
@@ -569,6 +572,9 @@ impl Kernel {
         self.task_count = self.task_count.saturating_sub(1);
     }
 
+    /// @relation(SRS-TIME-001)
+    ///
+    /// Request a switch when `task` is now ready above the running task and preemption is on.
     pub(super) fn note_preempt(&mut self, task: *mut Task) {
         if task.is_null() || self.current.is_null() {
             return;
