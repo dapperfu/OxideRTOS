@@ -474,6 +474,10 @@ fn mutex_take(k: &mut Kernel, queue: *mut Queue, wait: TickType_t) -> Step {
         }
     }
     if wait == 0 || !k.task_context() {
+        // @relation(SRS-STATE-003)
+        if !k.task_context() && wait != 0 {
+            k.asserts_fire();
+        }
         return Step::Done(pdFAIL);
     }
     unsafe {

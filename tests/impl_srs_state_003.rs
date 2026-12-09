@@ -3,7 +3,7 @@
 //! @relation(SRS-STATE-003)
 
 use core::ffi::c_void;
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use oxide_rtos::*;
 
 /// Bit per blocking service that blocked, did not assert, or returned a success code from interrupt context.
@@ -24,6 +24,14 @@ fn from_isr(bit: u32, bad: &mut u32, call: impl FnOnce() -> bool) {
     if !failed || asserts() != before + 1 || xTaskGetTickCount() != tick {
         *bad |= 1 << bit;
     }
+}
+
+static MUTEX: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+
+/// Take the mutex so it is held when the interrupt asks for it, then wait forever.
+extern "C" fn mutex_holder(_arg: *mut c_void) {
+    let _ = xSemaphoreTake(MUTEX.load(Ordering::SeqCst) as SemaphoreHandle_t, 0);
+    vTaskDelay(portMAX_DELAY);
 }
 
 extern "C" fn body(_arg: *mut c_void) {
@@ -56,6 +64,11 @@ extern "C" fn body(_arg: *mut c_void) {
     let message = xMessageBufferCreate(16);
     from_isr(10, &mut bad, || xMessageBufferReceive(message, bytes.as_mut_ptr().cast(), 4, 5) == 0);
     from_isr(12, &mut bad, || xEventGroupSync(group, 0, 2, 5) & 2 == 0);
+    let mutex = xSemaphoreCreateMutex();
+    MUTEX.store(mutex, Ordering::SeqCst);
+    // The higher-priority holder runs at once, takes the mutex, and waits.
+    let _ = xTaskCreate(Some(mutex_holder), c"mh".as_ptr(), 2048, core::ptr::null_mut(), 2, core::ptr::null_mut());
+    from_isr(11, &mut bad, || xSemaphoreTake(mutex, 5) != pdPASS);
     from_isr(13, &mut bad, || {
         let mut previous = xTaskGetTickCount();
         xTaskDelayUntil(&mut previous, 5) == pdFALSE
