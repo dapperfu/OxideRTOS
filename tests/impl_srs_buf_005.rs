@@ -5,9 +5,9 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use oxide_rtos::{
-    pdPASS, test_lock, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xMessageBufferCreate,
-    xMessageBufferReceive, xMessageBufferSend, xStreamBufferCreate, xStreamBufferReceive, xStreamBufferSend,
-    xTaskCreate, StreamBufferHandle_t, ASSERT_HITS,
+    pdPASS, test_lock, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xMessageBufferCreate, xMessageBufferReceive,
+    xMessageBufferSend, xStreamBufferCreate, xStreamBufferReceive, xStreamBufferSend, xTaskCreate,
+    StreamBufferHandle_t, ASSERT_HITS,
 };
 
 static BUF: AtomicUsize = AtomicUsize::new(0);
@@ -46,7 +46,10 @@ extern "C" fn first_writer(_arg: *mut c_void) {
 extern "C" fn second_writer(_arg: *mut c_void) {
     START.store(ASSERT_HITS.load(Ordering::SeqCst), Ordering::SeqCst);
     let _ = send(&[3; 8], 5);
-    DELTA.store(ASSERT_HITS.load(Ordering::SeqCst) - START.load(Ordering::SeqCst), Ordering::SeqCst);
+    DELTA.store(
+        ASSERT_HITS.load(Ordering::SeqCst) - START.load(Ordering::SeqCst),
+        Ordering::SeqCst,
+    );
     vTaskEndScheduler();
 }
 
@@ -60,7 +63,10 @@ extern "C" fn second_reader(_arg: *mut c_void) {
     START.store(ASSERT_HITS.load(Ordering::SeqCst), Ordering::SeqCst);
     let mut out = [0u8; 16];
     let _ = recv(&mut out, 5);
-    DELTA.store(ASSERT_HITS.load(Ordering::SeqCst) - START.load(Ordering::SeqCst), Ordering::SeqCst);
+    DELTA.store(
+        ASSERT_HITS.load(Ordering::SeqCst) - START.load(Ordering::SeqCst),
+        Ordering::SeqCst,
+    );
     vTaskEndScheduler();
 }
 
@@ -84,11 +90,35 @@ fn run(message: bool, first: extern "C" fn(*mut c_void), second: extern "C" fn(*
     oxide_rtos::set_asserts(true);
     MESSAGE.store(message, Ordering::SeqCst);
     DELTA.store(u32::MAX, Ordering::SeqCst);
-    let b = if message { xMessageBufferCreate(16) } else { xStreamBufferCreate(16, 1) };
+    let b = if message {
+        xMessageBufferCreate(16)
+    } else {
+        xStreamBufferCreate(16, 1)
+    };
     assert!(!b.is_null());
     BUF.store(b as usize, Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(first), c"a".as_ptr(), 2048, core::ptr::null_mut(), 3, core::ptr::null_mut()), pdPASS);
-    assert_eq!(xTaskCreate(Some(second), c"b".as_ptr(), 2048, core::ptr::null_mut(), 2, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(first),
+            c"a".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            3,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
+    assert_eq!(
+        xTaskCreate(
+            Some(second),
+            c"b".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            2,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     DELTA.load(Ordering::SeqCst)
 }
