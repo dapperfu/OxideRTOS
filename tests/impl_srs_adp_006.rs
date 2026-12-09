@@ -6,9 +6,9 @@ use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use oxide_rtos::{
     pdPASS, pdTRUE, test_lock, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xEventGroupCreateStatic,
-    xEventGroupSetBits, xEventGroupWaitBits, xPortGetFreeHeapSize, xQueueCreateStatic, xQueueReceive,
-    xQueueSend, xTaskCreateStatic, xTimerCreateStatic, xTimerStart, StackType_t, StaticEventGroup_t,
-    StaticQueue_t, StaticTask_t, StaticTimer_t, TimerHandle_t, MALLOC_FAIL_HITS,
+    xEventGroupSetBits, xEventGroupWaitBits, xPortGetFreeHeapSize, xQueueCreateStatic, xQueueReceive, xQueueSend,
+    xTaskCreateStatic, xTimerCreateStatic, xTimerStart, StackType_t, StaticEventGroup_t, StaticQueue_t, StaticTask_t,
+    StaticTimer_t, TimerHandle_t, MALLOC_FAIL_HITS,
 };
 
 static FREE_AT_START: AtomicUsize = AtomicUsize::new(0);
@@ -51,7 +51,15 @@ fn kernel_services_after_start_do_not_use_the_heap() {
     let hits = MALLOC_FAIL_HITS.load(Ordering::SeqCst);
     let mut tcb: StaticTask_t = unsafe { core::mem::zeroed() };
     let mut stack = [0 as StackType_t; 2048];
-    let task = xTaskCreateStatic(Some(app), c"ap".as_ptr(), 2048, core::ptr::null_mut(), 1, stack.as_mut_ptr(), &mut tcb);
+    let task = xTaskCreateStatic(
+        Some(app),
+        c"ap".as_ptr(),
+        2048,
+        core::ptr::null_mut(),
+        1,
+        stack.as_mut_ptr(),
+        &mut tcb,
+    );
     assert!(!task.is_null());
     let before = xPortGetFreeHeapSize();
     vTaskStartScheduler();
