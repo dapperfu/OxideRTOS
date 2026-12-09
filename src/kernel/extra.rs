@@ -1865,7 +1865,12 @@ pub extern "C" fn xTimerGenericCommand(
                 arg2: 0,
             };
             let queue = core::ptr::addr_of_mut!(k.timer_queue);
-            let wait = if from_isr { 0 } else { wait };
+            // The reference sends without waiting unless the scheduler is running.
+            let wait = if from_isr || !k.running || k.suspend != 0 {
+                0
+            } else {
+                wait
+            };
             match super::queue::queue_send_step(k, queue, (&cmd as *const TimerCmd).cast(), wait, queueSEND_TO_BACK) {
                 super::queue::Step::Done(code) => (false, code, k.yield_pending),
                 super::queue::Step::Blocked => (true, pdFAIL, false),
@@ -1887,8 +1892,9 @@ pub extern "C" fn xTimerGenericCommand(
 }
 
 /// @relation(SRS-TMR-004)
+/// @relation(LLR-TMR-003-01)
 ///
-/// Queue a start command.
+/// Queue a start command. The call waits for queue space only while the scheduler is running.
 ///
 /// # Examples
 ///
