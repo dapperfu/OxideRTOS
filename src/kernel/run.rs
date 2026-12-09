@@ -12,7 +12,7 @@ use crate::types::*;
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_void};
 use core::ptr;
-use core::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
+use portable_atomic::{AtomicBool, AtomicPtr, Ordering};
 
 const MIN_STACK_WORDS: u32 = 64;
 
@@ -80,7 +80,9 @@ impl Kernel {
         if !self.running || self.suspend != 0 || self.in_isr || self.crit != 0 || self.irq_masked {
             return None;
         }
-        let next = self.pick();
+        let core = crate::kernel::oxideGetCoreId();
+        self.sync_current_from_core(core);
+        let next = self.pick_for_core(core);
         if next.is_null() {
             return None;
         }
@@ -90,8 +92,10 @@ impl Kernel {
         let current = self.current;
         if !current.is_null() && unsafe { (*current).on_ready && (*current).phase == Phase::Running } {
             let higher = unsafe { (*next).eff_prio > (*current).eff_prio };
-            if next == current || !(self.yield_pending || (self.preempt && higher)) {
+            let allow_preempt = self.preempt && higher && !unsafe { (*current).preemption_disable };
+            if next == current || !(self.yield_pending || allow_preempt) {
                 self.yield_pending = false;
+                self.store_current_to_core(core);
                 return None;
             }
         }
@@ -100,15 +104,26 @@ impl Kernel {
         } else {
             unsafe { &raw mut (*current).sp }
         };
-        if !current.is_null() && unsafe { (*current).phase == Phase::Running } {
-            unsafe { (*current).phase = Phase::Ready };
+        if !current.is_null() {
+            unsafe {
+                if (*current).phase == Phase::Running {
+                    (*current).phase = Phase::Ready;
+                }
+                // Always clear the outgoing core ownership to prevent dual-run marks.
+                // @relation(LLR-MC-002-03)
+                if (*current).running_core as u32 == core {
+                    (*current).running_core = -1;
+                }
+            }
         }
         unsafe {
             (*next).phase = Phase::Running;
             (*next).booted = true;
+            (*next).running_core = core as i8;
             self.current = next;
         }
         self.yield_pending = false;
+        self.store_current_to_core(core);
         let new = unsafe { &raw mut (*next).sp };
         Some((old, new))
     }
@@ -193,6 +208,9 @@ impl Kernel {
             (*place).static_alloc = static_alloc;
             (*place).stack_owned = owned_stack;
             (*place).live = true;
+            (*place).affinity = config::configTASK_DEFAULT_CORE_AFFINITY;
+            (*place).running_core = -1;
+            (*place).preemption_disable = false;
         }
         self.install(place, stack, bytes);
         self.link_registry(place);
@@ -1038,6 +1056,13 @@ pub extern "C" fn vTaskStartScheduler() {
             return false;
         }
         kernel.idle = idle;
+        kernel.idles[0] = idle;
+        // Passive idle tasks for additional SMP cores share the active idle identity on the
+        // host model until per-core static memory hooks are supplied by the application.
+        // @relation(LLR-MC-002-05)
+        for core in 1..config::configNUMBER_OF_CORES as usize {
+            kernel.idles[core] = idle;
+        }
         if configUSE_TIMERS != 0 {
             let timer = kernel.create_system(
                 Some(extra::oxide_timer_task),
@@ -1052,6 +1077,7 @@ pub extern "C" fn vTaskStartScheduler() {
         }
         kernel.running = true;
         kernel.yield_pending = true;
+        kernel.yield_pending_core[0] = true;
         true
     });
     flush_assert();
@@ -1197,6 +1223,199 @@ pub extern "C" fn vTaskExitCritical() {
         apply_pended();
         reschedule();
     }
+}
+
+/// @relation(SRS-MC-007)
+/// @relation(LLR-API-008-04)
+#[no_mangle]
+pub extern "C" fn vTaskEnterCriticalFromISR() -> UBaseType_t {
+    with_kernel(|kernel| {
+        kernel.crit = kernel.crit.saturating_add(1);
+        kernel.irq_masked = true;
+        kernel.crit
+    })
+}
+
+/// @relation(SRS-MC-007)
+/// @relation(LLR-API-008-04)
+#[no_mangle]
+pub extern "C" fn vTaskExitCriticalFromISR(uxSavedInterruptStatus: UBaseType_t) {
+    let _ = uxSavedInterruptStatus;
+    let open = with_kernel(|kernel| {
+        if kernel.crit > 0 {
+            kernel.crit -= 1;
+        }
+        if kernel.crit == 0 {
+            kernel.irq_masked = false;
+        }
+        kernel.crit == 0
+    });
+    if open {
+        reschedule();
+    }
+}
+
+/// @relation(SRS-MC-007)
+/// @relation(LLR-API-008-04)
+#[no_mangle]
+pub extern "C" fn vTaskYieldWithinAPI() {
+    with_kernel(|kernel| {
+        kernel.yield_pending = true;
+        let core = crate::kernel::oxideGetCoreId() as usize;
+        if core < crate::kernel::OXIDE_MAX_CORES {
+            kernel.yield_pending_core[core] = true;
+        }
+    });
+    reschedule();
+}
+
+/// @relation(SRS-MC-003)
+/// @relation(LLR-API-008-01)
+#[no_mangle]
+pub extern "C" fn vTaskCoreAffinitySet(xTask: TaskHandle_t, uxCoreAffinityMask: UBaseType_t) {
+    with_kernel(|kernel| {
+        let task = kernel.resolve_task(xTask);
+        if !task.is_null() {
+            unsafe {
+                (*task).affinity = uxCoreAffinityMask;
+            }
+            kernel.yield_pending = true;
+        }
+    });
+    reschedule();
+}
+
+/// @relation(SRS-MC-003)
+/// @relation(LLR-API-008-01)
+#[no_mangle]
+pub extern "C" fn vTaskCoreAffinityGet(xTask: TaskHandle_t) -> UBaseType_t {
+    with_kernel(|kernel| {
+        let task = kernel.resolve_task(xTask);
+        if task.is_null() {
+            0
+        } else {
+            unsafe { (*task).affinity }
+        }
+    })
+}
+
+/// @relation(SRS-MC-007)
+/// @relation(LLR-API-008-03)
+#[no_mangle]
+pub extern "C" fn vTaskPreemptionDisable(xTask: TaskHandle_t) {
+    with_kernel(|kernel| {
+        let task = kernel.resolve_task(xTask);
+        if !task.is_null() {
+            unsafe {
+                (*task).preemption_disable = true;
+            }
+        }
+    });
+}
+
+/// @relation(SRS-MC-007)
+/// @relation(LLR-API-008-03)
+#[no_mangle]
+pub extern "C" fn vTaskPreemptionEnable(xTask: TaskHandle_t) {
+    with_kernel(|kernel| {
+        let task = kernel.resolve_task(xTask);
+        if !task.is_null() {
+            unsafe {
+                (*task).preemption_disable = false;
+            }
+            kernel.yield_pending = true;
+        }
+    });
+    reschedule();
+}
+
+/// @relation(LLR-API-008-02)
+/// @relation(LLR-MC-002-05)
+#[no_mangle]
+pub extern "C" fn xTaskGetIdleTaskHandleForCore(xCoreID: BaseType_t) -> TaskHandle_t {
+    with_kernel(|kernel| {
+        if xCoreID < 0 || (xCoreID as u32) >= config::configNUMBER_OF_CORES {
+            return ptr::null_mut();
+        }
+        let idle = kernel.idles[xCoreID as usize];
+        if idle.is_null() {
+            kernel.idle.cast()
+        } else {
+            idle.cast()
+        }
+    })
+}
+
+/// @relation(LLR-API-008-02)
+/// @relation(LLR-MC-002-05)
+#[no_mangle]
+pub extern "C" fn xTaskGetCurrentTaskHandleForCore(xCoreID: BaseType_t) -> TaskHandle_t {
+    with_kernel(|kernel| {
+        if xCoreID < 0 || (xCoreID as u32) >= config::configNUMBER_OF_CORES {
+            return ptr::null_mut();
+        }
+        let current = kernel.currents[xCoreID as usize];
+        if current.is_null() && xCoreID == 0 {
+            kernel.current.cast()
+        } else {
+            current.cast()
+        }
+    })
+}
+
+/// @relation(SRS-MC-003)
+/// @relation(LLR-API-008-01)
+#[no_mangle]
+pub extern "C" fn xTaskCreateAffinitySet(
+    pxTaskCode: TaskFunction_t,
+    pcName: *const c_char,
+    usStackDepth: u32,
+    pvParameters: *mut c_void,
+    uxPriority: UBaseType_t,
+    uxCoreAffinityMask: UBaseType_t,
+    pxCreatedTask: *mut TaskHandle_t,
+) -> BaseType_t {
+    let created = xTaskCreate(
+        pxTaskCode,
+        pcName,
+        usStackDepth,
+        pvParameters,
+        uxPriority,
+        pxCreatedTask,
+    );
+    if created == pdPASS && !pxCreatedTask.is_null() {
+        let handle = unsafe { *pxCreatedTask };
+        vTaskCoreAffinitySet(handle, uxCoreAffinityMask);
+    }
+    created
+}
+
+/// @relation(SRS-MC-003)
+/// @relation(LLR-API-008-01)
+#[no_mangle]
+pub extern "C" fn xTaskCreateStaticAffinitySet(
+    pxTaskCode: TaskFunction_t,
+    pcName: *const c_char,
+    ulStackDepth: u32,
+    pvParameters: *mut c_void,
+    uxPriority: UBaseType_t,
+    puxStackBuffer: *mut StackType_t,
+    pxTaskBuffer: *mut StaticTask_t,
+    uxCoreAffinityMask: UBaseType_t,
+) -> TaskHandle_t {
+    let handle = xTaskCreateStatic(
+        pxTaskCode,
+        pcName,
+        ulStackDepth,
+        pvParameters,
+        uxPriority,
+        puxStackBuffer,
+        pxTaskBuffer,
+    );
+    if !handle.is_null() {
+        vTaskCoreAffinitySet(handle, uxCoreAffinityMask);
+    }
+    handle
 }
 
 /// @relation(SRS-KRN-002)

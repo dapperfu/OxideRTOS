@@ -268,6 +268,12 @@ struct Task {
     pub all_prev: *mut Task,
     pub term_next: *mut Task,
     pub live: bool,
+    /// Affinity mask; bit N permits core N. @relation(SRS-MC-003)
+    pub affinity: u32,
+    /// Core currently running this task, or -1 when not running. @relation(LLR-MC-002-03)
+    pub running_core: i8,
+    /// When set, this task is not preemptible (SMP preemption disable).
+    pub preemption_disable: bool,
 }
 
 impl Task {
@@ -317,16 +323,24 @@ impl Task {
             all_prev: ptr::null_mut(),
             term_next: ptr::null_mut(),
             live: true,
+            affinity: config::configTASK_DEFAULT_CORE_AFFINITY,
+            running_core: -1,
+            preemption_disable: false,
         }
     }
 }
 
 struct Kernel {
     pub tick: u32,
+    /// Current task on the active core (core 0 when `configNUMBER_OF_CORES == 1`).
     pub current: *mut Task,
+    /// Per-core current tasks for SMP. @relation(LLR-MC-002-05)
+    pub currents: [*mut Task; multicore::OXIDE_MAX_CORES],
     pub running: bool,
     pub suspend: u32,
     pub yield_pending: bool,
+    /// Per-core yield-pending flags for SMP. @relation(SRS-MC-002)
+    pub yield_pending_core: [bool; multicore::OXIDE_MAX_CORES],
     pub in_isr: bool,
     // Recorded by the host interrupt simulation. The qualified build has no simulated interrupt.
     #[allow(dead_code)]
@@ -345,6 +359,8 @@ struct Kernel {
     pub timer_trie: Trie,
     pub heap: Heap,
     pub idle: *mut Task,
+    /// Per-core idle tasks for SMP. @relation(LLR-MC-002-05)
+    pub idles: [*mut Task; multicore::OXIDE_MAX_CORES],
     pub timer_task: *mut Task,
     pub sched_sp: u64,
     pub preempt: bool,
@@ -367,9 +383,11 @@ impl Kernel {
         Self {
             tick: 0,
             current: ptr::null_mut(),
+            currents: [ptr::null_mut(); multicore::OXIDE_MAX_CORES],
             running: false,
             suspend: 0,
             yield_pending: false,
+            yield_pending_core: [false; multicore::OXIDE_MAX_CORES],
             in_isr: false,
             isr_task: ptr::null_mut(),
             crit: 0,
@@ -386,6 +404,7 @@ impl Kernel {
             timer_trie: Trie::empty(),
             heap: Heap::empty(),
             idle: ptr::null_mut(),
+            idles: [ptr::null_mut(); multicore::OXIDE_MAX_CORES],
             timer_task: ptr::null_mut(),
             sched_sp: 0,
             preempt: configUSE_PREEMPTION != 0,
@@ -496,13 +515,74 @@ impl Kernel {
         }
     }
 
-    fn pick(&mut self) -> *mut Task {
+    /// Select the highest-priority affinity-eligible non-running ready task for `core`.
+    ///
+    /// @relation(SRS-MC-002)
+    /// @relation(LLR-MC-002-01)
+    /// @relation(LLR-MC-002-02)
+    /// @relation(LLR-MC-002-03)
+    /// @relation(LLR-MC-002-04)
+    fn pick_for_core(&mut self, core: u32) -> *mut Task {
         self.pick_steps = 1;
-        if self.ready_bmp == 0 {
+        if self.ready_bmp == 0 || !multicore::oxide_core_is_valid(core) {
             return ptr::null_mut();
         }
-        let prio = 31 - self.ready_bmp.leading_zeros() as usize;
-        self.ready_head[prio]
+        let mut bmp = self.ready_bmp;
+        while bmp != 0 {
+            let prio = 31 - bmp.leading_zeros() as usize;
+            let mut cursor = self.ready_head[prio];
+            let mut scanned = 0u32;
+            while !cursor.is_null() {
+                self.pick_steps = self.pick_steps.saturating_add(1);
+                scanned = scanned.saturating_add(1);
+                let eligible = unsafe {
+                    let affinity_ok = multicore::oxide_affinity_allows((*cursor).affinity, core)
+                        || config::configUSE_CORE_AFFINITY == 0;
+                    let not_running_elsewhere =
+                        (*cursor).running_core < 0 || (*cursor).running_core as u32 == core;
+                    affinity_ok && not_running_elsewhere
+                };
+                if eligible {
+                    return cursor;
+                }
+                cursor = unsafe { (*cursor).ready_next };
+                // Bound: one pass over the priority band.
+                if scanned > self.ready_len[prio] as u32 {
+                    break;
+                }
+            }
+            bmp &= !(1 << prio);
+        }
+        ptr::null_mut()
+    }
+
+    fn sync_current_from_core(&mut self, core: u32) {
+        if multicore::oxide_core_is_valid(core) {
+            self.current = self.currents[core as usize];
+            // Preserve a yield already requested on this core before sync.
+            self.yield_pending = self.yield_pending || self.yield_pending_core[core as usize];
+            if !self.idles[core as usize].is_null() {
+                self.idle = self.idles[core as usize];
+            }
+            // Do not sync `sched_sp`: the host switch saves the outer stack there.
+        }
+    }
+
+    fn store_current_to_core(&mut self, core: u32) {
+        if multicore::oxide_core_is_valid(core) {
+            self.currents[core as usize] = self.current;
+            self.yield_pending_core[core as usize] = self.yield_pending;
+            self.idles[core as usize] = self.idle;
+            // Do not store `sched_sp`: port::switch updates it after plan returns.
+        }
+    }
+
+    pub(super) fn request_yield(&mut self) {
+        self.yield_pending = true;
+        let core = multicore::oxideGetCoreId() as usize;
+        if core < multicore::OXIDE_MAX_CORES {
+            self.yield_pending_core[core] = true;
+        }
     }
 
     pub(super) fn link_registry(&mut self, task: *mut Task) {
@@ -538,12 +618,30 @@ impl Kernel {
     }
 
     pub(super) fn note_preempt(&mut self, task: *mut Task) {
-        if task.is_null() || self.current.is_null() {
+        if task.is_null() {
             return;
         }
-        let higher = unsafe { (*task).eff_prio > (*self.current).eff_prio };
-        if higher && (self.preempt || self.in_isr) {
-            self.yield_pending = true;
+        let this_core = multicore::oxideGetCoreId();
+        if !self.current.is_null() {
+            let higher = unsafe { (*task).eff_prio > (*self.current).eff_prio };
+            if higher && (self.preempt || self.in_isr) && !unsafe { (*self.current).preemption_disable } {
+                self.yield_pending = true;
+                self.yield_pending_core[this_core as usize] = true;
+            }
+        }
+        // Request a remote reschedule on every other affinity-compatible core.
+        // @relation(SRS-MC-005)
+        if config::configNUMBER_OF_CORES > 1 {
+            let mask = unsafe { (*task).affinity };
+            for core in 0..config::configNUMBER_OF_CORES {
+                if core == this_core {
+                    continue;
+                }
+                if config::configUSE_CORE_AFFINITY == 0 || multicore::oxide_affinity_allows(mask, core) {
+                    let _ = multicore::oxideRequestCoreReschedule(core);
+                    self.yield_pending_core[core as usize] = true;
+                }
+            }
         }
     }
 
@@ -636,7 +734,7 @@ impl Kernel {
                 if prio < MAX_PRIO && self.ready_len[prio] > 1 && unsafe { (*current).on_ready } {
                     self.remove_ready(current);
                     self.add_ready(current);
-                    self.yield_pending = true;
+                    self.request_yield();
                 }
             }
         }

@@ -2,15 +2,28 @@
 //!
 //! @relation(SRS-MC-001)
 //! @relation(SRS-MC-003)
+//! @relation(SRS-MC-006)
+//! @relation(LLR-MC-006-01)
 //! @relation(SRS-AMP-002)
 //!
 //! Single-core builds keep `configNUMBER_OF_CORES == 1`. SMP and AMP services are
 //! compiled in so configurations can raise the core count without inventing a second
 //! kernel crate. Physical multicore evidence remains environment-dependent.
+//!
+//! Multicore critical-section contention bound (host model): acquisition retries at most
+//! `OXIDE_MC_CRIT_MAX_SPINS` times, then returns failure. Documented for LLR-MC-006-01.
 
 use crate::config::configNUMBER_OF_CORES;
 use crate::types::{BaseType_t, UBaseType_t, pdFALSE, pdPASS, pdTRUE};
-use core::sync::atomic::{AtomicU32, Ordering};
+use portable_atomic::{AtomicBool, AtomicU32, Ordering};
+
+/// Maximum spin iterations before a multicore critical section fails closed.
+///
+/// @relation(LLR-MC-006-01)
+pub const OXIDE_MC_CRIT_MAX_SPINS: u32 = 1024;
+
+static MC_CRIT: AtomicBool = AtomicBool::new(false);
+static MC_CRIT_OWNER: AtomicU32 = AtomicU32::new(u32::MAX);
 
 /// Maximum logical cores the portable kernel tracks.
 pub const OXIDE_MAX_CORES: usize = 8;
@@ -94,6 +107,40 @@ pub extern "C" fn oxideTakeCoreReschedule(core: UBaseType_t) -> BaseType_t {
             return pdTRUE;
         }
     }
+}
+
+/// Enters the multicore critical section with a bounded spin.
+///
+/// @relation(SRS-MC-006)
+/// @relation(LLR-MC-006-01)
+#[no_mangle]
+pub extern "C" fn oxideEnterMulticoreCritical() -> BaseType_t {
+    let core = oxideGetCoreId();
+    for _ in 0..OXIDE_MC_CRIT_MAX_SPINS {
+        if MC_CRIT
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            MC_CRIT_OWNER.store(core, Ordering::SeqCst);
+            return pdPASS;
+        }
+        core::hint::spin_loop();
+    }
+    pdFALSE
+}
+
+/// Leaves the multicore critical section if owned by this core.
+///
+/// @relation(SRS-MC-006)
+#[no_mangle]
+pub extern "C" fn oxideExitMulticoreCritical() -> BaseType_t {
+    let core = oxideGetCoreId();
+    if MC_CRIT_OWNER.load(Ordering::SeqCst) != core {
+        return pdFALSE;
+    }
+    MC_CRIT_OWNER.store(u32::MAX, Ordering::SeqCst);
+    MC_CRIT.store(false, Ordering::SeqCst);
+    pdPASS
 }
 
 /// Static AMP inter-core message slot.
