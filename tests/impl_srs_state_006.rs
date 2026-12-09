@@ -38,7 +38,14 @@ fn reference_values_are_used() {
 fn each_condition_reports_its_value() {
     let _guard = test_lock();
     assert_eq!(xTaskGetSchedulerState(), taskSCHEDULER_NOT_STARTED);
-    let code = xTaskCreate(Some(reporter), c"st".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut());
+    let code = xTaskCreate(
+        Some(reporter),
+        c"st".as_ptr(),
+        2048,
+        core::ptr::null_mut(),
+        1,
+        core::ptr::null_mut(),
+    );
     assert_eq!(code, pdPASS);
     vTaskStartScheduler();
     assert_eq!(RUNNING.load(Ordering::SeqCst), taskSCHEDULER_RUNNING);
