@@ -6,7 +6,10 @@
 fn header_value(name: &str) -> String {
     let text = include_str!("../include/FreeRTOSConfig.h");
     let prefix = format!("#define {name} ");
-    let line = text.lines().find(|line| line.starts_with(&prefix)).expect("macro is defined");
+    let line = text
+        .lines()
+        .find(|line| line.starts_with(&prefix))
+        .expect("macro is defined");
     line[prefix.len()..].trim().to_owned()
 }
 
