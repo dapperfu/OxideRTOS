@@ -5,8 +5,8 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, Ordering};
 use oxide_rtos::{
-    eNotifyAction, pdFAIL, pdPASS, test_lock, vTaskEndScheduler, vTaskStartScheduler, xTaskCreate,
-    xTaskGenericNotify, xTaskGenericNotifyWait, xTaskGetCurrentTaskHandle,
+    eNotifyAction, pdFAIL, pdPASS, test_lock, vTaskEndScheduler, vTaskStartScheduler, xTaskCreate, xTaskGenericNotify,
+    xTaskGenericNotifyWait, xTaskGetCurrentTaskHandle,
 };
 
 static PENDING_SEEN: AtomicU32 = AtomicU32::new(0);
@@ -32,7 +32,17 @@ extern "C" fn waiter(_arg: *mut c_void) {
 #[test]
 fn entry_bits_stay_when_pending_and_a_zero_wait_reports_the_value() {
     let _guard = test_lock();
-    assert_eq!(xTaskCreate(Some(waiter), c"w".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(waiter),
+            c"w".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     assert_eq!(PENDING_SEEN.load(Ordering::SeqCst), 0x3C);
     assert_eq!(IDLE_CODE.load(Ordering::SeqCst), pdFAIL as u32);
