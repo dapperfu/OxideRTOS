@@ -32,7 +32,14 @@ extern "C" fn idle_body(_arg: *mut c_void) {}
 fn create(priority: u32) -> TaskHandle_t {
     let mut handle: TaskHandle_t = core::ptr::null_mut();
     assert_eq!(
-        xTaskCreate(Some(idle_body), c"prio".as_ptr(), 512, core::ptr::null_mut(), priority, &mut handle),
+        xTaskCreate(
+            Some(idle_body),
+            c"prio".as_ptr(),
+            512,
+            core::ptr::null_mut(),
+            priority,
+            &mut handle
+        ),
         pdPASS
     );
     handle
