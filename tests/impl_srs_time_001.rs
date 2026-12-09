@@ -49,8 +49,28 @@ fn run(low: extern "C" fn(*mut c_void)) -> u32 {
     set_preemption(true);
     ORDER.store(0, Ordering::SeqCst);
     SEM.store(xSemaphoreCreateBinary(), Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(low), c"lo".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
-    assert_eq!(xTaskCreate(Some(high), c"hi".as_ptr(), 2048, core::ptr::null_mut(), 3, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(low),
+            c"lo".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
+    assert_eq!(
+        xTaskCreate(
+            Some(high),
+            c"hi".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            3,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     ORDER.load(Ordering::SeqCst)
 }

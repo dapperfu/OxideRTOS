@@ -6,8 +6,8 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use oxide_rtos::{
-    pdPASS, portMAX_DELAY, test_lock, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xQueueCreate,
-    xQueueReset, xQueueSend, xTaskCreate, QueueHandle_t,
+    pdPASS, portMAX_DELAY, test_lock, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xQueueCreate, xQueueReset,
+    xQueueSend, xTaskCreate, QueueHandle_t,
 };
 
 static QUEUE: AtomicUsize = AtomicUsize::new(0);
@@ -40,8 +40,28 @@ fn a_sender_readied_by_a_reset_runs_before_the_reset_returns() {
     let q = xQueueCreate(1, 4);
     assert!(!q.is_null());
     QUEUE.store(q as usize, Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(sender), c"s".as_ptr(), 2048, core::ptr::null_mut(), 2, core::ptr::null_mut()), pdPASS);
-    assert_eq!(xTaskCreate(Some(resetter), c"r".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(sender),
+            c"s".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            2,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
+    assert_eq!(
+        xTaskCreate(
+            Some(resetter),
+            c"r".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     assert!(SENT_BEFORE_RETURN.load(Ordering::SeqCst));
 }
