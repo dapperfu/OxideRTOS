@@ -15,7 +15,8 @@ use oxide_rtos::{
 use std::sync::Mutex;
 
 static BUF: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
-static LOG: Mutex<Vec<(&'static str, usize, Vec<u8>, u32)>> = Mutex::new(Vec::new());
+type LogEntry = (&'static str, usize, Vec<u8>, u32);
+static LOG: Mutex<Vec<LogEntry>> = Mutex::new(Vec::new());
 
 fn buf() -> MessageBufferHandle_t {
     BUF.load(Ordering::SeqCst) as MessageBufferHandle_t
