@@ -671,6 +671,7 @@ impl Kernel {
             link = next;
         }
         // @relation(SRS-TIME-003)
+        // @relation(SRS-TIME-004)
         if self.preempt && self.time_slice {
             let current = self.current;
             if !current.is_null() {
