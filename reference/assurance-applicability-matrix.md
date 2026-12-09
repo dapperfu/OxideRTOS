@@ -13,13 +13,18 @@ Status vocabulary: `APPLICABLE` | `CONDITIONAL` | `EXTERNAL` | `DEFERRED` | `BLO
 | Configuration management / atomic commits | APPLICABLE | one-sentence + `.sdoc` permalinks |
 | Independent verification / confirmation | EXTERNAL | reviewer not designated; remains open |
 | Tool qualification (compilers, flash, QEMU) | BLOCKED / CONDITIONAL | normative tool guidance PDFs absent; tools remain out of certified build |
-| Physical target timing evidence | CONDITIONAL | DEVKIT owner-available; agent host has no serial device |
-| QEMU e200 evidence | BLOCKED | `/projects/qemu` absent |
+| Physical target timing evidence | BLOCKED / CONDITIONAL | Procedures present under `verification/wcet/` and `verification/owner/`; measured imports absent |
+| QEMU e200 evidence | BLOCKED | `/projects/qemu` absent (`reference/qemu-inspect.md`) |
 | System hazard analysis / item definition | EXTERNAL | no invented airbag/aircraft allocation |
 | Software FMEA / FTA / FFI drafts | APPLICABLE | engineering drafts in-repo, not independent |
-| WCET / stack / schedulability analysis | APPLICABLE | architecture/config specific; no universal µs claims |
+| WCET / stack / schedulability analysis | APPLICABLE | Analytical package in `verification/wcet/analytical-bounds.md`; measurements ≠ proof |
 | Formal methods (DO-333) | CONDITIONAL / BLOCKED | DO-333 PDF absent; selective model checking may proceed as engineering aid |
-| MC/DC structural coverage | APPLICABLE as objective | tooling limits must be stated honestly |
+| MC/DC structural coverage | APPLICABLE as objective | Real condition coverage under nightly; gaps in `verification/mcdc/gaps.md`; not branch≈MC/DC |
+| Independent review package | APPLICABLE | `assurance/review-package/`; sign-off BLOCKED |
+| SMP global ready + affinity | APPLICABLE | Implemented; host multicore tests present |
+| FreeRTOS V11.3.3 SMP API surface | APPLICABLE | Inventory + headers + implementations for Applicable rows |
+| MPC5748G software bring-up | APPLICABLE / physical BLOCKED | Images and owner procedures present |
+| Additional ARM/RISC-V ports + MPU | APPLICABLE | M7/M33/M0+, RV64GC/IMAFC/IMAFDC; MPU fail-closed |
 
 ## DO-178C (Level A rigor target)
 
