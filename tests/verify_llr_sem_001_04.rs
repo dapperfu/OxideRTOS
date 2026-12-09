@@ -70,7 +70,10 @@ extern "C" fn task_create(_arg: *mut c_void) {
     rec(0, sem.is_null() as i64);
     rec(1, MALLOC_FAIL_HITS.load(SeqCst) as i64 - hooks);
     rec(2, xPortGetFreeHeapSize() as i64 - heap);
-    rec(3, (sem == &mut object as *mut StaticQueue_t as SemaphoreHandle_t) as i64);
+    rec(
+        3,
+        (sem == &mut object as *mut StaticQueue_t as SemaphoreHandle_t) as i64,
+    );
     if !sem.is_null() {
         rec(4, xSemaphoreTake(sem, 0) as i64);
         rec(5, xSemaphoreTake(sem, 0) as i64);
