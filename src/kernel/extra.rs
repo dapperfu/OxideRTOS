@@ -55,8 +55,6 @@ pub(super) struct Stream {
     message: bool,
     send_wait: *mut Task,
     recv_wait: *mut Task,
-    writer: *mut Task,
-    reader: *mut Task,
     static_alloc: bool,
     owned: *mut u8,
     live: bool,
@@ -495,12 +493,6 @@ fn stream_send_step(
     }
     let task = k.current;
     unsafe {
-        if !(*stream).writer.is_null() && (*stream).writer != task && !task.is_null() {
-            return (Step::Done(pdFAIL), 0);
-        }
-        if !task.is_null() {
-            (*stream).writer = task;
-        }
         if !task.is_null() && (*task).event_ok && (*task).stream == stream {
             (*task).event_ok = false;
         }
@@ -558,6 +550,13 @@ fn stream_send_step(
         return (Step::Done(pdFAIL), 0);
     }
     unsafe {
+        // @relation(SRS-BUF-005)
+        // One writer per buffer: a second task that would wait while another
+        // task already waits runs the assertion hook, as configASSERT does in the reference.
+        if !(*stream).send_wait.is_null() && (*stream).send_wait != task {
+            k.asserts_fire();
+            return (Step::Done(pdFAIL), 0);
+        }
         (*stream).send_wait = task;
         (*task).stream = stream;
     }
@@ -588,12 +587,6 @@ fn stream_recv_step(
     let task = k.current;
     let mut last = false;
     unsafe {
-        if !(*stream).reader.is_null() && (*stream).reader != task && !task.is_null() {
-            return (Step::Done(pdFAIL), 0);
-        }
-        if !task.is_null() {
-            (*stream).reader = task;
-        }
         if !task.is_null() && (*task).timed_out {
             // @relation(SRS-STATE-007)
             (*task).timed_out = false;
@@ -637,6 +630,13 @@ fn stream_recv_step(
         return (Step::Done(pdFAIL), 0);
     }
     unsafe {
+        // @relation(SRS-BUF-005)
+        // One reader per buffer: a second task that would wait while another
+        // task already waits runs the assertion hook, as configASSERT does in the reference.
+        if !(*stream).recv_wait.is_null() && (*stream).recv_wait != task {
+            k.asserts_fire();
+            return (Step::Done(pdFAIL), 0);
+        }
         (*stream).recv_wait = task;
         (*task).stream = stream;
     }
@@ -676,8 +676,6 @@ fn blank_stream(message: bool, cap: usize, trigger: usize) -> Stream {
         message,
         send_wait: ptr::null_mut(),
         recv_wait: ptr::null_mut(),
-        writer: ptr::null_mut(),
-        reader: ptr::null_mut(),
         static_alloc: false,
         owned: ptr::null_mut(),
         live: true,
