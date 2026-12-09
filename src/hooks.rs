@@ -7,7 +7,7 @@
 use crate::types::{StackType_t, StaticTask_t, TaskHandle_t};
 use core::cell::UnsafeCell;
 use core::ffi::c_char;
-use core::sync::atomic::{AtomicU32, Ordering};
+use portable_atomic::{AtomicU32, Ordering};
 
 /// Times the idle hook has run in this process.
 pub static IDLE_HITS: AtomicU32 = AtomicU32::new(0);
