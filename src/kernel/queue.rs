@@ -254,6 +254,9 @@ fn note_set(queue: *mut Queue) {
     }
 }
 
+/// @relation(SRS-TIME-005)
+///
+/// The waiter to ready comes from the priority bitmap, with no walk over tasks.
 fn wake_one(k: &mut Kernel, queue: *mut Queue, senders: bool) {
     let task = pop_highest(queue, senders);
     if task.is_null() {

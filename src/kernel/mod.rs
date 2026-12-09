@@ -533,6 +533,7 @@ impl Kernel {
 
     /// @relation(SRS-TIME-001)
     /// @relation(SRS-TIME-009)
+    /// @relation(SRS-TIME-005)
     ///
     /// Head of the highest non-empty ready list, found from the priority bitmap.
     fn pick(&mut self) -> *mut Task {
