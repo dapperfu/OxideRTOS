@@ -1104,10 +1104,37 @@ pub extern "C" fn xEventGroupSync(
     bits: EventBits_t,
     wait: TickType_t,
 ) -> EventBits_t {
-    if set != 0 {
-        let _ = xEventGroupSetBits(group, set);
+    let target = group.cast::<EventGroup>();
+    // @relation(SRS-EVT-004)
+    // Setting the caller's bits and testing the rendezvous happen in one kernel section,
+    // so a peer woken by this set cannot consume the bits before the caller tests them.
+    let (step, value) = super::run::with_kernel(|k| {
+        if target.is_null() || unsafe { !(*target).live } {
+            return (super::queue::Step::Done(pdFAIL), 0);
+        }
+        let set = set & app_bits();
+        let want = bits & app_bits();
+        let seen = unsafe {
+            let original = (*target).bits;
+            (*target).bits |= set;
+            original | set
+        };
+        wake_matching(k, target);
+        if want != 0 && seen & want == want {
+            unsafe {
+                (*target).bits &= !want;
+            }
+            return (super::queue::Step::Done(pdPASS), seen);
+        }
+        event_wait_step(k, target, bits, true, true, wait)
+    });
+    super::run::flush_assert();
+    super::run::reschedule();
+    match step {
+        super::queue::Step::Done(_) => value,
+        // The woken or timed-out wait finishes in the ordinary wait loop.
+        super::queue::Step::Blocked => xEventGroupWaitBits(group, bits, pdTRUE, pdTRUE, wait),
     }
-    xEventGroupWaitBits(group, bits, pdTRUE, pdTRUE, wait)
 }
 
 /// @relation(SRS-EVT-001)
