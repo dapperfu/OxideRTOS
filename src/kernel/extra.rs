@@ -1926,6 +1926,7 @@ pub extern "C" fn xTimerStop(timer: TimerHandle_t, wait: TickType_t) -> BaseType
 }
 
 /// @relation(SRS-TMR-004)
+/// @relation(LLR-TMR-003-03)
 ///
 /// Queue a reset command. The expiry is relative to when the timer task processes it.
 ///
