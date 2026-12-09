@@ -96,6 +96,8 @@ pub const INCLUDE_xTaskResumeFromISR: u32 = 1;
 /// Application event-bit mask.
 ///
 /// Sixteen-bit ticks leave 8 application bits. Wider ticks leave 24.
+///
+/// @relation(SRS-EVT-005)
 #[must_use]
 pub const fn event_application_bits(use_16_bit_ticks: bool) -> u32 {
     if use_16_bit_ticks {

@@ -99,6 +99,9 @@ struct Fire {
     arg2: u32,
 }
 
+/// @relation(SRS-EVT-005)
+///
+/// Application bits of an event group for the configured tick width. The other bits are kept for the kernel.
 fn app_bits() -> u32 {
     config::event_application_bits(config::configUSE_16_BIT_TICKS != 0)
 }
