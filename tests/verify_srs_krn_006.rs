@@ -10,7 +10,7 @@
 //! The host image enables all five hooks. Each hook-call count is that hook's pin.
 
 use core::cell::UnsafeCell;
-use core::ffi::{c_void, CStr};
+use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, Ordering::SeqCst};
 use oxide_rtos::*;
 
@@ -30,22 +30,6 @@ static STORE: Store = Store {
 };
 
 static DELTAS: [AtomicU32; 5] = [const { AtomicU32::new(u32::MAX) }; 5];
-
-fn spawn(entry: extern "C" fn(*mut c_void), label: &CStr, priority: u32) -> TaskHandle_t {
-    let mut handle: TaskHandle_t = core::ptr::null_mut();
-    assert_eq!(
-        xTaskCreate(
-            Some(entry),
-            label.as_ptr(),
-            1024,
-            core::ptr::null_mut(),
-            priority,
-            &mut handle
-        ),
-        pdPASS
-    );
-    handle
-}
 
 extern "C" fn quiet(_arg: *mut c_void) {}
 
@@ -104,7 +88,7 @@ fn each_enabled_hook_runs_under_its_condition() {
     assert_eq!(configUSE_TICK_HOOK, 1);
     assert_eq!(configUSE_IDLE_HOOK, 1);
     assert_eq!(configUSE_MALLOC_FAILED_HOOK, 1);
-    assert!(configCHECK_FOR_STACK_OVERFLOW >= 1);
+    const { assert!(configCHECK_FOR_STACK_OVERFLOW >= 1) };
     let handle = xTaskCreateStatic(
         Some(exerciser),
         c"hooks".as_ptr(),
