@@ -35,7 +35,14 @@ fn idle_hook_runs_while_no_task_is_ready_and_tick_hook_runs_once_per_tick() {
     let _guard = test_lock();
     assert_eq!(configUSE_IDLE_HOOK, 1);
     assert_eq!(configUSE_TICK_HOOK, 1);
-    let code = xTaskCreate(Some(sleeper), c"sl".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut());
+    let code = xTaskCreate(
+        Some(sleeper),
+        c"sl".as_ptr(),
+        2048,
+        core::ptr::null_mut(),
+        1,
+        core::ptr::null_mut(),
+    );
     assert_eq!(code, pdPASS);
     vTaskStartScheduler();
     assert!(IDLE_DELTA.load(Ordering::SeqCst) > 0);
@@ -60,7 +67,14 @@ extern "C" fn parked(_arg: *mut c_void) {}
 fn assertion_hook_runs_for_a_failed_check() {
     let _guard = test_lock();
     let before = hits(&ASSERT_HITS);
-    let code = xTaskCreate(Some(parked), c"p".as_ptr(), 256, core::ptr::null_mut(), configMAX_PRIORITIES as u32, core::ptr::null_mut());
+    let code = xTaskCreate(
+        Some(parked),
+        c"p".as_ptr(),
+        256,
+        core::ptr::null_mut(),
+        configMAX_PRIORITIES as u32,
+        core::ptr::null_mut(),
+    );
     assert_eq!(code, pdPASS);
     assert_eq!(hits(&ASSERT_HITS), before + 1);
 }
