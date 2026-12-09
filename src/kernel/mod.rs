@@ -448,6 +448,10 @@ impl Kernel {
         self.running && self.suspend == 0 && !self.in_isr && !self.current.is_null()
     }
 
+    /// @relation(SRS-TASK-003)
+    ///
+    /// A priority at or above `configMAX_PRIORITIES` runs the assertion hook when assertions are enabled and
+    /// is used as `configMAX_PRIORITIES - 1`.
     fn clamp_priority(&mut self, priority: usize) -> usize {
         if priority >= MAX_PRIO {
             if self.asserts {
