@@ -41,8 +41,28 @@ fn readied_higher_task_waits_until_the_scheduler_resumes() {
     set_preemption(true);
     ORDER.store(0, Ordering::SeqCst);
     SEM.store(xSemaphoreCreateBinary(), Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(high), c"hi".as_ptr(), 2048, core::ptr::null_mut(), 3, core::ptr::null_mut()), pdPASS);
-    assert_eq!(xTaskCreate(Some(low), c"lo".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(high),
+            c"hi".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            3,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
+    assert_eq!(
+        xTaskCreate(
+            Some(low),
+            c"lo".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     // The give and a tick inside the suspended region do not switch. The switch comes at xTaskResumeAll.
     assert_eq!(ORDER.load(Ordering::SeqCst), 123);
