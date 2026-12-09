@@ -26,6 +26,10 @@ qualified = []
 [dev-dependencies]
 log = "0.4"
 
+[[example]]
+name = "hil_std_time_001"
+path = "hil/devkit_mpc5744p/cases/std_time_001.rs"
+
 [profile.dev]
 panic = "unwind"
 
