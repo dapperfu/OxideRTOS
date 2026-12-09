@@ -72,7 +72,7 @@ extern "C" fn other(_arg: *mut c_void) {
 #[test]
 fn the_hook_runs_after_the_overflow_and_not_before() {
     let _guard = test_lock();
-    assert!(configCHECK_FOR_STACK_OVERFLOW >= 1);
+    const { assert!(configCHECK_FOR_STACK_OVERFLOW >= 1) };
     let handle = xTaskCreateStatic(
         Some(overflower),
         c"over".as_ptr(),
