@@ -17,8 +17,7 @@ use core::ptr::null_mut;
 use core::sync::atomic::{AtomicI64, Ordering::SeqCst};
 use oxide_rtos::*;
 
-const ZERO: AtomicI64 = AtomicI64::new(0);
-static R: [AtomicI64; 32] = [ZERO; 32];
+static R: [AtomicI64; 32] = [const { AtomicI64::new(0) }; 32];
 
 fn rec(slot: usize, value: i64) {
     R[slot].store(value, SeqCst);
