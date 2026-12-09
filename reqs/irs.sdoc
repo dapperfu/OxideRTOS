@@ -416,6 +416,79 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SSS-BEH-001
 
+[REQUIREMENT]
+UID: IRS-API-008
+TITLE: FreeRTOS SMP public symbols
+STATEMENT: When configNUMBER_OF_CORES is greater than 1, the OxideRTOS CSCI shall publish every Applicable FreeRTOS Kernel V11.3.3 SMP public symbol listed in reference/freertos-smp-api-inventory.md under the FreeRTOS name, including affinity create and set/get services, preemption disable and enable, per-core idle and current handles, yield-within-API, SMP critical-section entry and exit, passive-idle hooks, and the required SMP port macros.
+RATIONALE: SMP applications call the FreeRTOS names directly; inventory exclusions must remain explicit.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-MC-007
+- TYPE: Parent
+  VALUE: SSS-NAME-001
+
+[REQUIREMENT]
+UID: LLR-API-008-01
+TITLE: Affinity create and mask services
+STATEMENT: When SMP affinity is enabled, the OxideRTOS CSCI shall provide xTaskCreateAffinitySet, xTaskCreateStaticAffinitySet, vTaskCoreAffinitySet, and vTaskCoreAffinityGet under those FreeRTOS names.
+RATIONALE: These symbols are Applicable rows in the SMP inventory.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-008
+- TYPE: Parent
+  VALUE: SRS-MC-003
+
+[REQUIREMENT]
+UID: LLR-API-008-02
+TITLE: Per-core idle and current handles
+STATEMENT: When configNUMBER_OF_CORES is greater than 1, the OxideRTOS CSCI shall provide xTaskGetIdleTaskHandleForCore and xTaskGetCurrentTaskHandleForCore under those FreeRTOS names.
+RATIONALE: Per-core idle and current queries are Applicable SMP inventory rows.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-008
+- TYPE: Parent
+  VALUE: LLR-MC-002-05
+
+[REQUIREMENT]
+UID: LLR-API-008-03
+TITLE: Preemption disable and enable
+STATEMENT: When configUSE_TASK_PREEMPTION_DISABLE is enabled, the OxideRTOS CSCI shall provide vTaskPreemptionDisable and vTaskPreemptionEnable under those FreeRTOS names.
+RATIONALE: These symbols are Applicable when the matching config macro is enabled.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-008
+
+[REQUIREMENT]
+UID: LLR-API-008-04
+TITLE: SMP critical section and yield-within-API
+STATEMENT: When configNUMBER_OF_CORES is greater than 1, the OxideRTOS CSCI shall provide vTaskEnterCritical, vTaskExitCritical, vTaskEnterCriticalFromISR, vTaskExitCriticalFromISR, and vTaskYieldWithinAPI under those FreeRTOS names.
+RATIONALE: These symbols are Applicable SMP inventory rows for multicore locking and yield.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: IRS-API-008
+- TYPE: Parent
+  VALUE: SRS-MC-006
+
 [[/SECTION]]
 
 [[/SECTION]]
