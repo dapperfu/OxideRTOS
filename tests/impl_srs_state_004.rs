@@ -50,8 +50,28 @@ fn from_isr_give_does_not_block_sets_the_woken_flag_and_the_higher_task_runs_aft
     ORDER.store(0, Ordering::SeqCst);
     BAD.store(0, Ordering::SeqCst);
     SEM.store(xSemaphoreCreateBinary(), Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(high), c"hi".as_ptr(), 2048, core::ptr::null_mut(), 3, core::ptr::null_mut()), pdPASS);
-    assert_eq!(xTaskCreate(Some(low), c"lo".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(high),
+            c"hi".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            3,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
+    assert_eq!(
+        xTaskCreate(
+            Some(low),
+            c"lo".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     assert_eq!(BAD.load(Ordering::SeqCst), 0);
     assert_eq!(WOKEN.load(Ordering::SeqCst), pdTRUE as u32);
@@ -66,7 +86,10 @@ extern "C" fn parked(_arg: *mut c_void) {}
 fn from_isr_services_assert_outside_interrupt_context() {
     let _guard = test_lock();
     let mut task: TaskHandle_t = core::ptr::null_mut();
-    assert_eq!(xTaskCreate(Some(parked), c"p".as_ptr(), 256, core::ptr::null_mut(), 1, &mut task), pdPASS);
+    assert_eq!(
+        xTaskCreate(Some(parked), c"p".as_ptr(), 256, core::ptr::null_mut(), 1, &mut task),
+        pdPASS
+    );
     let queue = xQueueCreate(2, 4);
     let sem = xSemaphoreCreateBinary();
     let group = xEventGroupCreate();
@@ -84,7 +107,12 @@ fn from_isr_services_assert_outside_interrupt_context() {
         }
     };
     expect("xQueueGenericSendFromISR", &mut || {
-        let _ = xQueueGenericSendFromISR(queue, &item as *const u32 as *const c_void, &mut woken, queueSEND_TO_BACK);
+        let _ = xQueueGenericSendFromISR(
+            queue,
+            &item as *const u32 as *const c_void,
+            &mut woken,
+            queueSEND_TO_BACK,
+        );
     });
     expect("xQueueReceiveFromISR", &mut || {
         let _ = xQueueReceiveFromISR(queue, &mut out as *mut u32 as *mut c_void, &mut woken);
@@ -98,7 +126,9 @@ fn from_isr_services_assert_outside_interrupt_context() {
     expect("xTaskGenericNotifyFromISR", &mut || {
         let _ = xTaskGenericNotifyFromISR(task, 0, 1, eNotifyAction::eSetBits, core::ptr::null_mut(), &mut woken);
     });
-    expect("vTaskNotifyGiveFromISR", &mut || vTaskNotifyGiveFromISR(task, &mut woken));
+    expect("vTaskNotifyGiveFromISR", &mut || {
+        vTaskNotifyGiveFromISR(task, &mut woken)
+    });
     expect("xStreamBufferSendFromISR", &mut || {
         let _ = xStreamBufferSendFromISR(stream, bytes.as_ptr().cast(), 4, &mut woken);
     });
