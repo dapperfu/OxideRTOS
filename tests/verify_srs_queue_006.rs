@@ -112,13 +112,29 @@ fn timed_out_calls_return_the_reference_codes() {
     let _guard = test_lock();
     run(task_timeouts);
     assert_eq!(got(0), pdPASS as i64);
-    assert_eq!(got(1), errQUEUE_FULL as i64, "send to a full queue did not return errQUEUE_FULL");
+    assert_eq!(
+        got(1),
+        errQUEUE_FULL as i64,
+        "send to a full queue did not return errQUEUE_FULL"
+    );
     assert_eq!(got(2), 3, "send to a full queue did not wait 3 ticks");
-    assert_eq!(got(3), errQUEUE_FULL as i64, "send to front of a full queue did not return errQUEUE_FULL");
+    assert_eq!(
+        got(3),
+        errQUEUE_FULL as i64,
+        "send to front of a full queue did not return errQUEUE_FULL"
+    );
     assert_eq!(got(4), 3, "send to front of a full queue did not wait 3 ticks");
-    assert_eq!(got(5), errQUEUE_EMPTY as i64, "receive on an empty queue did not return errQUEUE_EMPTY");
+    assert_eq!(
+        got(5),
+        errQUEUE_EMPTY as i64,
+        "receive on an empty queue did not return errQUEUE_EMPTY"
+    );
     assert_eq!(got(6), 3, "receive on an empty queue did not wait 3 ticks");
-    assert_eq!(got(7), errQUEUE_EMPTY as i64, "peek on an empty queue did not return errQUEUE_EMPTY");
+    assert_eq!(
+        got(7),
+        errQUEUE_EMPTY as i64,
+        "peek on an empty queue did not return errQUEUE_EMPTY"
+    );
     assert_eq!(got(8), 3, "peek on an empty queue did not wait 3 ticks");
     assert_eq!(got(9), errQUEUE_FULL as i64);
     assert_eq!(got(10), 0, "zero-tick send waited");
