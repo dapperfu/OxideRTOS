@@ -122,6 +122,12 @@ FILE: srs/cap_multicore.sdoc
 [DOCUMENT_FROM_FILE]
 FILE: srs/cap_ports.sdoc
 
+[DOCUMENT_FROM_FILE]
+FILE: srs/cap_protection.sdoc
+
+[DOCUMENT_FROM_FILE]
+FILE: srs/cap_verification.sdoc
+
 [[/SECTION]]
 
 [[SECTION]]

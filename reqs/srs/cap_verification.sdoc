@@ -1,0 +1,81 @@
+[DOCUMENT]
+TITLE: Coverage and timing verification requirements
+UID: DOC-SRS-VER
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These requirements allocate MC/DC evidence, analytical WCET work, measurement procedures, and owner-result import. They do not claim certification objectives are satisfied.
+<<<
+
+[REQUIREMENT]
+UID: SRS-VER-001
+TITLE: Real MC/DC instrumentation
+STATEMENT: The OxideRTOS verification process shall produce modified condition/decision coverage evidence for host-executable kernel paths by using nightly Rust coverage instrumentation with -Zcoverage-options=condition (or the current equivalent) together with llvm-profdata and llvm-cov reporting, and shall not equate branch coverage with MC/DC.
+RATIONALE: Authentic MC/DC is required by SSS-VER-001.
+QUALIFICATION_METHOD: Analysis, Demonstration
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-VER-001
+
+[REQUIREMENT]
+UID: SRS-VER-002
+TITLE: MC/DC gap labeling
+STATEMENT: The OxideRTOS verification process shall document infeasible condition combinations and shall label assembly, ISR, and target-only paths that were not executed under host MC/DC as uncovered for those environments.
+RATIONALE: Host MC/DC must not be over-claimed for target assembly paths.
+QUALIFICATION_METHOD: Inspection, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-VER-001
+
+[REQUIREMENT]
+UID: SRS-VER-003
+TITLE: Analytical WCET package
+STATEMENT: The OxideRTOS verification process shall enumerate timing-critical kernel operations, state capacity and loop bounds, and publish conservative analytical WCET bounds with explicit assumptions for scheduler traversal, interrupt masking, locks, priority inversion paths, and multicore contention.
+RATIONALE: Analytical bounds are required before measurement comparison.
+QUALIFICATION_METHOD: Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-VER-002
+
+[REQUIREMENT]
+UID: SRS-VER-004
+TITLE: WCET measurement procedures
+STATEMENT: The OxideRTOS verification process shall provide measurement procedures for DEVKIT-MPC5744P and DEVKIT-MPC5748G timing-critical operations and shall compare imported measured data to analytical bounds without calling measurements alone a WCET proof.
+RATIONALE: Measurement complements analysis and remains owner-executable when hardware is absent from the agent host.
+QUALIFICATION_METHOD: Test, Analysis
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-VER-002
+
+[REQUIREMENT]
+UID: SRS-VER-005
+TITLE: Owner result import path
+STATEMENT: The OxideRTOS project shall provide verification/owner/ import locations and procedures for owner-supplied flash, HIL, MC/DC target, and WCET measurement artifacts, and shall mark missing imports as BLOCKED.
+RATIONALE: Physical evidence is owner-side.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-VER-003

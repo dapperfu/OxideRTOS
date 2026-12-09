@@ -1,0 +1,59 @@
+[DOCUMENT]
+TITLE: Memory protection requirements
+UID: DOC-SRS-PROT
+VERSION: 0.1
+CLASSIFICATION: Unclassified
+OPTIONS:
+  MARKUP: Text
+  VIEW_STYLE: Table
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @oxide
+
+[TEXT]
+STATEMENT: >>>
+These requirements allocate the portable memory-protection interface and concrete backends. Unsupported configurations shall fail closed.
+<<<
+
+[REQUIREMENT]
+UID: SRS-PROT-001
+TITLE: Portable protection interface
+STATEMENT: The OxideRTOS CSCI shall provide a portable memory-protection interface that configures regions, enables and disables protection, and reports success or a documented failure code without fabricating success on unsupported platforms.
+RATIONALE: Applications and ports need one portable protection API.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PROT-001
+
+[REQUIREMENT]
+UID: SRS-PROT-002
+TITLE: Cortex-M MPU backend
+STATEMENT: The OxideRTOS CSCI shall provide a complete Cortex-M MPU backend for the Cortex-M4F port configuration that programs the MPU registers for requested regions and returns failure for unsupported region counts or alignments.
+RATIONALE: Cortex-M MPU is the first concrete protection backend.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PROT-001
+- TYPE: Parent
+  VALUE: SRS-PORT-003
+
+[REQUIREMENT]
+UID: SRS-PROT-003
+TITLE: e200 protection backend
+STATEMENT: The OxideRTOS CSCI shall provide an e200/MPC57xx protection backend when the required reference manuals are available, and otherwise shall provide an explicit BLOCKED backend that returns failure and never reports success for an unprogrammed unit.
+RATIONALE: Stubs must not fake protection success.
+QUALIFICATION_METHOD: Inspection, Test
+CRITICALITY: High
+APPLICABLE_STATES: BeforeSchedulerStart, TaskContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PROT-001
+- TYPE: Parent
+  VALUE: SRS-PORT-001
