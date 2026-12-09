@@ -1,0 +1,17 @@
+    1|       |#![allow(dead_code)]
+    2|      5|pub fn decide(a: bool, b: bool, c: bool) -> bool {
+    3|      5|    (a && b) || c
+  ------------------
+  |  Branch (3:6): [True: 2, False: 3]
+  |  Branch (3:11): [True: 1, False: 1]
+  |  Branch (3:17): [True: 1, False: 3]
+  ------------------
+    4|      5|}
+    5|      1|fn main() {
+    6|      1|    let _ = decide(false, false, false);
+    7|      1|    let _ = decide(true, false, false);
+    8|      1|    let _ = decide(false, true, false);
+    9|      1|    let _ = decide(true, true, false);
+   10|      1|    let _ = decide(false, false, true);
+   11|      1|}
+
