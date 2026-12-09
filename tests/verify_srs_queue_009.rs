@@ -106,6 +106,10 @@ fn set_selects_the_member_that_holds_data() {
     assert_eq!(got(5), 41);
     assert_eq!(got(6), 1, "select did not return the member semaphore");
     assert_eq!(got(7), pdPASS as i64);
-    assert_eq!(got(8), 1, "STD-QUEUE-009: a queue that is not a set was reported as selected");
+    assert_eq!(
+        got(8),
+        1,
+        "STD-QUEUE-009: a queue that is not a set was reported as selected"
+    );
     assert_eq!(got(9), 0, "a queue that is not a set returned some other handle");
 }
