@@ -28,7 +28,14 @@ fn notes() -> Vec<u32> {
 
 fn spawn(entry: extern "C" fn(*mut c_void), label: &CStr, priority: u32) {
     assert_eq!(
-        xTaskCreate(Some(entry), label.as_ptr(), 2048, core::ptr::null_mut(), priority, core::ptr::null_mut()),
+        xTaskCreate(
+            Some(entry),
+            label.as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            priority,
+            core::ptr::null_mut()
+        ),
         pdPASS
     );
 }
@@ -100,7 +107,14 @@ fn yield_among_three_equal_tasks_takes_turns() {
     LEN.store(0, SeqCst);
     for id in 1..=3usize {
         assert_eq!(
-            xTaskCreate(Some(rotate), c"rot".as_ptr(), 2048, id as *mut c_void, 2, core::ptr::null_mut()),
+            xTaskCreate(
+                Some(rotate),
+                c"rot".as_ptr(),
+                2048,
+                id as *mut c_void,
+                2,
+                core::ptr::null_mut()
+            ),
             pdPASS
         );
     }
