@@ -415,6 +415,88 @@ RELATIONS:
   VALUE: SSS-ENV-001
 
 [REQUIREMENT]
+UID: SSS-PORT-006
+TITLE: Additional ARM Cortex-M profiles
+STATEMENT: OxideRTOS shall provide architecture ports for Cortex-M7, Cortex-M33, and Cortex-M0+ with profile-specific Rust targets and without assuming equivalence to Cortex-M4F.
+RATIONALE: ARM portability beyond M4F is required by the remaining workstreams plan.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-ENV-001
+
+[REQUIREMENT]
+UID: SSS-PORT-007
+TITLE: Additional RISC-V profiles
+STATEMENT: OxideRTOS shall provide architecture ports for RV64GC, RV32IMAFC, and RV32IMAFDC with profile-specific Rust targets and without assuming equivalence to RV32IMAC.
+RATIONALE: RISC-V portability beyond RV32IMAC is required by the remaining workstreams plan.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-ENV-001
+
+[REQUIREMENT]
+UID: SSS-PROT-001
+TITLE: Memory protection services
+STATEMENT: OxideRTOS shall provide a portable memory-protection interface and concrete backends for Cortex-M MPU hardware and for e200/MPC57xx protection when reference documentation permits, and shall fail closed when a requested configuration is unsupported.
+RATIONALE: Protection is required for freedom-from-interference analysis and must not silently succeed on stubs.
+QUALIFICATION_METHOD: Test, Inspection
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-ENV-001
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SSS-VER-001
+TITLE: Structural coverage including MC/DC
+STATEMENT: OxideRTOS verification shall produce real modified condition/decision coverage evidence using LLVM/Rust condition-coverage instrumentation for host-executable kernel paths, and shall not claim branch coverage as MC/DC.
+RATIONALE: Assurance-oriented verification requires authentic MC/DC evidence where instrumentation is available.
+QUALIFICATION_METHOD: Analysis, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SSS-VER-002
+TITLE: WCET analysis and measurement
+STATEMENT: OxideRTOS verification shall produce analytical worst-case execution time bounds for timing-critical kernel operations and shall provide measurement procedures for DEVKIT targets whose measured results are compared to analysis without treating measurement alone as absolute WCET proof.
+RATIONALE: Hard real-time claims need both analysis and measurement with clear labeling.
+QUALIFICATION_METHOD: Analysis, Test
+CRITICALITY: High
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SSS-VER-003
+TITLE: Owner physical evidence import
+STATEMENT: OxideRTOS shall define an import path under verification/ for owner-supplied physical flash, HIL, and measurement result artifacts, and shall treat missing owner evidence as BLOCKED rather than fabricated.
+RATIONALE: Physical boards remain outside the agent environment.
+QUALIFICATION_METHOD: Inspection
+CRITICALITY: Medium
+APPLICABLE_STATES: Any
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-PORT-001
+- TYPE: Parent
+  VALUE: SSS-PORT-002
+
+[REQUIREMENT]
 UID: SSS-LOCK-001
 TITLE: Hardware lockstep as one logical core
 STATEMENT: OxideRTOS shall treat a hardware lockstep pair as one logical processing core for scheduling and shall not count redundant lockstep execution units as independent scheduler targets.
