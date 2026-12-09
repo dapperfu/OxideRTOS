@@ -5,9 +5,7 @@
 use core::cell::UnsafeCell;
 use core::ffi::c_char;
 use core::sync::atomic::{AtomicU32, Ordering};
-use oxide_rtos::{
-    configTICK_RATE_HZ, xPortSysTickHandler, StackType_t, StaticTask_t, TaskHandle_t,
-};
+use oxide_rtos::{configTICK_RATE_HZ, xPortSysTickHandler, StackType_t, StaticTask_t, TaskHandle_t};
 
 /// GPIO output, full drive, SSS = GPIO. OBE is SIUL2 MSCR bit 6.
 const MSCR_GPIO_OUT: u32 = 0x3200_0000;
