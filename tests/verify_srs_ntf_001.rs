@@ -57,7 +57,7 @@ extern "C" fn worker(_arg: *mut c_void) {
 #[test]
 fn array_length_is_the_configured_value() {
     // Inspection part of SRS-NTF-001: the array length is configTASK_NOTIFICATION_ARRAY_ENTRIES, at least one entry.
-    assert!(N >= 1);
+    const { assert!(N >= 1) };
 }
 
 #[test]
