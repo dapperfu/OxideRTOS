@@ -45,7 +45,14 @@ fn clear() {
 fn spawn(entry: extern "C" fn(*mut c_void), label: &CStr, priority: u32) -> TaskHandle_t {
     let mut handle: TaskHandle_t = core::ptr::null_mut();
     assert_eq!(
-        xTaskCreate(Some(entry), label.as_ptr(), 1024, core::ptr::null_mut(), priority, &mut handle),
+        xTaskCreate(
+            Some(entry),
+            label.as_ptr(),
+            1024,
+            core::ptr::null_mut(),
+            priority,
+            &mut handle
+        ),
         pdPASS
     );
     handle
@@ -118,7 +125,14 @@ extern "C" fn blocked_forever(_arg: *mut c_void) {
 extern "C" fn heap_deleter(_arg: *mut c_void) {
     FREE_BEFORE.store(xPortGetFreeHeapSize(), SeqCst);
     let mut handle: TaskHandle_t = core::ptr::null_mut();
-    let _ = xTaskCreate(Some(blocked_forever), c"heap".as_ptr(), 1024, core::ptr::null_mut(), 2, &mut handle);
+    let _ = xTaskCreate(
+        Some(blocked_forever),
+        c"heap".as_ptr(),
+        1024,
+        core::ptr::null_mut(),
+        2,
+        &mut handle,
+    );
     vTaskDelete(handle);
     // Give the idle task time to release the memory of the deleted task.
     vTaskDelay(5);
