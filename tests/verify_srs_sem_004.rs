@@ -87,6 +87,14 @@ fn gives_count_up_to_the_maximum() {
     assert_eq!(got(4), pdPASS as i64, "STD-SEM-004: take did not return pdPASS");
     assert_eq!(got(5), pdPASS as i64);
     assert_eq!(got(6), pdFAIL as i64, "take at count zero did not fail");
-    assert_eq!(got(7), 3, "STD-SEM-004: take at count zero did not block for the timeout");
-    assert_eq!(got(8), pdFAIL as i64, "give of a semaphore created at its maximum did not fail");
+    assert_eq!(
+        got(7),
+        3,
+        "STD-SEM-004: take at count zero did not block for the timeout"
+    );
+    assert_eq!(
+        got(8),
+        pdFAIL as i64,
+        "give of a semaphore created at its maximum did not fail"
+    );
 }
