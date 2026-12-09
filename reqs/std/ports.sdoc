@@ -119,3 +119,120 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SRS-TOOL-001
   ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PORT-006
+TITLE: Cortex-M7 port build
+OBJECTIVE: Qualify SRS-PORT-006.
+PRECONDITIONS: Rust target thumbv7em-none-eabihf is installable.
+INPUTS: Cortex-M7 port sources and assumption notes.
+EXPECTED_RESULTS: The port builds and documents cache/TCM/barrier assumptions separately from M4F.
+PROCEDURE: Build the M7 configuration; store the log under STD-PORT-006.
+EVALUATION_CRITERIA: Pass when the build succeeds and assumption notes exist.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-006
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PORT-007
+TITLE: Cortex-M33 port build
+OBJECTIVE: Qualify SRS-PORT-007.
+PRECONDITIONS: Rust target thumbv8m.main-none-eabihf is installable.
+INPUTS: Cortex-M33 port sources.
+EXPECTED_RESULTS: The port builds and documents TrustZone/MPU hooks.
+PROCEDURE: Build the M33 configuration; store the log under STD-PORT-007.
+EVALUATION_CRITERIA: Pass when the build succeeds and hooks are documented.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-007
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PORT-008
+TITLE: Cortex-M0+ port build
+OBJECTIVE: Qualify SRS-PORT-008.
+PRECONDITIONS: Rust target thumbv6m-none-eabi is installable.
+INPUTS: Cortex-M0+ port sources.
+EXPECTED_RESULTS: The port builds without floating-point assumptions.
+PROCEDURE: Build the M0+ configuration; store the log under STD-PORT-008.
+EVALUATION_CRITERIA: Pass when the build succeeds with integer-only context.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-008
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PORT-009
+TITLE: RV64GC port build
+OBJECTIVE: Qualify SRS-PORT-009.
+PRECONDITIONS: Rust target riscv64gc-unknown-none-elf is installable.
+INPUTS: RV64GC port sources.
+EXPECTED_RESULTS: The port builds and states 64-bit privilege/timer assumptions.
+PROCEDURE: Build the RV64GC configuration; store the log under STD-PORT-009.
+EVALUATION_CRITERIA: Pass when the build succeeds and assumptions are recorded.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-009
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PORT-010
+TITLE: RV32IMAFC port build
+OBJECTIVE: Qualify SRS-PORT-010.
+PRECONDITIONS: An RV32IMAFC target or custom JSON target is available.
+INPUTS: RV32IMAFC port sources.
+EXPECTED_RESULTS: The port builds with single-precision FP context preservation.
+PROCEDURE: Build the RV32IMAFC configuration; store the log under STD-PORT-010.
+EVALUATION_CRITERIA: Pass when the build succeeds.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-010
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PORT-011
+TITLE: RV32IMAFDC port build
+OBJECTIVE: Qualify SRS-PORT-011.
+PRECONDITIONS: An RV32IMAFDC target or custom JSON target is available.
+INPUTS: RV32IMAFDC port sources.
+EXPECTED_RESULTS: The port builds with double-precision FP context preservation.
+PROCEDURE: Build the RV32IMAFDC configuration; store the log under STD-PORT-011.
+EVALUATION_CRITERIA: Pass when the build succeeds.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS-PORT-011
+  ROLE: Qualifies
+
+[TEST_CASE]
+UID: STD-PORT-002A
+TITLE: MPC5748G independent images and release sequence
+OBJECTIVE: Qualify LLR-PORT-002-01 through LLR-PORT-002-05.
+PRECONDITIONS: MPC5748G target scaffolding is present; physical board may be absent.
+INPUTS: Per-core images, release-sequence notes, shared-memory/ICC notes, owner procedures.
+EXPECTED_RESULTS: Three images exist; z4/z2 separation is documented; release sequence or BLOCKED manuals are recorded; owner import path is present.
+PROCEDURE: Inspect targets and procedures; record BLOCKED for physical steps without hardware under STD-PORT-002A.
+EVALUATION_CRITERIA: Pass on software completeness; physical demonstration may remain BLOCKED.
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: LLR-PORT-002-01
+  ROLE: Qualifies
+- TYPE: Parent
+  VALUE: LLR-PORT-002-02
+  ROLE: Qualifies
+- TYPE: Parent
+  VALUE: LLR-PORT-002-03
+  ROLE: Qualifies
+- TYPE: Parent
+  VALUE: LLR-PORT-002-04
+  ROLE: Qualifies
+- TYPE: Parent
+  VALUE: LLR-PORT-002-05
+  ROLE: Qualifies
