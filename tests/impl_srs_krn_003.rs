@@ -5,8 +5,8 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, Ordering};
 use oxide_rtos::{
-    pdPASS, test_lock, vTaskEndScheduler, vTaskStartScheduler, vTaskSuspendAll, xPortSysTickHandler,
-    xTaskCreate, xTaskGetTickCount, xTaskResumeAll, TICK_HITS,
+    pdPASS, test_lock, vTaskEndScheduler, vTaskStartScheduler, vTaskSuspendAll, xPortSysTickHandler, xTaskCreate,
+    xTaskGetTickCount, xTaskResumeAll, TICK_HITS,
 };
 
 static DURING: AtomicU32 = AtomicU32::new(u32::MAX);
@@ -32,7 +32,17 @@ extern "C" fn suspender(_arg: *mut c_void) {
 #[test]
 fn the_tick_hook_runs_during_the_suspension_and_is_not_repeated_on_resume() {
     let _guard = test_lock();
-    assert_eq!(xTaskCreate(Some(suspender), c"s".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(suspender),
+            c"s".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     assert_eq!(DURING.load(Ordering::SeqCst), 4);
     assert_eq!(AFTER.load(Ordering::SeqCst), 4);
