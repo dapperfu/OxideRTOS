@@ -33,6 +33,8 @@ pub mod types;
 
 mod heap;
 mod kernel;
+/// @relation(SRS-PROT-001)
+pub mod mpu;
 mod port;
 
 #[cfg(feature = "default-hooks")]
@@ -47,6 +49,11 @@ pub use config::{
 };
 pub use kernel::*;
 pub use types::*;
+
+#[cfg(oxide_port_cortex_m7)]
+pub use port::m7_barriers;
+#[cfg(oxide_port_cortex_m33)]
+pub use port::m33_hooks;
 
 #[cfg(feature = "test-hooks")]
 pub use kernel::test_support::*;
