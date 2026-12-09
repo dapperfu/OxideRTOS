@@ -79,12 +79,20 @@ extern "C" fn task_empty(_arg: *mut c_void) {
 fn first_take_waits_for_a_give() {
     let _guard = test_lock();
     run(task_empty);
-    assert_eq!(got(0), pdFAIL as i64, "zero-wait take on a new binary semaphore succeeded");
+    assert_eq!(
+        got(0),
+        pdFAIL as i64,
+        "zero-wait take on a new binary semaphore succeeded"
+    );
     assert_eq!(got(1), 0);
     assert_eq!(got(2), pdFAIL as i64, "STD-SEM-002: first take did not fail");
     assert_eq!(got(3), 3, "STD-SEM-002: first take did not wait 3 ticks");
     assert_eq!(got(4), pdPASS as i64);
-    assert_eq!(got(5), pdPASS as i64, "STD-SEM-002: take after a give did not return pdPASS");
+    assert_eq!(
+        got(5),
+        pdPASS as i64,
+        "STD-SEM-002: take after a give did not return pdPASS"
+    );
     assert_eq!(got(6), 0, "STD-SEM-002: take after a give waited");
 }
 
