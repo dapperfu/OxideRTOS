@@ -5,8 +5,7 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use oxide_rtos::{
-    pdPASS, taskYIELD, test_lock, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xPortSysTickHandler,
-    xTaskCreate,
+    pdPASS, taskYIELD, test_lock, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xPortSysTickHandler, xTaskCreate,
 };
 
 static LOW_RUNS: AtomicU32 = AtomicU32::new(0);
@@ -39,8 +38,28 @@ fn a_ready_higher_task_is_never_held_back_by_a_ready_lower_task() {
     let _guard = test_lock();
     oxide_rtos::set_preemption(true);
     oxide_rtos::set_time_slicing(true);
-    assert_eq!(xTaskCreate(Some(low), c"lo".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
-    assert_eq!(xTaskCreate(Some(high), c"hi".as_ptr(), 2048, core::ptr::null_mut(), 3, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(low),
+            c"lo".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
+    assert_eq!(
+        xTaskCreate(
+            Some(high),
+            c"hi".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            3,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     assert!(HIGH_DONE.load(Ordering::SeqCst));
     assert_eq!(LOW_WHILE_HIGH_READY.load(Ordering::SeqCst), 0);
