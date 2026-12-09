@@ -18,7 +18,14 @@ static OF_SELF: AtomicU32 = AtomicU32::new(u32::MAX);
 fn spawn(entry: extern "C" fn(*mut c_void), label: &CStr, priority: u32) -> TaskHandle_t {
     let mut handle: TaskHandle_t = core::ptr::null_mut();
     assert_eq!(
-        xTaskCreate(Some(entry), label.as_ptr(), 512, core::ptr::null_mut(), priority, &mut handle),
+        xTaskCreate(
+            Some(entry),
+            label.as_ptr(),
+            512,
+            core::ptr::null_mut(),
+            priority,
+            &mut handle
+        ),
         pdPASS
     );
     handle
