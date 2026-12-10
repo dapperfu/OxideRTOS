@@ -10,6 +10,7 @@
 
 #include "queue.h"
 
+/* @relation(LLR-API-005-06) */
 typedef QueueHandle_t SemaphoreHandle_t;
 
 SemaphoreHandle_t xSemaphoreCreateBinary(void);
