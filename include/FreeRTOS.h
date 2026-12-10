@@ -24,6 +24,7 @@ typedef uint32_t StackType_t;
 #define pdTRUE ((BaseType_t)1)
 /* @relation(LLR-API-005-13) */
 #define pdFALSE ((BaseType_t)0)
+/* @relation(LLR-API-005-14) */
 #define pdPASS pdTRUE
 #define pdFAIL pdFALSE
 #define portMAX_DELAY ((TickType_t)0xffffffffUL)
