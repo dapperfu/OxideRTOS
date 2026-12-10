@@ -971,7 +971,11 @@ pub extern "C" fn xQueueCreateCountingSemaphoreStatic(
 /// assert!(!oxide_rtos::xQueueCreateSetStatic(2, storage.as_mut_ptr(), &mut object).is_null());
 /// ```
 #[no_mangle]
-pub extern "C" fn xQueueCreateSetStatic(length: UBaseType_t, storage: *mut u8, object: *mut StaticQueue_t) -> QueueHandle_t {
+pub extern "C" fn xQueueCreateSetStatic(
+    length: UBaseType_t,
+    storage: *mut u8,
+    object: *mut StaticQueue_t,
+) -> QueueHandle_t {
     let item = core::mem::size_of::<*mut c_void>() as UBaseType_t;
     let set = xQueueCreateStatic(length, item, storage, object);
     if !set.is_null() {

@@ -8,13 +8,13 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use oxide_rtos::{
-    pdFALSE, pdTRUE, portMAX_DELAY, uxTaskBasePriorityGet, uxTaskPriorityGet, vTaskDelay, vTaskSetTimeOutState,
-    xSemaphoreCreateMutex, xSemaphoreGive, xSemaphoreTake, xTaskCatchUpTicks, xTaskCheckForTimeOut,
-    xTaskCreateStatic, xTaskGetCurrentTaskHandleForCore, xTaskGetIdleTaskHandle, xTaskGetIdleTaskHandleForCore,
-    xTaskGetStaticBuffers, xTaskPeriodicDelay, StackType_t, StaticTask_t, TaskHandle_t, TimeOut_t, TICK_HITS,
-    pdPASS, test_lock, vPortClearInterruptMaskFromISR, vPortSimulateInterruptEnter, vPortSimulateInterruptExit,
-    vTaskEndScheduler, vTaskGenericNotifyGiveFromISR, vTaskStartScheduler, xPortSetInterruptMaskFromISR,
-    xPortSysTickHandler, xTaskCreate, xTaskGetCurrentTaskHandle, xTaskGetTickCount, ulTaskGenericNotifyTake,
+    pdFALSE, pdPASS, pdTRUE, portMAX_DELAY, test_lock, ulTaskGenericNotifyTake, uxTaskBasePriorityGet,
+    uxTaskPriorityGet, vPortClearInterruptMaskFromISR, vPortSimulateInterruptEnter, vPortSimulateInterruptExit,
+    vTaskDelay, vTaskEndScheduler, vTaskGenericNotifyGiveFromISR, vTaskSetTimeOutState, vTaskStartScheduler,
+    xPortSetInterruptMaskFromISR, xPortSysTickHandler, xSemaphoreCreateMutex, xSemaphoreGive, xSemaphoreTake,
+    xTaskCatchUpTicks, xTaskCheckForTimeOut, xTaskCreate, xTaskCreateStatic, xTaskGetCurrentTaskHandle,
+    xTaskGetCurrentTaskHandleForCore, xTaskGetIdleTaskHandle, xTaskGetIdleTaskHandleForCore, xTaskGetStaticBuffers,
+    xTaskGetTickCount, xTaskPeriodicDelay, StackType_t, StaticTask_t, TaskHandle_t, TimeOut_t, TICK_HITS,
 };
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -100,7 +100,15 @@ fn undefined_symbols(root: &Path, name: &str, source: &str) -> BTreeSet<String> 
     let object = dir.join("use.o");
     std::fs::write(&file, source).unwrap();
     let out = Command::new("cc")
-        .args(["-std=c99", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter", "-fno-stack-protector", "-c"])
+        .args([
+            "-std=c99",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-Wno-unused-parameter",
+            "-fno-stack-protector",
+            "-c",
+        ])
         .arg("-I")
         .arg(root.join("include"))
         .arg(&file)
@@ -109,7 +117,11 @@ fn undefined_symbols(root: &Path, name: &str, source: &str) -> BTreeSet<String> 
         .output()
         .expect("a host C compiler named cc is required");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let out = Command::new("nm").arg("-u").arg(&object).output().expect("nm is required");
+    let out = Command::new("nm")
+        .arg("-u")
+        .arg(&object)
+        .output()
+        .expect("nm is required");
     String::from_utf8_lossy(&out.stdout)
         .lines()
         .filter_map(|line| line.split_whitespace().last().map(str::to_string))
@@ -142,7 +154,17 @@ extern "C" fn taker(_arg: *mut c_void) {
 #[test]
 fn the_indexed_give_from_isr_increments_the_entry() {
     let _guard = test_lock();
-    assert_eq!(xTaskCreate(Some(taker), c"t".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(taker),
+            c"t".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     assert_eq!(TAKEN.load(Ordering::SeqCst), 2);
 }
@@ -163,7 +185,17 @@ extern "C" fn masker(_arg: *mut c_void) {
 #[test]
 fn the_isr_mask_holds_a_tick_until_it_is_restored() {
     let _guard = test_lock();
-    assert_eq!(xTaskCreate(Some(masker), c"m".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(masker),
+            c"m".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     assert_eq!(TICKS_MASKED.load(Ordering::SeqCst), 0);
     assert_eq!(TICKS_AFTER.load(Ordering::SeqCst), 1);
@@ -187,7 +219,17 @@ extern "C" fn periodic(_arg: *mut c_void) {
 #[test]
 fn the_periodic_delay_keeps_its_phase_and_counts_the_periods() {
     let _guard = test_lock();
-    assert_eq!(xTaskCreate(Some(periodic), c"p".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(periodic),
+            c"p".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     let got: Vec<u32> = PERIODS.iter().map(|v| v.load(Ordering::SeqCst)).collect();
     assert_eq!(got, vec![0, 5, 1, 10, 3, 25 * 100 + 20]);
@@ -207,7 +249,10 @@ extern "C" fn waiter(_arg: *mut c_void) {
     TIMEOUT[3].store(ticks, Ordering::SeqCst);
     let mut forever = portMAX_DELAY;
     vTaskDelay(4);
-    TIMEOUT[4].store(xTaskCheckForTimeOut(&mut timeout, &mut forever) as u32, Ordering::SeqCst);
+    TIMEOUT[4].store(
+        xTaskCheckForTimeOut(&mut timeout, &mut forever) as u32,
+        Ordering::SeqCst,
+    );
     TIMEOUT[5].store(forever, Ordering::SeqCst);
     vTaskEndScheduler();
 }
@@ -215,10 +260,23 @@ extern "C" fn waiter(_arg: *mut c_void) {
 #[test]
 fn a_time_out_counts_down_the_ticks_left_and_ends_when_they_run_out() {
     let _guard = test_lock();
-    assert_eq!(xTaskCreate(Some(waiter), c"w".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(waiter),
+            c"w".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     let got: Vec<u32> = TIMEOUT.iter().map(|v| v.load(Ordering::SeqCst)).collect();
-    assert_eq!(got, vec![pdFALSE as u32, 3, pdTRUE as u32, 0, pdFALSE as u32, portMAX_DELAY]);
+    assert_eq!(
+        got,
+        vec![pdFALSE as u32, 3, pdTRUE as u32, 0, pdFALSE as u32, portMAX_DELAY]
+    );
 }
 
 static CAUGHT: [AtomicU32; 2] = [const { AtomicU32::new(u32::MAX) }; 2];
@@ -235,7 +293,17 @@ extern "C" fn catcher(_arg: *mut c_void) {
 #[test]
 fn catching_up_applies_the_ticks_without_the_tick_hook() {
     let _guard = test_lock();
-    assert_eq!(xTaskCreate(Some(catcher), c"c".as_ptr(), 2048, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(catcher),
+            c"c".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     assert_eq!(CAUGHT[0].load(Ordering::SeqCst), 4);
     assert_eq!(CAUGHT[1].load(Ordering::SeqCst), 0);
@@ -246,7 +314,15 @@ fn static_buffers_are_returned_only_for_a_static_task() {
     let _guard = test_lock();
     let mut tcb: StaticTask_t = unsafe { core::mem::zeroed() };
     let mut stack = [0 as StackType_t; 512];
-    let task = xTaskCreateStatic(Some(taker), c"s".as_ptr(), 512, core::ptr::null_mut(), 1, stack.as_mut_ptr(), &mut tcb);
+    let task = xTaskCreateStatic(
+        Some(taker),
+        c"s".as_ptr(),
+        512,
+        core::ptr::null_mut(),
+        1,
+        stack.as_mut_ptr(),
+        &mut tcb,
+    );
     assert!(!task.is_null());
     let mut got_stack: *mut StackType_t = core::ptr::null_mut();
     let mut got_tcb: *mut StaticTask_t = core::ptr::null_mut();
@@ -254,7 +330,17 @@ fn static_buffers_are_returned_only_for_a_static_task() {
     assert_eq!(got_stack, stack.as_mut_ptr());
     assert_eq!(got_tcb, &mut tcb as *mut StaticTask_t);
     let mut heap_task: TaskHandle_t = core::ptr::null_mut();
-    assert_eq!(xTaskCreate(Some(taker), c"h".as_ptr(), 512, core::ptr::null_mut(), 1, &mut heap_task), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(taker),
+            c"h".as_ptr(),
+            512,
+            core::ptr::null_mut(),
+            1,
+            &mut heap_task
+        ),
+        pdPASS
+    );
     assert_eq!(xTaskGetStaticBuffers(heap_task, &mut got_stack, &mut got_tcb), pdFALSE);
 }
 
@@ -292,9 +378,22 @@ fn the_base_priority_ignores_inheritance_and_the_core_queries_name_core_0() {
     let mutex = xSemaphoreCreateMutex();
     MUTEX.store(mutex as usize, Ordering::SeqCst);
     let mut low: TaskHandle_t = core::ptr::null_mut();
-    assert_eq!(xTaskCreate(Some(holder), c"l".as_ptr(), 2048, core::ptr::null_mut(), 1, &mut low), pdPASS);
+    assert_eq!(
+        xTaskCreate(Some(holder), c"l".as_ptr(), 2048, core::ptr::null_mut(), 1, &mut low),
+        pdPASS
+    );
     LOW.store(low as usize, Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(blocker), c"b".as_ptr(), 2048, core::ptr::null_mut(), 3, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(blocker),
+            c"b".as_ptr(),
+            2048,
+            core::ptr::null_mut(),
+            3,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     let got: Vec<u32> = PRIOS.iter().map(|v| v.load(Ordering::SeqCst)).collect();
     assert_eq!(got, vec![3, 1, 1, 1]);

@@ -2723,7 +2723,13 @@ pub extern "C" fn xStreamBufferGetStaticBuffers(
 /// ```
 #[no_mangle]
 pub extern "C" fn xStreamBufferIsEmpty(stream: StreamBufferHandle_t) -> BaseType_t {
-    stream_read_state(stream, pdFALSE, |_, raw| unsafe { if (*raw).count == 0 { pdTRUE } else { pdFALSE } })
+    stream_read_state(stream, pdFALSE, |_, raw| unsafe {
+        if (*raw).count == 0 {
+            pdTRUE
+        } else {
+            pdFALSE
+        }
+    })
 }
 
 /// @relation(IRS-API-004)
@@ -2844,7 +2850,11 @@ fn stream_completed(stream: StreamBufferHandle_t, woken: *mut BaseType_t, reader
         if !k.in_isr {
             k.asserts_fire();
         }
-        let slot = if reader { &mut (*raw).recv_wait } else { &mut (*raw).send_wait };
+        let slot = if reader {
+            &mut (*raw).recv_wait
+        } else {
+            &mut (*raw).send_wait
+        };
         let waiter = *slot;
         if waiter.is_null() {
             return (pdFALSE, false);
@@ -2873,7 +2883,10 @@ fn stream_completed(stream: StreamBufferHandle_t, woken: *mut BaseType_t, reader
 /// assert_eq!(oxide_rtos::xStreamBufferSendCompletedFromISR(stream, &mut woken), oxide_rtos::pdFALSE);
 /// ```
 #[no_mangle]
-pub extern "C" fn xStreamBufferSendCompletedFromISR(stream: StreamBufferHandle_t, woken: *mut BaseType_t) -> BaseType_t {
+pub extern "C" fn xStreamBufferSendCompletedFromISR(
+    stream: StreamBufferHandle_t,
+    woken: *mut BaseType_t,
+) -> BaseType_t {
     stream_completed(stream, woken, true)
 }
 
@@ -2891,7 +2904,10 @@ pub extern "C" fn xStreamBufferSendCompletedFromISR(stream: StreamBufferHandle_t
 /// assert_eq!(oxide_rtos::xStreamBufferReceiveCompletedFromISR(stream, &mut woken), oxide_rtos::pdFALSE);
 /// ```
 #[no_mangle]
-pub extern "C" fn xStreamBufferReceiveCompletedFromISR(stream: StreamBufferHandle_t, woken: *mut BaseType_t) -> BaseType_t {
+pub extern "C" fn xStreamBufferReceiveCompletedFromISR(
+    stream: StreamBufferHandle_t,
+    woken: *mut BaseType_t,
+) -> BaseType_t {
     stream_completed(stream, woken, false)
 }
 

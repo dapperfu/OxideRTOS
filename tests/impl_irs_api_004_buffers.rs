@@ -11,13 +11,13 @@ use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use oxide_rtos::{
     pdFAIL, pdFALSE, pdPASS, pdTRUE, test_lock, uxStreamBufferGetStreamBufferNotificationIndex,
-    vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vStreamBufferSetStreamBufferNotificationIndex,
-    vTaskDelay, vTaskEndScheduler, vTaskStartScheduler, xMessageBufferSend, xStreamBufferCreate,
-    xStreamBufferCreateStatic, xStreamBufferGenericCreate, xStreamBufferGenericCreateStatic,
-    xStreamBufferGetStaticBuffers, xStreamBufferIsEmpty, xStreamBufferIsFull, xStreamBufferNextMessageLengthBytes,
-    xStreamBufferReceive, xStreamBufferReceiveCompletedFromISR, xStreamBufferReset, xStreamBufferResetFromISR,
-    xStreamBufferSend, xStreamBufferSendCompletedFromISR, xStreamBufferSpacesAvailable, xTaskCreate,
-    StaticStreamBuffer_t, StreamBufferHandle_t,
+    vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vStreamBufferSetStreamBufferNotificationIndex, vTaskDelay,
+    vTaskEndScheduler, vTaskStartScheduler, xMessageBufferSend, xStreamBufferCreate, xStreamBufferCreateStatic,
+    xStreamBufferGenericCreate, xStreamBufferGenericCreateStatic, xStreamBufferGetStaticBuffers, xStreamBufferIsEmpty,
+    xStreamBufferIsFull, xStreamBufferNextMessageLengthBytes, xStreamBufferReceive,
+    xStreamBufferReceiveCompletedFromISR, xStreamBufferReset, xStreamBufferResetFromISR, xStreamBufferSend,
+    xStreamBufferSendCompletedFromISR, xStreamBufferSpacesAvailable, xTaskCreate, StaticStreamBuffer_t,
+    StreamBufferHandle_t,
 };
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -96,7 +96,15 @@ fn undefined_symbols(root: &Path, name: &str, source: &str) -> BTreeSet<String> 
     let object = dir.join("use.o");
     std::fs::write(&file, source).unwrap();
     let out = Command::new("cc")
-        .args(["-std=c99", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter", "-fno-stack-protector", "-c"])
+        .args([
+            "-std=c99",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-Wno-unused-parameter",
+            "-fno-stack-protector",
+            "-c",
+        ])
         .arg("-I")
         .arg(root.join("include"))
         .arg(&file)
@@ -105,7 +113,11 @@ fn undefined_symbols(root: &Path, name: &str, source: &str) -> BTreeSet<String> 
         .output()
         .expect("a host C compiler named cc is required");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let out = Command::new("nm").arg("-u").arg(&object).output().expect("nm is required");
+    let out = Command::new("nm")
+        .arg("-u")
+        .arg(&object)
+        .output()
+        .expect("nm is required");
     String::from_utf8_lossy(&out.stdout)
         .lines()
         .filter_map(|line| line.split_whitespace().last().map(str::to_string))
@@ -167,14 +179,21 @@ fn static_buffers_are_returned_only_for_caller_storage() {
     let fixed = xStreamBufferCreateStatic(16, 1, storage.as_mut_ptr(), &mut object);
     let mut got_storage: *mut u8 = core::ptr::null_mut();
     let mut got_object: *mut StaticStreamBuffer_t = core::ptr::null_mut();
-    assert_eq!(xStreamBufferGetStaticBuffers(fixed, &mut got_storage, &mut got_object), pdTRUE);
+    assert_eq!(
+        xStreamBufferGetStaticBuffers(fixed, &mut got_storage, &mut got_object),
+        pdTRUE
+    );
     assert_eq!(got_storage, storage.as_mut_ptr());
     assert_eq!(got_object, &mut object as *mut StaticStreamBuffer_t);
-    assert_eq!(xStreamBufferGetStaticBuffers(xStreamBufferCreate(8, 1), &mut got_storage, &mut got_object), pdFALSE);
+    assert_eq!(
+        xStreamBufferGetStaticBuffers(xStreamBufferCreate(8, 1), &mut got_storage, &mut got_object),
+        pdFALSE
+    );
 
     let mut message_object = StaticStreamBuffer_t { bytes: [0; 256] };
     let mut message_storage = [0u8; 32];
-    let message = xStreamBufferGenericCreateStatic(32, 0, 1, message_storage.as_mut_ptr(), &mut message_object, None, None);
+    let message =
+        xStreamBufferGenericCreateStatic(32, 0, 1, message_storage.as_mut_ptr(), &mut message_object, None, None);
     let data = [9u8; 5];
     assert_eq!(xMessageBufferSend(message, data.as_ptr().cast(), 5, 0), 5);
     assert_eq!(xStreamBufferNextMessageLengthBytes(message), 5);
@@ -222,9 +241,32 @@ fn a_batching_reader_waits_for_more_than_the_trigger_level() {
     for value in &SEEN {
         value.store(u32::MAX, Ordering::SeqCst);
     }
-    BUFFER.store(xStreamBufferGenericCreate(16, 4, 2, None, None) as usize, Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(batch_reader), c"r".as_ptr(), 4096, core::ptr::null_mut(), 2, core::ptr::null_mut()), pdPASS);
-    assert_eq!(xTaskCreate(Some(batch_writer), c"w".as_ptr(), 4096, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    BUFFER.store(
+        xStreamBufferGenericCreate(16, 4, 2, None, None) as usize,
+        Ordering::SeqCst,
+    );
+    assert_eq!(
+        xTaskCreate(
+            Some(batch_reader),
+            c"r".as_ptr(),
+            4096,
+            core::ptr::null_mut(),
+            2,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
+    assert_eq!(
+        xTaskCreate(
+            Some(batch_writer),
+            c"w".as_ptr(),
+            4096,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     assert_eq!(SEEN[0].load(Ordering::SeqCst), 0);
     assert_eq!(SEEN[2].load(Ordering::SeqCst), 12);
@@ -251,7 +293,10 @@ extern "C" fn completer(_arg: *mut c_void) {
     let none = xStreamBufferReceiveCompletedFromISR(stream, core::ptr::null_mut());
     vPortSimulateInterruptExit();
     vTaskDelay(1);
-    SEEN[5].store(u32::from(done == pdTRUE && woken == pdTRUE && none == pdFALSE), Ordering::SeqCst);
+    SEEN[5].store(
+        u32::from(done == pdTRUE && woken == pdTRUE && none == pdFALSE),
+        Ordering::SeqCst,
+    );
     vTaskEndScheduler();
 }
 
@@ -262,10 +307,34 @@ fn a_send_completed_call_wakes_the_waiting_reader() {
         value.store(u32::MAX, Ordering::SeqCst);
     }
     BUFFER.store(xStreamBufferCreate(16, 8) as usize, Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(waiting_reader), c"r".as_ptr(), 4096, core::ptr::null_mut(), 2, core::ptr::null_mut()), pdPASS);
-    assert_eq!(xTaskCreate(Some(completer), c"c".as_ptr(), 4096, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(waiting_reader),
+            c"r".as_ptr(),
+            4096,
+            core::ptr::null_mut(),
+            2,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
+    assert_eq!(
+        xTaskCreate(
+            Some(completer),
+            c"c".as_ptr(),
+            4096,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
-    assert_eq!(SEEN[4].load(Ordering::SeqCst), pdFAIL as u32, "reset with a waiting reader");
+    assert_eq!(
+        SEEN[4].load(Ordering::SeqCst),
+        pdFAIL as u32,
+        "reset with a waiting reader"
+    );
     assert_eq!(SEEN[3].load(Ordering::SeqCst), 2);
     assert_eq!(SEEN[5].load(Ordering::SeqCst), 1);
 }

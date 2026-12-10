@@ -67,7 +67,15 @@ fn undefined_symbols(root: &Path, name: &str, source: &str) -> BTreeSet<String> 
     let object = dir.join("use.o");
     std::fs::write(&file, source).unwrap();
     let out = Command::new("cc")
-        .args(["-std=c99", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter", "-fno-stack-protector", "-c"])
+        .args([
+            "-std=c99",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-Wno-unused-parameter",
+            "-fno-stack-protector",
+            "-c",
+        ])
         .arg("-I")
         .arg(root.join("include"))
         .arg(&file)
@@ -76,7 +84,11 @@ fn undefined_symbols(root: &Path, name: &str, source: &str) -> BTreeSet<String> 
         .output()
         .expect("a host C compiler named cc is required");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let out = Command::new("nm").arg("-u").arg(&object).output().expect("nm is required");
+    let out = Command::new("nm")
+        .arg("-u")
+        .arg(&object)
+        .output()
+        .expect("nm is required");
     String::from_utf8_lossy(&out.stdout)
         .lines()
         .filter_map(|line| line.split_whitespace().last().map(str::to_string))
@@ -131,7 +143,17 @@ extern "C" fn clearer(_arg: *mut c_void) {
 fn a_clear_from_an_interrupt_runs_in_the_timer_service_task() {
     let _guard = test_lock();
     GROUP.store(xEventGroupCreate() as usize, Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(clearer), c"c".as_ptr(), 4096, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(clearer),
+            c"c".as_ptr(),
+            4096,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     let got: Vec<u32> = SEEN.iter().map(|v| v.load(Ordering::SeqCst)).collect();
     assert_eq!(got, vec![pdPASS as u32, 0x3, 0x2]);

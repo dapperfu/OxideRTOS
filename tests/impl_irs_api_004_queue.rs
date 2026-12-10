@@ -9,14 +9,14 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, Ordering};
 use oxide_rtos::{
-    vTaskEndScheduler, vTaskStartScheduler, xTaskCreate, pdFALSE, pdPASS, pdTRUE, test_lock, uxQueueGetQueueItemSize, uxQueueGetQueueLength,
-    uxQueueMessagesWaiting, uxQueueMessagesWaitingFromISR, vPortSimulateInterruptEnter, vPortSimulateInterruptExit,
-    xQueueAddToSet, xQueueCreate, xQueueCreateCountingSemaphore, xQueueCreateCountingSemaphoreStatic,
-    xQueueCreateMutex, xQueueCreateMutexStatic, xQueueCreateSetStatic, xQueueGenericCreate,
-    xQueueGenericCreateStatic, xQueueGenericGetStaticBuffers, xQueueGenericReset, xQueueGiveFromISR,
-    xQueueGiveMutexRecursive, xQueueIsQueueEmptyFromISR, xQueueIsQueueFullFromISR, xQueuePeekFromISR,
-    xQueueSelectFromSetFromISR, xQueueSemaphoreTake, xQueueSend, xQueueTakeMutexRecursive, QueueHandle_t,
-    StaticQueue_t,
+    pdFALSE, pdPASS, pdTRUE, test_lock, uxQueueGetQueueItemSize, uxQueueGetQueueLength, uxQueueMessagesWaiting,
+    uxQueueMessagesWaitingFromISR, vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskEndScheduler,
+    vTaskStartScheduler, xQueueAddToSet, xQueueCreate, xQueueCreateCountingSemaphore,
+    xQueueCreateCountingSemaphoreStatic, xQueueCreateMutex, xQueueCreateMutexStatic, xQueueCreateSetStatic,
+    xQueueGenericCreate, xQueueGenericCreateStatic, xQueueGenericGetStaticBuffers, xQueueGenericReset,
+    xQueueGiveFromISR, xQueueGiveMutexRecursive, xQueueIsQueueEmptyFromISR, xQueueIsQueueFullFromISR,
+    xQueuePeekFromISR, xQueueSelectFromSetFromISR, xQueueSemaphoreTake, xQueueSend, xQueueTakeMutexRecursive,
+    xTaskCreate, QueueHandle_t, StaticQueue_t,
 };
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -102,7 +102,15 @@ fn undefined_symbols(root: &Path, name: &str, source: &str) -> BTreeSet<String> 
     let object = dir.join("use.o");
     std::fs::write(&file, source).unwrap();
     let out = Command::new("cc")
-        .args(["-std=c99", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter", "-fno-stack-protector", "-c"])
+        .args([
+            "-std=c99",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-Wno-unused-parameter",
+            "-fno-stack-protector",
+            "-c",
+        ])
         .arg("-I")
         .arg(root.join("include"))
         .arg(&file)
@@ -111,7 +119,11 @@ fn undefined_symbols(root: &Path, name: &str, source: &str) -> BTreeSet<String> 
         .output()
         .expect("a host C compiler named cc is required");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let out = Command::new("nm").arg("-u").arg(&object).output().expect("nm is required");
+    let out = Command::new("nm")
+        .arg("-u")
+        .arg(&object)
+        .output()
+        .expect("nm is required");
     String::from_utf8_lossy(&out.stdout)
         .lines()
         .filter_map(|line| line.split_whitespace().last().map(str::to_string))
@@ -145,10 +157,16 @@ fn generic_creation_follows_the_type_code() {
     let fixed = xQueueGenericCreateStatic(2, 4, storage.as_mut_ptr(), &mut buffer, 0);
     let mut got_storage: *mut u8 = core::ptr::null_mut();
     let mut got_object: *mut StaticQueue_t = core::ptr::null_mut();
-    assert_eq!(xQueueGenericGetStaticBuffers(fixed, &mut got_storage, &mut got_object), pdTRUE);
+    assert_eq!(
+        xQueueGenericGetStaticBuffers(fixed, &mut got_storage, &mut got_object),
+        pdTRUE
+    );
     assert_eq!(got_storage, storage.as_mut_ptr());
     assert_eq!(got_object, &mut buffer as *mut StaticQueue_t);
-    assert_eq!(xQueueGenericGetStaticBuffers(queue, &mut got_storage, &mut got_object), pdFALSE);
+    assert_eq!(
+        xQueueGenericGetStaticBuffers(queue, &mut got_storage, &mut got_object),
+        pdFALSE
+    );
 }
 
 static RESULTS: AtomicU32 = AtomicU32::new(0);
@@ -184,7 +202,14 @@ fn semaphore_and_mutex_forms_take_and_give() {
     let _guard = test_lock();
     RESULTS.store(0, Ordering::SeqCst);
     assert_eq!(
-        xTaskCreate(Some(semaphores), c"s".as_ptr(), 4096, core::ptr::null_mut(), 1, core::ptr::null_mut()),
+        xTaskCreate(
+            Some(semaphores),
+            c"s".as_ptr(),
+            4096,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
         pdPASS
     );
     vTaskStartScheduler();

@@ -9,12 +9,12 @@
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicU32, Ordering};
 use oxide_rtos::{
-    pcTimerGetName, pdFALSE, pdPASS, pdTRUE, pvTimerGetTimerID, test_lock, uxTimerGetReloadMode,
-    vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler, vTaskStartScheduler,
-    vTimerSetReloadMode, vTimerSetTimerID, xTaskCreate, xTaskGetTickCount, xTimerCreate, xTimerCreateStatic,
-    xTimerGenericCommandFromISR, xTimerGenericCommandFromTask, xTimerGetExpiryTime, xTimerGetPeriod,
-    xTimerGetReloadMode, xTimerGetStaticBuffer, xTimerGetTimerDaemonTaskHandle, xTimerPendFunctionCallFromISR,
-    StaticTimer_t, TimerHandle_t, tmrCOMMAND_START, tmrCOMMAND_START_FROM_ISR,
+    pcTimerGetName, pdFALSE, pdPASS, pdTRUE, pvTimerGetTimerID, test_lock, tmrCOMMAND_START, tmrCOMMAND_START_FROM_ISR,
+    uxTimerGetReloadMode, vPortSimulateInterruptEnter, vPortSimulateInterruptExit, vTaskDelay, vTaskEndScheduler,
+    vTaskStartScheduler, vTimerSetReloadMode, vTimerSetTimerID, xTaskCreate, xTaskGetTickCount, xTimerCreate,
+    xTimerCreateStatic, xTimerGenericCommandFromISR, xTimerGenericCommandFromTask, xTimerGetExpiryTime,
+    xTimerGetPeriod, xTimerGetReloadMode, xTimerGetStaticBuffer, xTimerGetTimerDaemonTaskHandle,
+    xTimerPendFunctionCallFromISR, StaticTimer_t, TimerHandle_t,
 };
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -78,7 +78,15 @@ fn undefined_symbols(root: &Path, name: &str, source: &str) -> BTreeSet<String> 
     let object = dir.join("use.o");
     std::fs::write(&file, source).unwrap();
     let out = Command::new("cc")
-        .args(["-std=c99", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter", "-fno-stack-protector", "-c"])
+        .args([
+            "-std=c99",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-Wno-unused-parameter",
+            "-fno-stack-protector",
+            "-c",
+        ])
         .arg("-I")
         .arg(root.join("include"))
         .arg(&file)
@@ -87,7 +95,11 @@ fn undefined_symbols(root: &Path, name: &str, source: &str) -> BTreeSet<String> 
         .output()
         .expect("a host C compiler named cc is required");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let out = Command::new("nm").arg("-u").arg(&object).output().expect("nm is required");
+    let out = Command::new("nm")
+        .arg("-u")
+        .arg(&object)
+        .output()
+        .expect("nm is required");
     String::from_utf8_lossy(&out.stdout)
         .lines()
         .filter_map(|line| line.split_whitespace().last().map(str::to_string))
@@ -143,7 +155,10 @@ extern "C" fn driver(_arg: *mut c_void) {
     let timer = TIMER.load(Ordering::SeqCst) as TimerHandle_t;
     SEEN[0].store(u32::from(!xTimerGetTimerDaemonTaskHandle().is_null()), Ordering::SeqCst);
     let start = xTaskGetTickCount();
-    SEEN[1].store(xTimerGenericCommandFromTask(timer, tmrCOMMAND_START, start, core::ptr::null_mut(), 5) as u32, Ordering::SeqCst);
+    SEEN[1].store(
+        xTimerGenericCommandFromTask(timer, tmrCOMMAND_START, start, core::ptr::null_mut(), 5) as u32,
+        Ordering::SeqCst,
+    );
     vTaskDelay(1);
     SEEN[2].store(xTimerGetExpiryTime(timer).wrapping_sub(start), Ordering::SeqCst);
     vTaskDelay(5);
@@ -165,7 +180,17 @@ fn task_and_interrupt_commands_reach_the_timer_service() {
     FIRED.store(0, Ordering::SeqCst);
     let timer = xTimerCreate(c"t".as_ptr(), 3, 0, core::ptr::null_mut(), Some(tick_cb));
     TIMER.store(timer as usize, Ordering::SeqCst);
-    assert_eq!(xTaskCreate(Some(driver), c"d".as_ptr(), 4096, core::ptr::null_mut(), 1, core::ptr::null_mut()), pdPASS);
+    assert_eq!(
+        xTaskCreate(
+            Some(driver),
+            c"d".as_ptr(),
+            4096,
+            core::ptr::null_mut(),
+            1,
+            core::ptr::null_mut()
+        ),
+        pdPASS
+    );
     vTaskStartScheduler();
     let got: Vec<u32> = SEEN.iter().map(|v| v.load(Ordering::SeqCst)).collect();
     assert_eq!(got, vec![1, pdPASS as u32, 3, 1, 77]);
