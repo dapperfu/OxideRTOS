@@ -16,6 +16,7 @@
 typedef int32_t BaseType_t;
 /* @relation(LLR-API-005-02) */
 typedef uint32_t UBaseType_t;
+/* @relation(LLR-API-005-03) */
 typedef uint32_t TickType_t;
 typedef uint32_t StackType_t;
 
