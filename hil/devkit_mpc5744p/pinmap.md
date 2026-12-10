@@ -1,5 +1,7 @@
 # DEVKIT-MPC5744P HIL pin map
 
+<!-- @relation(SRS-TIME-001) Analyzer channels for the STD-TIME-001 case. -->
+
 SIUL2 GPIO pads used by the harness. Pads **43–45** remain the user RGB LEDs
 (blink example) and are not HIL analyzer channels.
 

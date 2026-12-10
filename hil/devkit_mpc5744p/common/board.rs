@@ -1,5 +1,9 @@
 //! Shared DEVKIT-MPC5744P HIL board support (GPIO channels, STM tick, hooks).
 //!
+//! @relation(SRS-TIME-001)
+//!
+//! Board support for the STD-TIME-001 case image, the only case that uses it.
+//!
 //! Development HIL only. Not part of the certified build path.
 
 use core::cell::UnsafeCell;

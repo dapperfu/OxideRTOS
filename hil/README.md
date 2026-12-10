@@ -1,5 +1,7 @@
 # OxideRTOS HIL (DEVKIT-MPC5744P)
 
+<!-- @relation(SRS-TIME-001) Bench and evidence model for the STD-TIME-001 case. -->
+
 Development hardware-in-the-loop harness for the NXP DEVKIT-MPC5744P.
 
 This tree is **not** a certified build path. The e200 clang toolchain and OpenSDA
