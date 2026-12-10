@@ -190,6 +190,7 @@ void vApplicationGetIdleTaskMemory(StaticTask_t **ppxIdleTaskTCBBuffer, StackTyp
 /* @relation(SRS-NTF-004) ulTaskNotifyTakeIndexed waits through ulTaskGenericNotifyTake. */
 #define ulTaskNotifyTakeIndexed(uxIndexToWaitOn, xClearCountOnExit, xTicksToWait) \
     ulTaskGenericNotifyTake((uxIndexToWaitOn), (xClearCountOnExit), (xTicksToWait))
+/* @relation(SRS-NTF-005) The indexed clear names map to the Generic clear services. */
 #define xTaskNotifyStateClearIndexed(xTask, uxIndexToClear) \
     xTaskGenericNotifyStateClear((xTask), (uxIndexToClear))
 #define ulTaskNotifyValueClearIndexed(xTask, uxIndexToClear, ulBitsToClear) \
