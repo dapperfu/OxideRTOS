@@ -13,6 +13,7 @@
 #endif
 
 struct QueueDefinition;
+/* @relation(LLR-API-005-05) */
 typedef struct QueueDefinition *QueueHandle_t;
 typedef QueueHandle_t QueueSetHandle_t;
 typedef QueueHandle_t QueueSetMemberHandle_t;
