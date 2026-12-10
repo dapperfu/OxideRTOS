@@ -832,3 +832,401 @@ pub extern "C" fn xSemaphoreGiveFromISR(sem: SemaphoreHandle_t, woken: *mut Base
     }
     xQueueGenericSendFromISR(sem, ptr::null(), woken, queueSEND_TO_BACK)
 }
+
+/// @relation(IRS-API-004)
+///
+/// Queue type codes the reference passes to its generic queue services.
+const TYPE_COUNTING: u8 = 2;
+const TYPE_RECURSIVE: u8 = 4;
+
+/// @relation(IRS-API-004)
+///
+/// Create a queue on the heap with a reference queue type code. A counting
+/// semaphore type starts at 0, as the reference generic create does. Other
+/// types create a plain queue; mutex set-up is done by [`xQueueCreateMutex`].
+///
+/// # Examples
+///
+/// ```
+/// let queue = oxide_rtos::xQueueGenericCreate(2, 4, 0);
+/// assert!(!queue.is_null());
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueGenericCreate(length: UBaseType_t, item: UBaseType_t, kind: u8) -> QueueHandle_t {
+    let class = if kind == TYPE_COUNTING { Q_COUNT } else { Q_QUEUE };
+    let handle: QueueHandle_t =
+        super::run::with_kernel(|kernel| alloc_queue(kernel, length as usize, item as usize, class, 0).cast());
+    if handle.is_null() {
+        super::run::malloc_failed();
+    }
+    handle
+}
+
+/// @relation(IRS-API-004)
+///
+/// Create a queue in caller storage with a reference queue type code. The
+/// storage rules match [`xQueueCreateStatic`].
+///
+/// # Examples
+///
+/// ```
+/// let mut object = oxide_rtos::StaticQueue_t { bytes: [0; 768] };
+/// let queue = oxide_rtos::xQueueGenericCreateStatic(2, 0, core::ptr::null_mut(), &mut object, 0);
+/// assert!(!queue.is_null());
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueGenericCreateStatic(
+    length: UBaseType_t,
+    item: UBaseType_t,
+    storage: *mut u8,
+    object: *mut StaticQueue_t,
+    kind: u8,
+) -> QueueHandle_t {
+    let queue = xQueueCreateStatic(length, item, storage, object);
+    if !queue.is_null() && kind == TYPE_COUNTING {
+        super::run::with_kernel(|_| unsafe { (*queue.cast::<Queue>()).kind = Q_COUNT });
+    }
+    queue
+}
+
+/// @relation(IRS-API-004)
+///
+/// Create a mutex on the heap. The recursive mutex type creates a recursive mutex.
+///
+/// # Examples
+///
+/// ```
+/// assert!(!oxide_rtos::xQueueCreateMutex(1).is_null());
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueCreateMutex(kind: u8) -> QueueHandle_t {
+    if kind == TYPE_RECURSIVE {
+        xSemaphoreCreateRecursiveMutex()
+    } else {
+        xSemaphoreCreateMutex()
+    }
+}
+
+/// @relation(IRS-API-004)
+///
+/// Create a mutex in caller storage. The recursive mutex type creates a recursive mutex.
+///
+/// # Examples
+///
+/// ```
+/// let mut object = oxide_rtos::StaticQueue_t { bytes: [0; 768] };
+/// assert!(!oxide_rtos::xQueueCreateMutexStatic(1, &mut object).is_null());
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueCreateMutexStatic(kind: u8, object: *mut StaticQueue_t) -> QueueHandle_t {
+    if kind == TYPE_RECURSIVE {
+        xSemaphoreCreateRecursiveMutexStatic(object)
+    } else {
+        xSemaphoreCreateMutexStatic(object)
+    }
+}
+
+/// @relation(IRS-API-004)
+///
+/// Create a counting semaphore on the heap.
+///
+/// # Examples
+///
+/// ```
+/// assert!(!oxide_rtos::xQueueCreateCountingSemaphore(3, 1).is_null());
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueCreateCountingSemaphore(max: UBaseType_t, initial: UBaseType_t) -> QueueHandle_t {
+    xSemaphoreCreateCounting(max, initial)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Create a counting semaphore in caller storage.
+///
+/// # Examples
+///
+/// ```
+/// let mut object = oxide_rtos::StaticQueue_t { bytes: [0; 768] };
+/// assert!(!oxide_rtos::xQueueCreateCountingSemaphoreStatic(3, 1, &mut object).is_null());
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueCreateCountingSemaphoreStatic(
+    max: UBaseType_t,
+    initial: UBaseType_t,
+    object: *mut StaticQueue_t,
+) -> QueueHandle_t {
+    xSemaphoreCreateCountingStatic(max, initial, object)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Create a queue set in caller storage. The storage holds `length` handles.
+///
+/// # Examples
+///
+/// ```
+/// let mut object = oxide_rtos::StaticQueue_t { bytes: [0; 768] };
+/// let mut storage = [0u8; 2 * core::mem::size_of::<usize>()];
+/// assert!(!oxide_rtos::xQueueCreateSetStatic(2, storage.as_mut_ptr(), &mut object).is_null());
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueCreateSetStatic(length: UBaseType_t, storage: *mut u8, object: *mut StaticQueue_t) -> QueueHandle_t {
+    let item = core::mem::size_of::<*mut c_void>() as UBaseType_t;
+    let set = xQueueCreateStatic(length, item, storage, object);
+    if !set.is_null() {
+        super::run::with_kernel(|_| unsafe { (*set.cast::<Queue>()).is_set = true });
+    }
+    set
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the caller storage of a queue or semaphore created in caller storage.
+/// A queue created on the heap returns `pdFALSE`. Either output may be null.
+///
+/// # Examples
+///
+/// ```
+/// let mut object = oxide_rtos::StaticQueue_t { bytes: [0; 768] };
+/// let sem = oxide_rtos::xSemaphoreCreateBinaryStatic(&mut object);
+/// let mut got = core::ptr::null_mut();
+/// assert_eq!(oxide_rtos::xQueueGenericGetStaticBuffers(sem, core::ptr::null_mut(), &mut got), oxide_rtos::pdTRUE);
+/// assert_eq!(got, &mut object as *mut _);
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueGenericGetStaticBuffers(
+    queue: QueueHandle_t,
+    storage: *mut *mut u8,
+    object: *mut *mut StaticQueue_t,
+) -> BaseType_t {
+    let target = queue.cast::<Queue>();
+    let code = super::run::with_kernel(|kernel| {
+        if target.is_null() {
+            kernel.asserts_fire();
+            return pdFALSE;
+        }
+        unsafe {
+            if !(*target).static_alloc {
+                return pdFALSE;
+            }
+            if !storage.is_null() {
+                *storage = (*target).buf;
+            }
+            if !object.is_null() {
+                *object = target.cast();
+            }
+        }
+        pdTRUE
+    });
+    super::run::flush_assert();
+    code
+}
+
+/// @relation(IRS-API-004)
+///
+/// Reset a queue to empty. The reference second argument marks a new queue and
+/// does not change the result here.
+///
+/// # Examples
+///
+/// ```
+/// let queue = oxide_rtos::xQueueCreate(1, 4);
+/// assert_eq!(oxide_rtos::xQueueGenericReset(queue, oxide_rtos::pdFALSE), oxide_rtos::pdPASS);
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueGenericReset(queue: QueueHandle_t, _new_queue: BaseType_t) -> BaseType_t {
+    xQueueReset(queue)
+}
+
+fn queue_field(queue: QueueHandle_t, read: impl Fn(&Queue) -> UBaseType_t) -> UBaseType_t {
+    let target = queue.cast::<Queue>();
+    super::run::with_kernel(|_| if target.is_null() { 0 } else { unsafe { read(&*target) } })
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the item size in bytes that the queue was created with.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::uxQueueGetQueueItemSize(oxide_rtos::xQueueCreate(2, 4)), 4);
+/// ```
+#[no_mangle]
+pub extern "C" fn uxQueueGetQueueItemSize(queue: QueueHandle_t) -> UBaseType_t {
+    queue_field(queue, |q| q.item_size as UBaseType_t)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the number of items the queue was created to hold.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::uxQueueGetQueueLength(oxide_rtos::xQueueCreate(2, 4)), 2);
+/// ```
+#[no_mangle]
+pub extern "C" fn uxQueueGetQueueLength(queue: QueueHandle_t) -> UBaseType_t {
+    queue_field(queue, |q| q.length as UBaseType_t)
+}
+
+/// @relation(IRS-API-004)
+///
+/// The interrupt form of [`uxQueueMessagesWaiting`].
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::uxQueueMessagesWaitingFromISR(oxide_rtos::xQueueCreate(2, 4)), 0);
+/// ```
+#[no_mangle]
+pub extern "C" fn uxQueueMessagesWaitingFromISR(queue: QueueHandle_t) -> UBaseType_t {
+    uxQueueMessagesWaiting(queue)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return `pdTRUE` from interrupt context when the queue holds no items.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::xQueueIsQueueEmptyFromISR(oxide_rtos::xQueueCreate(2, 4)), oxide_rtos::pdTRUE);
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueIsQueueEmptyFromISR(queue: QueueHandle_t) -> BaseType_t {
+    queue_field(queue, |q| UBaseType_t::from(q.count == 0)) as BaseType_t
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return `pdTRUE` from interrupt context when the queue holds its full length.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::xQueueIsQueueFullFromISR(oxide_rtos::xQueueCreate(2, 4)), oxide_rtos::pdFALSE);
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueIsQueueFullFromISR(queue: QueueHandle_t) -> BaseType_t {
+    queue_field(queue, |q| UBaseType_t::from(q.count == q.length)) as BaseType_t
+}
+
+/// @relation(IRS-API-004)
+///
+/// Copy the front item without removing it, from interrupt context. This does not block.
+///
+/// # Examples
+///
+/// ```
+/// let queue = oxide_rtos::xQueueCreate(1, 4);
+/// let mut out = 0u32;
+/// assert_eq!(oxide_rtos::xQueuePeekFromISR(queue, &mut out as *mut _ as *mut _), oxide_rtos::pdFAIL);
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueuePeekFromISR(queue: QueueHandle_t, item: *mut c_void) -> BaseType_t {
+    let code = super::run::with_kernel(|kernel| {
+        let target = queue.cast::<Queue>();
+        // A semaphore has no item to copy, and the reference asserts on it.
+        if !kernel.in_isr || target.is_null() || unsafe { (*target).item_size == 0 } {
+            kernel.asserts_fire();
+            return pdFAIL;
+        }
+        match queue::queue_recv_step(kernel, target, item, 0, true) {
+            Step::Done(code) => code,
+            Step::Blocked => pdFAIL,
+        }
+    });
+    super::run::flush_assert();
+    code
+}
+
+/// @relation(IRS-API-004)
+///
+/// Give a semaphore from interrupt context.
+///
+/// # Examples
+///
+/// ```
+/// let sem = oxide_rtos::xSemaphoreCreateBinary();
+/// let mut woken = 0;
+/// let _ = oxide_rtos::xQueueGiveFromISR(sem, &mut woken);
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueGiveFromISR(queue: QueueHandle_t, woken: *mut BaseType_t) -> BaseType_t {
+    xSemaphoreGiveFromISR(queue, woken)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Take a semaphore or mutex, blocking up to `wait` ticks.
+///
+/// # Examples
+///
+/// ```
+/// let sem = oxide_rtos::xSemaphoreCreateBinary();
+/// assert_eq!(oxide_rtos::xQueueSemaphoreTake(sem, 0), oxide_rtos::pdFAIL);
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueSemaphoreTake(queue: QueueHandle_t, wait: TickType_t) -> BaseType_t {
+    xSemaphoreTake(queue, wait)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Take a recursive mutex, blocking up to `wait` ticks.
+///
+/// # Examples
+///
+/// ```
+/// let mutex = oxide_rtos::xSemaphoreCreateRecursiveMutex();
+/// let _ = oxide_rtos::xQueueTakeMutexRecursive(mutex, 0);
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueTakeMutexRecursive(mutex: QueueHandle_t, wait: TickType_t) -> BaseType_t {
+    xSemaphoreTakeRecursive(mutex, wait)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Give a recursive mutex once.
+///
+/// # Examples
+///
+/// ```
+/// let mutex = oxide_rtos::xSemaphoreCreateRecursiveMutex();
+/// let _ = oxide_rtos::xQueueGiveMutexRecursive(mutex);
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueGiveMutexRecursive(mutex: QueueHandle_t) -> BaseType_t {
+    xSemaphoreGiveRecursive(mutex)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the member of a queue set that has data, from interrupt context, or
+/// null when none has data. This does not block.
+///
+/// # Examples
+///
+/// ```
+/// let set = oxide_rtos::xQueueCreateSet(1);
+/// oxide_rtos::set_asserts(false);
+/// assert!(oxide_rtos::xQueueSelectFromSetFromISR(set).is_null());
+/// ```
+#[no_mangle]
+pub extern "C" fn xQueueSelectFromSetFromISR(set: QueueHandle_t) -> QueueHandle_t {
+    let target = set.cast::<Queue>();
+    if target.is_null() || !super::run::with_kernel(|_| unsafe { (*target).live && (*target).is_set }) {
+        return ptr::null_mut();
+    }
+    let mut member: QueueHandle_t = ptr::null_mut();
+    let mut woken = pdFALSE;
+    if xQueueReceiveFromISR(set, (&mut member as *mut QueueHandle_t).cast(), &mut woken) == pdPASS {
+        member
+    } else {
+        ptr::null_mut()
+    }
+}
