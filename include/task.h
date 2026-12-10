@@ -13,6 +13,7 @@
 #endif
 
 struct tskTaskControlBlock;
+/* @relation(LLR-API-005-04) */
 typedef struct tskTaskControlBlock *TaskHandle_t;
 typedef void (*TaskFunction_t)(void *);
 
