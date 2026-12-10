@@ -1280,6 +1280,50 @@ pub extern "C" fn taskDISABLE_INTERRUPTS() {
     with_kernel(|kernel| kernel.irq_masked = true);
 }
 
+/// @relation(IRS-API-004)
+///
+/// Mask interrupts from an interrupt and return the previous mask state, for
+/// `taskENTER_CRITICAL_FROM_ISR`.
+///
+/// # Examples
+///
+/// ```
+/// let saved = oxide_rtos::xPortSetInterruptMaskFromISR();
+/// oxide_rtos::vPortClearInterruptMaskFromISR(saved);
+/// ```
+#[no_mangle]
+pub extern "C" fn xPortSetInterruptMaskFromISR() -> UBaseType_t {
+    with_kernel(|kernel| {
+        let saved = UBaseType_t::from(kernel.irq_masked);
+        kernel.irq_masked = true;
+        saved
+    })
+}
+
+/// @relation(IRS-API-004)
+///
+/// Restore the mask state saved by [`xPortSetInterruptMaskFromISR`], for
+/// `taskEXIT_CRITICAL_FROM_ISR`. Ticks that arrived while masked are applied
+/// when the mask clears.
+///
+/// # Examples
+///
+/// ```
+/// let saved = oxide_rtos::xPortSetInterruptMaskFromISR();
+/// oxide_rtos::vPortClearInterruptMaskFromISR(saved);
+/// assert_eq!(oxide_rtos::xTaskGetTickCount(), 0);
+/// ```
+#[no_mangle]
+pub extern "C" fn vPortClearInterruptMaskFromISR(saved: UBaseType_t) {
+    let cleared = with_kernel(|kernel| {
+        kernel.irq_masked = saved != 0 || kernel.crit != 0;
+        !kernel.irq_masked
+    });
+    if cleared {
+        apply_pended();
+    }
+}
+
 /// @relation(SRS-KRN-002)
 ///
 /// Unmask interrupts and apply ticks that arrived while interrupts were masked.

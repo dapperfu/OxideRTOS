@@ -1474,6 +1474,22 @@ pub extern "C" fn xTaskNotifyGive(task: TaskHandle_t) -> BaseType_t {
     xTaskGenericNotify(task, 0, 0, eNotifyAction::eIncrement, ptr::null_mut())
 }
 
+/// @relation(IRS-API-004)
+///
+/// Give to one notification entry from interrupt context, for
+/// `vTaskNotifyGiveIndexedFromISR`.
+///
+/// # Examples
+///
+/// ```
+/// let mut woken = 0;
+/// oxide_rtos::vTaskGenericNotifyGiveFromISR(core::ptr::null_mut(), 0, &mut woken);
+/// ```
+#[no_mangle]
+pub extern "C" fn vTaskGenericNotifyGiveFromISR(task: TaskHandle_t, index: UBaseType_t, woken: *mut BaseType_t) {
+    let _ = xTaskGenericNotifyFromISR(task, index, 0, eNotifyAction::eIncrement, ptr::null_mut(), woken);
+}
+
 /// @relation(SRS-NTF-002)
 ///
 /// Give a notification from interrupt context.

@@ -47,4 +47,18 @@ typedef uint32_t StackType_t;
 #define tmrCOMMAND_STOP_FROM_ISR ((BaseType_t)8)
 #define tmrCOMMAND_CHANGE_PERIOD_FROM_ISR ((BaseType_t)9)
 
+/* @relation(IRS-API-004) Defaults the reference supplies when FreeRTOSConfig.h leaves them out. */
+#ifndef configSTATS_BUFFER_MAX_LENGTH
+#define configSTATS_BUFFER_MAX_LENGTH 0xFFFF
+#endif
+#ifndef configSTACK_DEPTH_TYPE
+#define configSTACK_DEPTH_TYPE StackType_t
+#endif
+#ifndef configRUN_TIME_COUNTER_TYPE
+#define configRUN_TIME_COUNTER_TYPE uint32_t
+#endif
+#ifndef portNUM_CONFIGURABLE_REGIONS
+#define portNUM_CONFIGURABLE_REGIONS 1
+#endif
+
 #endif
