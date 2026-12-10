@@ -301,6 +301,19 @@ pub struct StaticTask_t {
     pub bytes: [u8; 768],
 }
 
+/// @relation(IRS-API-004)
+///
+/// The tick state captured by `vTaskSetTimeOutState`, with the layout of the
+/// reference `TimeOut_t`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TimeOut_t {
+    /// Times the tick count had wrapped when the state was captured.
+    pub xOverflowCount: BaseType_t,
+    /// The tick count when the state was captured.
+    pub xTimeOnEntering: TickType_t,
+}
+
 /// Opaque bytes the caller supplies as a queue or semaphore control block.
 #[repr(C, align(16))]
 pub struct StaticQueue_t {

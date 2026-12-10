@@ -145,6 +145,15 @@ typedef enum {
     eNoTasksWaitingTimeout
 } eSleepModeStatus;
 
+TickType_t xTaskPeriodicDelay(TickType_t *const pxPreviousWakeTime, const TickType_t xTimeIncrement);
+void vTaskSetTimeOutState(TimeOut_t *const pxTimeOut);
+BaseType_t xTaskCheckForTimeOut(TimeOut_t *const pxTimeOut, TickType_t *const pxTicksToWait);
+BaseType_t xTaskCatchUpTicks(TickType_t xTicksToCatchUp);
+BaseType_t xTaskGetStaticBuffers(TaskHandle_t xTask, StackType_t **ppuxStackBuffer, StaticTask_t **ppxTaskBuffer);
+UBaseType_t uxTaskBasePriorityGet(const TaskHandle_t xTask);
+UBaseType_t uxTaskBasePriorityGetFromISR(const TaskHandle_t xTask);
+TaskHandle_t xTaskGetCurrentTaskHandleForCore(BaseType_t xCoreID);
+TaskHandle_t xTaskGetIdleTaskHandleForCore(BaseType_t xCoreID);
 void vTaskGenericNotifyGiveFromISR(TaskHandle_t xTaskToNotify, UBaseType_t uxIndexToNotify, BaseType_t *pxHigherPriorityTaskWoken);
 UBaseType_t xPortSetInterruptMaskFromISR(void);
 void vPortClearInterruptMaskFromISR(UBaseType_t uxSavedInterruptStatus);

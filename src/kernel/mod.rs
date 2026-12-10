@@ -369,6 +369,10 @@ struct Kernel {
     ///
     /// Pended ticks whose tick hook already ran during vTaskSuspendAll.
     pub pended_hooked: u32,
+    /// @relation(IRS-API-004)
+    ///
+    /// Times the tick count has wrapped, for `TimeOut_t`.
+    pub tick_overflows: BaseType_t,
     pub task_count: u32,
     pub registry: *mut Task,
     pub termination: *mut Task,
@@ -411,6 +415,7 @@ impl Kernel {
             irq_masked: false,
             pended_ticks: 0,
             pended_hooked: 0,
+            tick_overflows: 0,
             task_count: 0,
             registry: ptr::null_mut(),
             termination: ptr::null_mut(),
@@ -669,6 +674,10 @@ impl Kernel {
     fn advance_one_tick(&mut self) {
         self.tick_steps = 1;
         self.tick = self.tick.wrapping_add(1);
+        if self.tick == 0 {
+            // @relation(IRS-API-004)
+            self.tick_overflows = self.tick_overflows.wrapping_add(1);
+        }
         let now = self.tick;
         let mut link = self.task_trie.take(now);
         while !link.is_null() {

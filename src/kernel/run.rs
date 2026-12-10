@@ -644,6 +644,266 @@ pub extern "C" fn xTaskDelayUntil(previous: *mut TickType_t, increment: TickType
     pdFALSE
 }
 
+/// @relation(IRS-API-004)
+///
+/// Block until the next multiple of `increment` after `*previous`, advance
+/// `*previous` to the last whole period that has passed, and return the number
+/// of periods that passed.
+///
+/// # Examples
+///
+/// ```
+/// let mut last = 0;
+/// assert_eq!(oxide_rtos::xTaskPeriodicDelay(&mut last, 0), 0);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTaskPeriodicDelay(previous: *mut TickType_t, increment: TickType_t) -> TickType_t {
+    let periods = with_kernel(|kernel| {
+        if previous.is_null() || increment == 0 || !kernel.task_context() {
+            kernel.raise_assert();
+            return None;
+        }
+        let elapsed = kernel.tick.wrapping_sub(unsafe { *previous });
+        let periods = elapsed / increment;
+        let passed = periods * increment;
+        unsafe { *previous = (*previous).wrapping_add(passed) };
+        let wait = increment - (elapsed - passed);
+        kernel.block_current(Some(kernel.tick.wrapping_add(wait)), ptr::null_mut(), false);
+        Some(periods)
+    });
+    flush_assert();
+    match periods {
+        Some(periods) => {
+            reschedule();
+            end_delay();
+            periods
+        }
+        None => 0,
+    }
+}
+
+/// @relation(IRS-API-004)
+///
+/// Record the tick count and wrap count in `timeout`, for [`xTaskCheckForTimeOut`].
+///
+/// # Examples
+///
+/// ```
+/// let mut timeout = oxide_rtos::TimeOut_t { xOverflowCount: 0, xTimeOnEntering: 0 };
+/// oxide_rtos::vTaskSetTimeOutState(&mut timeout);
+/// ```
+#[no_mangle]
+pub extern "C" fn vTaskSetTimeOutState(timeout: *mut TimeOut_t) {
+    with_kernel(|kernel| {
+        if timeout.is_null() {
+            kernel.raise_assert();
+            return;
+        }
+        unsafe {
+            (*timeout).xOverflowCount = kernel.tick_overflows;
+            (*timeout).xTimeOnEntering = kernel.tick;
+        }
+    });
+    flush_assert();
+}
+
+/// @relation(IRS-API-004)
+///
+/// Report whether the wait recorded in `timeout` has ended. When it has not,
+/// reduce `*ticks` to the ticks left and restart `timeout` from now. A wait of
+/// `portMAX_DELAY` never ends, and an aborted wait ends at once.
+///
+/// # Examples
+///
+/// ```
+/// let mut timeout = oxide_rtos::TimeOut_t { xOverflowCount: 0, xTimeOnEntering: 0 };
+/// oxide_rtos::vTaskSetTimeOutState(&mut timeout);
+/// let mut ticks = 5;
+/// assert_eq!(oxide_rtos::xTaskCheckForTimeOut(&mut timeout, &mut ticks), oxide_rtos::pdFALSE);
+/// assert_eq!(ticks, 5);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTaskCheckForTimeOut(timeout: *mut TimeOut_t, ticks: *mut TickType_t) -> BaseType_t {
+    let code = with_kernel(|kernel| {
+        if timeout.is_null() || ticks.is_null() {
+            kernel.raise_assert();
+            return pdFALSE;
+        }
+        let current = kernel.current;
+        unsafe {
+            if !current.is_null() && (*current).aborted {
+                (*current).aborted = false;
+                return pdTRUE;
+            }
+            if *ticks == portMAX_DELAY {
+                return pdFALSE;
+            }
+            let now = kernel.tick;
+            let elapsed = now.wrapping_sub((*timeout).xTimeOnEntering);
+            if kernel.tick_overflows != (*timeout).xOverflowCount && now >= (*timeout).xTimeOnEntering {
+                *ticks = 0;
+                return pdTRUE;
+            }
+            if elapsed < *ticks {
+                *ticks -= elapsed;
+                (*timeout).xOverflowCount = kernel.tick_overflows;
+                (*timeout).xTimeOnEntering = now;
+                return pdFALSE;
+            }
+            *ticks = 0;
+            pdTRUE
+        }
+    });
+    flush_assert();
+    code
+}
+
+/// @relation(IRS-API-004)
+///
+/// Apply `ticks` ticks that the application missed, as if they occurred while
+/// scheduling was suspended. The tick hook does not run for them. Returns
+/// whether resuming switched tasks.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::xTaskCatchUpTicks(0), oxide_rtos::pdFALSE);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTaskCatchUpTicks(ticks: TickType_t) -> BaseType_t {
+    let suspended = with_kernel(|kernel| {
+        if kernel.suspend != 0 {
+            kernel.raise_assert();
+            return true;
+        }
+        false
+    });
+    flush_assert();
+    if suspended {
+        return pdFALSE;
+    }
+    vTaskSuspendAll();
+    with_kernel(|kernel| {
+        kernel.pended_ticks = kernel.pended_ticks.saturating_add(ticks);
+        kernel.pended_hooked = kernel.pended_hooked.saturating_add(ticks);
+    });
+    xTaskResumeAll()
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the stack and control block storage of a task created with
+/// [`xTaskCreateStatic`]. A task created on the heap returns `pdFALSE`.
+///
+/// # Examples
+///
+/// ```
+/// let mut stack = core::ptr::null_mut();
+/// let mut tcb = core::ptr::null_mut();
+/// assert_eq!(oxide_rtos::xTaskGetStaticBuffers(core::ptr::null_mut(), &mut stack, &mut tcb), oxide_rtos::pdFALSE);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTaskGetStaticBuffers(
+    task: TaskHandle_t,
+    stack: *mut *mut StackType_t,
+    tcb: *mut *mut StaticTask_t,
+) -> BaseType_t {
+    let code = with_kernel(|kernel| {
+        let task = kernel.resolve_task(task);
+        if stack.is_null() || tcb.is_null() || task.is_null() {
+            kernel.raise_assert();
+            return pdFALSE;
+        }
+        unsafe {
+            if !(*task).static_alloc {
+                return pdFALSE;
+            }
+            *stack = (*task).stack.cast();
+            *tcb = task.cast();
+        }
+        pdTRUE
+    });
+    flush_assert();
+    code
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the base priority of a task, which priority inheritance does not
+/// change. A null handle names the calling task.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::uxTaskBasePriorityGet(core::ptr::null_mut()), 0);
+/// ```
+#[no_mangle]
+pub extern "C" fn uxTaskBasePriorityGet(task: TaskHandle_t) -> UBaseType_t {
+    with_kernel(|kernel| {
+        let task = kernel.resolve_task(task);
+        if task.is_null() {
+            0
+        } else {
+            unsafe { (*task).base_prio as UBaseType_t }
+        }
+    })
+}
+
+/// @relation(IRS-API-004)
+///
+/// The interrupt form of [`uxTaskBasePriorityGet`].
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::uxTaskBasePriorityGetFromISR(core::ptr::null_mut()), 0);
+/// ```
+#[no_mangle]
+pub extern "C" fn uxTaskBasePriorityGetFromISR(task: TaskHandle_t) -> UBaseType_t {
+    uxTaskBasePriorityGet(task)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the running task for core 0, the only core, or null for another core.
+///
+/// # Examples
+///
+/// ```
+/// assert!(oxide_rtos::xTaskGetCurrentTaskHandleForCore(1).is_null());
+/// ```
+#[no_mangle]
+pub extern "C" fn xTaskGetCurrentTaskHandleForCore(core: BaseType_t) -> TaskHandle_t {
+    if core != 0 {
+        return ptr::null_mut();
+    }
+    with_kernel(|kernel| kernel.current.cast())
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the idle task for core 0, the only core. Another core, or a call
+/// before the scheduler creates the idle task, runs the assertion hook.
+///
+/// # Examples
+///
+/// ```
+/// oxide_rtos::set_asserts(false);
+/// assert!(oxide_rtos::xTaskGetIdleTaskHandleForCore(0).is_null());
+/// ```
+#[no_mangle]
+pub extern "C" fn xTaskGetIdleTaskHandleForCore(core: BaseType_t) -> TaskHandle_t {
+    let idle = with_kernel(|kernel| {
+        let idle: TaskHandle_t = if core == 0 { kernel.idle.cast() } else { ptr::null_mut() };
+        if idle.is_null() {
+            kernel.raise_assert();
+        }
+        idle
+    });
+    flush_assert();
+    idle
+}
+
 /// @relation(SRS-TASK-007)
 ///
 /// Suspend a task. A null handle suspends the calling task.
