@@ -102,3 +102,62 @@ fn take_clears_or_decrements_and_times_out() {
     assert_eq!(r[10], 1, "a give wakes the take with the value 1");
     assert_eq!(r[11], 1, "the take waited for the give");
 }
+
+/// Run the C compiler on `body` after the FreeRTOS.h and task.h includes, with the given mode flag.
+fn c_compile(tag: &str, mode: &str, body: &str) -> String {
+    let include = concat!(env!("CARGO_MANIFEST_DIR"), "/include");
+    let dir = std::env::temp_dir().join(format!("oxide-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("names.c");
+    std::fs::write(&src, format!("#include \"FreeRTOS.h\"\n#include \"task.h\"\n{body}\n")).unwrap();
+    let out = std::process::Command::new("cc")
+        .args(["-std=c11", "-Wall", "-Wextra", "-Werror", mode, "-I", include])
+        .arg(&src)
+        .output()
+        .expect("a C compiler named cc is needed for this check");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// The text of the preprocessed line that starts with `label:`, without spaces or parentheses.
+fn expanded(text: &str, label: &str) -> String {
+    let line = text.lines().find(|l| l.starts_with(label)).expect("labelled line");
+    line[label.len()..]
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '(' && *c != ')')
+        .collect()
+}
+
+/// Check that each reference name expands to the same call as its reference Generic form.
+fn check_expansions(tag: &str, pairs: &[(&str, &str)]) {
+    let mut body = String::new();
+    for (i, (name_call, generic_call)) in pairs.iter().enumerate() {
+        body.push_str(&format!("A{i}: {name_call};\nB{i}: {generic_call};\n"));
+    }
+    let text = c_compile(tag, "-E", &body);
+    for (i, (name_call, generic_call)) in pairs.iter().enumerate() {
+        assert_eq!(
+            expanded(&text, &format!("A{i}:")),
+            expanded(&text, &format!("B{i}:")),
+            "{name_call} is {generic_call}"
+        );
+    }
+}
+
+/// The reference names compile as C calls and expand to the Generic services this file drives.
+#[test]
+fn take_names_are_callable_from_c() {
+    check_expansions(
+        "ntf004",
+        &[(
+            "ulTaskNotifyTakeIndexed(0u, pdTRUE, 4u)",
+            "ulTaskGenericNotifyTake(0u, pdTRUE, 4u)",
+        )],
+    );
+    let body = r#"uint32_t use_names(void) {
+    uint32_t v = ulTaskNotifyTake(pdTRUE, 4u);
+    v += ulTaskNotifyTakeIndexed(0u, pdFALSE, 4u);
+    return v;
+}"#;
+    let _ = c_compile("ntf004", "-fsyntax-only", body);
+}
