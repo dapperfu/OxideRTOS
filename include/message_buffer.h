@@ -6,6 +6,8 @@
 #ifndef INC_MESSAGE_BUFFER_H
 #define INC_MESSAGE_BUFFER_H
 
+/* @relation(IRS-API-003) This header is part of the IF-API header set. */
+
 #include "stream_buffer.h"
 
 typedef StreamBufferHandle_t MessageBufferHandle_t;

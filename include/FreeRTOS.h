@@ -6,6 +6,8 @@
 #ifndef INC_FREERTOS_H
 #define INC_FREERTOS_H
 
+/* @relation(IRS-API-003) This header is part of the IF-API header set. */
+
 #include <stddef.h>
 #include <stdint.h>
 #include "FreeRTOSConfig.h"

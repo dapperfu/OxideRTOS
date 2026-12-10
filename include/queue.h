@@ -6,6 +6,8 @@
 #ifndef INC_QUEUE_H
 #define INC_QUEUE_H
 
+/* @relation(IRS-API-003) This header is part of the IF-API header set. */
+
 #ifndef INC_FREERTOS_H
 #error "include FreeRTOS.h must appear before queue.h"
 #endif

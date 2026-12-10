@@ -6,6 +6,8 @@
 #ifndef INC_SEMPHR_H
 #define INC_SEMPHR_H
 
+/* @relation(IRS-API-003) This header is part of the IF-API header set. */
+
 #include "queue.h"
 
 typedef QueueHandle_t SemaphoreHandle_t;

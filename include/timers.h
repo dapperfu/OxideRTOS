@@ -6,6 +6,8 @@
 #ifndef INC_TIMERS_H
 #define INC_TIMERS_H
 
+/* @relation(IRS-API-003) This header is part of the IF-API header set. */
+
 #ifndef INC_FREERTOS_H
 #error "include FreeRTOS.h must appear before timers.h"
 #endif
