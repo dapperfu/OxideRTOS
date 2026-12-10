@@ -2452,3 +2452,118 @@ pub extern "C" fn xTimerGetTimerDaemonTaskHandle() -> TaskHandle_t {
     super::run::flush_assert();
     task
 }
+
+/// @relation(IRS-API-004)
+///
+/// Set bits in an event group named by an untyped pointer, for a function the
+/// timer service task runs.
+///
+/// # Examples
+///
+/// ```
+/// let group = oxide_rtos::xEventGroupCreate();
+/// oxide_rtos::vEventGroupSetBitsCallback(group.cast(), 0x4);
+/// assert_eq!(oxide_rtos::xEventGroupClearBits(group, 0), 0x4);
+/// ```
+#[no_mangle]
+pub extern "C" fn vEventGroupSetBitsCallback(group: *mut c_void, bits: u32) {
+    let _ = xEventGroupSetBits(group.cast(), bits);
+}
+
+/// @relation(IRS-API-004)
+///
+/// Clear bits in an event group named by an untyped pointer, for a function the
+/// timer service task runs.
+///
+/// # Examples
+///
+/// ```
+/// let group = oxide_rtos::xEventGroupCreate();
+/// oxide_rtos::xEventGroupSetBits(group, 0x6);
+/// oxide_rtos::vEventGroupClearBitsCallback(group.cast(), 0x2);
+/// assert_eq!(oxide_rtos::xEventGroupClearBits(group, 0), 0x4);
+/// ```
+#[no_mangle]
+pub extern "C" fn vEventGroupClearBitsCallback(group: *mut c_void, bits: u32) {
+    let _ = xEventGroupClearBits(group.cast(), bits);
+}
+
+extern "C" fn clear_bits_later(group: *mut c_void, bits: u32) {
+    vEventGroupClearBitsCallback(group, bits);
+}
+
+/// @relation(IRS-API-004)
+///
+/// Clear bits from an interrupt by queueing the clear to the timer service
+/// task, as the reference does. Returns `pdPASS` when the clear was queued.
+///
+/// # Examples
+///
+/// ```
+/// oxide_rtos::set_asserts(false);
+/// let group = oxide_rtos::xEventGroupCreate();
+/// let _ = oxide_rtos::xEventGroupClearBitsFromISR(group, 0x1);
+/// ```
+#[no_mangle]
+pub extern "C" fn xEventGroupClearBitsFromISR(group: EventGroupHandle_t, bits: EventBits_t) -> BaseType_t {
+    xTimerPendFunctionCallFromISR(Some(clear_bits_later), group.cast(), bits, ptr::null_mut())
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the bits of an event group from an interrupt.
+///
+/// # Examples
+///
+/// ```
+/// let group = oxide_rtos::xEventGroupCreate();
+/// oxide_rtos::xEventGroupSetBits(group, 0x3);
+/// assert_eq!(oxide_rtos::xEventGroupGetBitsFromISR(group), 0x3);
+/// ```
+#[no_mangle]
+pub extern "C" fn xEventGroupGetBitsFromISR(group: EventGroupHandle_t) -> EventBits_t {
+    let group = group.cast::<EventGroup>();
+    super::run::with_kernel(|_| {
+        if group.is_null() || unsafe { !(*group).live } {
+            0
+        } else {
+            unsafe { (*group).bits }
+        }
+    })
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the caller storage of an event group created with
+/// [`xEventGroupCreateStatic`]. A group created on the heap returns `pdFALSE`.
+///
+/// # Examples
+///
+/// ```
+/// let mut storage = oxide_rtos::StaticEventGroup_t { bytes: [0; 256] };
+/// let group = oxide_rtos::xEventGroupCreateStatic(&mut storage);
+/// let mut got = core::ptr::null_mut();
+/// assert_eq!(oxide_rtos::xEventGroupGetStaticBuffer(group, &mut got), oxide_rtos::pdTRUE);
+/// ```
+#[no_mangle]
+pub extern "C" fn xEventGroupGetStaticBuffer(
+    group: EventGroupHandle_t,
+    buffer: *mut *mut StaticEventGroup_t,
+) -> BaseType_t {
+    let raw = group.cast::<EventGroup>();
+    let code = super::run::with_kernel(|k| {
+        if raw.is_null() || buffer.is_null() {
+            k.asserts_fire();
+            return pdFALSE;
+        }
+        unsafe {
+            if !(*raw).static_alloc {
+                return pdFALSE;
+            }
+            *buffer = raw.cast();
+        }
+        pdTRUE
+    });
+    super::run::flush_assert();
+    code
+}
