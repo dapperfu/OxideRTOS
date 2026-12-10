@@ -22,6 +22,7 @@ typedef uint32_t StackType_t;
 
 /* @relation(LLR-API-005-12) */
 #define pdTRUE ((BaseType_t)1)
+/* @relation(LLR-API-005-13) */
 #define pdFALSE ((BaseType_t)0)
 #define pdPASS pdTRUE
 #define pdFAIL pdFALSE
