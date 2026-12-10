@@ -4,6 +4,8 @@
  *
  * HIL images built with CONFIG=qualified use the crate adaptation constants.
  * This header is the checked-in record of that configuration for the bench.
+ *
+ * @relation(SRS-ADP-001)
  */
 #ifndef FREERTOS_CONFIG_H
 #define FREERTOS_CONFIG_H
