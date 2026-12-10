@@ -161,6 +161,12 @@ pub type TimerCallbackFunction_t = Option<extern "C" fn(TimerHandle_t)>;
 /// Pended function invoked by the timer service task.
 pub type PendedFunction_t = Option<extern "C" fn(*mut c_void, u32)>;
 
+/// @relation(IRS-API-004)
+///
+/// Stream buffer completion callback, with the reference signature. This
+/// configuration does not call it.
+pub type StreamBufferCallbackFunction_t = Option<extern "C" fn(StreamBufferHandle_t, BaseType_t, *mut BaseType_t)>;
+
 /// Stack word.
 pub type StackType_t = u32;
 

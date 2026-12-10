@@ -55,6 +55,12 @@ pub(super) struct Stream {
     message: bool,
     send_wait: *mut Task,
     recv_wait: *mut Task,
+    /// @relation(IRS-API-004)
+    /// A stream batching buffer: the reader waits until more than the trigger level is stored.
+    batching: bool,
+    /// @relation(IRS-API-004)
+    /// The notification index the reference API reports for this buffer.
+    notify_index: UBaseType_t,
     static_alloc: bool,
     owned: *mut u8,
     live: bool,
@@ -531,7 +537,14 @@ fn stream_send_step(
             let blocks = wait != 0 && k.task_context() && !last;
             if stream_space(stream) >= required || !blocks {
                 let wrote = stream_write(stream, data.cast(), len);
-                if wrote > 0 && (*stream).count >= (*stream).trigger {
+                // @relation(IRS-API-004)
+                // A batching buffer wakes its reader only when more than the trigger level is stored.
+                let met = if (*stream).batching {
+                    (*stream).count > (*stream).trigger
+                } else {
+                    (*stream).count >= (*stream).trigger
+                };
+                if wrote > 0 && met {
                     let waiter = (*stream).recv_wait;
                     (*stream).recv_wait = ptr::null_mut();
                     wake_stream(k, waiter);
@@ -594,6 +607,12 @@ fn stream_recv_step(
             // After the wait ends, the receive reads the bytes stored below the trigger level.
             last = true;
         }
+        if (*stream).batching && !task.is_null() && (*task).event_ok && (*task).stream == stream {
+            // @relation(IRS-API-004)
+            // A batching reader that a send woke checks the stored bytes once and does not wait again.
+            (*task).event_ok = false;
+            last = true;
+        }
         if (*stream).message {
             if (*stream).count >= 4 {
                 let mut prefix = [0u8; 4];
@@ -611,7 +630,9 @@ fn stream_recv_step(
                 (*stream).tail = saved_tail;
                 (*stream).count = saved_count;
             }
-        } else if (*stream).count > 0 {
+        } else if (*stream).count > if (*stream).batching { (*stream).trigger } else { 0 } {
+            // @relation(IRS-API-004)
+            // A batching buffer reads only when more than the trigger level is stored.
             let got = stream_read(stream, data.cast(), len);
             let waiter = (*stream).send_wait;
             (*stream).send_wait = ptr::null_mut();
@@ -676,6 +697,8 @@ fn blank_stream(message: bool, cap: usize, trigger: usize) -> Stream {
         message,
         send_wait: ptr::null_mut(),
         recv_wait: ptr::null_mut(),
+        batching: false,
+        notify_index: 0,
         static_alloc: false,
         owned: ptr::null_mut(),
         live: true,
@@ -2566,4 +2589,346 @@ pub extern "C" fn xEventGroupGetStaticBuffer(
     });
     super::run::flush_assert();
     code
+}
+
+/// @relation(IRS-API-004)
+///
+/// Stream buffer kind codes the reference passes to its generic create services.
+const SB_MESSAGE: BaseType_t = 1;
+const SB_BATCHING: BaseType_t = 2;
+
+fn stream_kind(stream: StreamBufferHandle_t, kind: BaseType_t) -> StreamBufferHandle_t {
+    if !stream.is_null() && kind == SB_BATCHING {
+        super::run::with_kernel(|_| unsafe { (*stream.cast::<Stream>()).batching = true });
+    }
+    stream
+}
+
+/// @relation(IRS-API-004)
+///
+/// Create a stream, message, or stream batching buffer on the heap from a
+/// reference kind code. This configuration has no completion callbacks, so
+/// the callback arguments are ignored, as in the reference.
+///
+/// # Examples
+///
+/// ```
+/// let stream = oxide_rtos::xStreamBufferGenericCreate(16, 4, 2, None, None);
+/// assert!(!stream.is_null());
+/// ```
+#[no_mangle]
+pub extern "C" fn xStreamBufferGenericCreate(
+    size: usize,
+    trigger: usize,
+    kind: BaseType_t,
+    _send_done: StreamBufferCallbackFunction_t,
+    _receive_done: StreamBufferCallbackFunction_t,
+) -> StreamBufferHandle_t {
+    let message = kind == SB_MESSAGE;
+    stream_kind(create_stream(size, if message { 1 } else { trigger }, message), kind)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Create a stream, message, or stream batching buffer in caller storage from
+/// a reference kind code. The callback arguments are ignored, as in the reference.
+///
+/// # Examples
+///
+/// ```
+/// let mut object = oxide_rtos::StaticStreamBuffer_t { bytes: [0; 256] };
+/// let mut storage = [0u8; 16];
+/// let message = oxide_rtos::xStreamBufferGenericCreateStatic(16, 0, 1, storage.as_mut_ptr(), &mut object, None, None);
+/// assert!(!message.is_null());
+/// ```
+#[no_mangle]
+pub extern "C" fn xStreamBufferGenericCreateStatic(
+    size: usize,
+    trigger: usize,
+    kind: BaseType_t,
+    storage: *mut u8,
+    object: *mut StaticStreamBuffer_t,
+    _send_done: StreamBufferCallbackFunction_t,
+    _receive_done: StreamBufferCallbackFunction_t,
+) -> StreamBufferHandle_t {
+    let stream = xStreamBufferCreateStatic(size, trigger, storage, object);
+    if !stream.is_null() && kind == SB_MESSAGE {
+        super::run::with_kernel(|_| unsafe {
+            let raw = stream.cast::<Stream>();
+            (*raw).message = true;
+            (*raw).trigger = 1;
+        });
+    }
+    stream_kind(stream, kind)
+}
+
+fn stream_read_state<T>(stream: StreamBufferHandle_t, empty: T, read: impl FnOnce(&mut Kernel, *mut Stream) -> T) -> T {
+    let raw = stream.cast::<Stream>();
+    let value = super::run::with_kernel(|k| {
+        if raw.is_null() || unsafe { !(*raw).live } {
+            k.asserts_fire();
+            None
+        } else {
+            Some(read(k, raw))
+        }
+    });
+    super::run::flush_assert();
+    value.unwrap_or(empty)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the caller storage of a buffer created in caller storage. A buffer
+/// created on the heap returns `pdFALSE`.
+///
+/// # Examples
+///
+/// ```
+/// let mut object = oxide_rtos::StaticStreamBuffer_t { bytes: [0; 256] };
+/// let mut storage = [0u8; 16];
+/// let stream = oxide_rtos::xStreamBufferCreateStatic(16, 1, storage.as_mut_ptr(), &mut object);
+/// let mut got_storage = core::ptr::null_mut();
+/// let mut got_object = core::ptr::null_mut();
+/// assert_eq!(oxide_rtos::xStreamBufferGetStaticBuffers(stream, &mut got_storage, &mut got_object), oxide_rtos::pdTRUE);
+/// assert_eq!(got_storage, storage.as_mut_ptr());
+/// ```
+#[no_mangle]
+pub extern "C" fn xStreamBufferGetStaticBuffers(
+    stream: StreamBufferHandle_t,
+    storage: *mut *mut u8,
+    object: *mut *mut StaticStreamBuffer_t,
+) -> BaseType_t {
+    stream_read_state(stream, pdFALSE, |k, raw| unsafe {
+        if storage.is_null() || object.is_null() {
+            k.asserts_fire();
+            return pdFALSE;
+        }
+        if !(*raw).static_alloc {
+            return pdFALSE;
+        }
+        *storage = (*raw).buf;
+        *object = raw.cast();
+        pdTRUE
+    })
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return `pdTRUE` when the buffer holds no bytes.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::xStreamBufferIsEmpty(oxide_rtos::xStreamBufferCreate(8, 1)), oxide_rtos::pdTRUE);
+/// ```
+#[no_mangle]
+pub extern "C" fn xStreamBufferIsEmpty(stream: StreamBufferHandle_t) -> BaseType_t {
+    stream_read_state(stream, pdFALSE, |_, raw| unsafe { if (*raw).count == 0 { pdTRUE } else { pdFALSE } })
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return `pdTRUE` when the buffer cannot accept another byte, or for a message
+/// buffer, when it has no room beyond a message length.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::xStreamBufferIsFull(oxide_rtos::xStreamBufferCreate(8, 1)), oxide_rtos::pdFALSE);
+/// ```
+#[no_mangle]
+pub extern "C" fn xStreamBufferIsFull(stream: StreamBufferHandle_t) -> BaseType_t {
+    stream_read_state(stream, pdFALSE, |_, raw| {
+        let reserve = if unsafe { (*raw).message } { 4 } else { 0 };
+        if stream_space(raw) <= reserve {
+            pdTRUE
+        } else {
+            pdFALSE
+        }
+    })
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the number of bytes the buffer can still accept.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(oxide_rtos::xStreamBufferSpacesAvailable(oxide_rtos::xStreamBufferCreate(8, 1)), 8);
+/// ```
+#[no_mangle]
+pub extern "C" fn xStreamBufferSpacesAvailable(stream: StreamBufferHandle_t) -> usize {
+    stream_read_state(stream, 0, |_, raw| stream_space(raw))
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the length of the next message in a message buffer, or 0 when it
+/// holds no message or is a stream buffer.
+///
+/// # Examples
+///
+/// ```
+/// let message = oxide_rtos::xMessageBufferCreate(32);
+/// let data = [1u8, 2, 3];
+/// oxide_rtos::xMessageBufferSend(message, data.as_ptr().cast(), 3, 0);
+/// assert_eq!(oxide_rtos::xStreamBufferNextMessageLengthBytes(message), 3);
+/// ```
+#[no_mangle]
+pub extern "C" fn xStreamBufferNextMessageLengthBytes(stream: StreamBufferHandle_t) -> usize {
+    stream_read_state(stream, 0, |_, raw| unsafe {
+        if !(*raw).message || (*raw).count < 4 {
+            return 0;
+        }
+        let saved_tail = (*raw).tail;
+        let saved_count = (*raw).count;
+        let mut prefix = [0u8; 4];
+        stream_read(raw, prefix.as_mut_ptr(), 4);
+        (*raw).tail = saved_tail;
+        (*raw).count = saved_count;
+        u32::from_ne_bytes(prefix) as usize
+    })
+}
+
+fn stream_reset(stream: StreamBufferHandle_t) -> BaseType_t {
+    stream_read_state(stream, pdFAIL, |_, raw| unsafe {
+        // The reference resets only when no task waits on the buffer.
+        if !(*raw).send_wait.is_null() || !(*raw).recv_wait.is_null() {
+            return pdFAIL;
+        }
+        (*raw).head = 0;
+        (*raw).tail = 0;
+        (*raw).count = 0;
+        pdPASS
+    })
+}
+
+/// @relation(IRS-API-004)
+///
+/// Empty the buffer, keeping its trigger level. A buffer with a task waiting to
+/// send or receive is not reset and returns `pdFAIL`.
+///
+/// # Examples
+///
+/// ```
+/// let stream = oxide_rtos::xStreamBufferCreate(8, 1);
+/// let data = [1u8, 2];
+/// oxide_rtos::xStreamBufferSend(stream, data.as_ptr().cast(), 2, 0);
+/// assert_eq!(oxide_rtos::xStreamBufferReset(stream), oxide_rtos::pdPASS);
+/// assert_eq!(oxide_rtos::xStreamBufferIsEmpty(stream), oxide_rtos::pdTRUE);
+/// ```
+#[no_mangle]
+pub extern "C" fn xStreamBufferReset(stream: StreamBufferHandle_t) -> BaseType_t {
+    stream_reset(stream)
+}
+
+/// @relation(IRS-API-004)
+///
+/// The interrupt form of [`xStreamBufferReset`].
+///
+/// # Examples
+///
+/// ```
+/// let stream = oxide_rtos::xStreamBufferCreate(8, 1);
+/// assert_eq!(oxide_rtos::xStreamBufferResetFromISR(stream), oxide_rtos::pdPASS);
+/// ```
+#[no_mangle]
+pub extern "C" fn xStreamBufferResetFromISR(stream: StreamBufferHandle_t) -> BaseType_t {
+    stream_reset(stream)
+}
+
+fn stream_completed(stream: StreamBufferHandle_t, woken: *mut BaseType_t, reader: bool) -> BaseType_t {
+    let (code, higher) = stream_read_state(stream, (pdFALSE, false), |k, raw| unsafe {
+        // @relation(SRS-STATE-004)
+        if !k.in_isr {
+            k.asserts_fire();
+        }
+        let slot = if reader { &mut (*raw).recv_wait } else { &mut (*raw).send_wait };
+        let waiter = *slot;
+        if waiter.is_null() {
+            return (pdFALSE, false);
+        }
+        *slot = ptr::null_mut();
+        wake_stream(k, waiter);
+        (pdTRUE, k.yield_pending)
+    });
+    if !woken.is_null() && higher {
+        unsafe { *woken = pdTRUE };
+    }
+    code
+}
+
+/// @relation(IRS-API-004)
+///
+/// From an interrupt, wake the task waiting to receive from the buffer, as
+/// after a send. Returns `pdTRUE` when a task was waiting.
+///
+/// # Examples
+///
+/// ```
+/// oxide_rtos::set_asserts(false);
+/// let stream = oxide_rtos::xStreamBufferCreate(8, 1);
+/// let mut woken = 0;
+/// assert_eq!(oxide_rtos::xStreamBufferSendCompletedFromISR(stream, &mut woken), oxide_rtos::pdFALSE);
+/// ```
+#[no_mangle]
+pub extern "C" fn xStreamBufferSendCompletedFromISR(stream: StreamBufferHandle_t, woken: *mut BaseType_t) -> BaseType_t {
+    stream_completed(stream, woken, true)
+}
+
+/// @relation(IRS-API-004)
+///
+/// From an interrupt, wake the task waiting to send to the buffer, as after a
+/// receive. Returns `pdTRUE` when a task was waiting.
+///
+/// # Examples
+///
+/// ```
+/// oxide_rtos::set_asserts(false);
+/// let stream = oxide_rtos::xStreamBufferCreate(8, 1);
+/// let mut woken = 0;
+/// assert_eq!(oxide_rtos::xStreamBufferReceiveCompletedFromISR(stream, &mut woken), oxide_rtos::pdFALSE);
+/// ```
+#[no_mangle]
+pub extern "C" fn xStreamBufferReceiveCompletedFromISR(stream: StreamBufferHandle_t, woken: *mut BaseType_t) -> BaseType_t {
+    stream_completed(stream, woken, false)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the notification index recorded for the buffer. It starts at
+/// `tskDEFAULT_INDEX_TO_NOTIFY`.
+///
+/// # Examples
+///
+/// ```
+/// let stream = oxide_rtos::xStreamBufferCreate(8, 1);
+/// assert_eq!(oxide_rtos::uxStreamBufferGetStreamBufferNotificationIndex(stream), 0);
+/// ```
+#[no_mangle]
+pub extern "C" fn uxStreamBufferGetStreamBufferNotificationIndex(stream: StreamBufferHandle_t) -> UBaseType_t {
+    stream_read_state(stream, 0, |_, raw| unsafe { (*raw).notify_index })
+}
+
+/// @relation(IRS-API-004)
+///
+/// Record a notification index for the buffer. An index outside the
+/// notification array runs the assertion hook and is not recorded.
+///
+/// # Examples
+///
+/// ```
+/// let stream = oxide_rtos::xStreamBufferCreate(8, 1);
+/// oxide_rtos::vStreamBufferSetStreamBufferNotificationIndex(stream, 0);
+/// ```
+#[no_mangle]
+pub extern "C" fn vStreamBufferSetStreamBufferNotificationIndex(stream: StreamBufferHandle_t, index: UBaseType_t) {
+    stream_read_state(stream, (), |k, raw| unsafe {
+        if (index as usize) >= config::configTASK_NOTIFICATION_ARRAY_ENTRIES {
+            k.asserts_fire();
+            return;
+        }
+        (*raw).notify_index = index;
+    });
 }
