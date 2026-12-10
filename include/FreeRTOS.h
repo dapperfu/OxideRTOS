@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include "FreeRTOSConfig.h"
 
+/* @relation(LLR-API-005-01) */
 typedef int32_t BaseType_t;
 typedef uint32_t UBaseType_t;
 typedef uint32_t TickType_t;
