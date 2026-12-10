@@ -20,6 +20,7 @@ typedef uint32_t UBaseType_t;
 typedef uint32_t TickType_t;
 typedef uint32_t StackType_t;
 
+/* @relation(LLR-API-005-12) */
 #define pdTRUE ((BaseType_t)1)
 #define pdFALSE ((BaseType_t)0)
 #define pdPASS pdTRUE
