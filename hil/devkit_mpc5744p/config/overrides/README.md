@@ -1,5 +1,7 @@
 # Alternate FreeRTOSConfig overrides
 
+<!-- @relation(SRS-TIME-002) Alternate image for the STD-TIME-002 cooperative case. -->
+
 Each file names **one** macro that differs from the qualified configuration.
 STD cases that require an alternate image (for example `STD-TIME-002` with
 `configUSE_PREEMPTION` set to 0) reference these by `CONFIG=<name>` once the
