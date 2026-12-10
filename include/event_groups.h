@@ -17,6 +17,7 @@
 
 typedef TickType_t EventBits_t;
 struct EventGroupDef_t;
+/* @relation(LLR-API-005-08) */
 typedef struct EventGroupDef_t *EventGroupHandle_t;
 
 typedef struct {
