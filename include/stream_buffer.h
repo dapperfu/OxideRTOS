@@ -13,6 +13,7 @@
 #endif
 
 struct StreamBufferDef_t;
+/* @relation(LLR-API-005-09) */
 typedef struct StreamBufferDef_t *StreamBufferHandle_t;
 
 typedef struct {
