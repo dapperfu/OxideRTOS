@@ -10,6 +10,7 @@
 
 #include "stream_buffer.h"
 
+/* @relation(LLR-API-005-10) */
 typedef StreamBufferHandle_t MessageBufferHandle_t;
 
 MessageBufferHandle_t xMessageBufferCreate(size_t xBufferSizeBytes);
