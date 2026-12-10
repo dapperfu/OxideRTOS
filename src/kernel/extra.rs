@@ -2162,3 +2162,293 @@ pub extern "C" fn oxide_timer_task(_arg: *mut c_void) {
         timer_task_once();
     }
 }
+
+/// @relation(IRS-API-004)
+///
+/// Queue a timer command from a task. This is the task form the reference
+/// `xTimerGenericCommand` selects for a command below `tmrFIRST_FROM_ISR_COMMAND`.
+///
+/// # Examples
+///
+/// ```
+/// let code = oxide_rtos::xTimerGenericCommandFromTask(
+///     core::ptr::null_mut(), oxide_rtos::tmrCOMMAND_STOP, 0, core::ptr::null_mut(), 0);
+/// let _ = code;
+/// ```
+#[no_mangle]
+pub extern "C" fn xTimerGenericCommandFromTask(
+    timer: TimerHandle_t,
+    command: BaseType_t,
+    value: TickType_t,
+    woken: *mut BaseType_t,
+    wait: TickType_t,
+) -> BaseType_t {
+    xTimerGenericCommand(timer, command, value, woken, wait)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Queue a timer command from an interrupt. This does not block.
+///
+/// # Examples
+///
+/// ```
+/// oxide_rtos::set_asserts(false);
+/// let mut woken = 0;
+/// let _ = oxide_rtos::xTimerGenericCommandFromISR(
+///     core::ptr::null_mut(), oxide_rtos::tmrCOMMAND_STOP_FROM_ISR, 0, &mut woken, 0);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTimerGenericCommandFromISR(
+    timer: TimerHandle_t,
+    command: BaseType_t,
+    value: TickType_t,
+    woken: *mut BaseType_t,
+    _wait: TickType_t,
+) -> BaseType_t {
+    xTimerGenericCommand(timer, command, value, woken, 0)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Queue a function for the timer service task from an interrupt. This does not
+/// block, and it reports through `woken` when the timer task is readied above
+/// the interrupted task.
+///
+/// # Examples
+///
+/// ```
+/// extern "C" fn later(_arg: *mut core::ffi::c_void, _value: u32) {}
+/// oxide_rtos::set_asserts(false);
+/// let mut woken = 0;
+/// let _ = oxide_rtos::xTimerPendFunctionCallFromISR(Some(later), core::ptr::null_mut(), 0, &mut woken);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTimerPendFunctionCallFromISR(
+    func: PendedFunction_t,
+    arg: *mut c_void,
+    arg2: u32,
+    woken: *mut BaseType_t,
+) -> BaseType_t {
+    let (code, higher) = super::run::with_kernel(|k| {
+        // @relation(SRS-STATE-004)
+        if !k.in_isr {
+            k.asserts_fire();
+            return (pdFAIL, false);
+        }
+        let cmd = TimerCmd {
+            kind: tmrCOMMAND_EXECUTE_CALLBACK as u32,
+            timer: ptr::null_mut(),
+            value: 0,
+            func,
+            arg,
+            arg2,
+        };
+        let queue = core::ptr::addr_of_mut!(k.timer_queue);
+        match super::queue::queue_send_step(k, queue, (&cmd as *const TimerCmd).cast(), 0, queueSEND_TO_BACK) {
+            super::queue::Step::Done(code) => (code, k.yield_pending),
+            super::queue::Step::Blocked => (pdFAIL, false),
+        }
+    });
+    super::run::flush_assert();
+    if !woken.is_null() && higher {
+        unsafe { *woken = pdTRUE };
+    }
+    code
+}
+
+fn timer_read<T>(handle: TimerHandle_t, empty: T, read: impl FnOnce(&mut Timer) -> T) -> T {
+    let timer = timer_from_handle(handle);
+    let value = super::run::with_kernel(|k| {
+        if timer.is_null() || unsafe { !(*timer).live } {
+            k.asserts_fire();
+            None
+        } else {
+            Some(read(unsafe { &mut *timer }))
+        }
+    });
+    super::run::flush_assert();
+    value.unwrap_or(empty)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the name the timer was created with.
+///
+/// # Examples
+///
+/// ```
+/// extern "C" fn cb(_timer: oxide_rtos::TimerHandle_t) {}
+/// let timer = oxide_rtos::xTimerCreate(c"blink".as_ptr(), 10, 0, core::ptr::null_mut(), Some(cb));
+/// let name = unsafe { core::ffi::CStr::from_ptr(oxide_rtos::pcTimerGetName(timer)) };
+/// assert_eq!(name.to_bytes(), b"blink");
+/// ```
+#[no_mangle]
+pub extern "C" fn pcTimerGetName(timer: TimerHandle_t) -> *const c_char {
+    timer_read(timer, ptr::null(), |t| t.name.as_ptr().cast())
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the identifier stored in the timer.
+///
+/// # Examples
+///
+/// ```
+/// extern "C" fn cb(_timer: oxide_rtos::TimerHandle_t) {}
+/// let timer = oxide_rtos::xTimerCreate(c"t".as_ptr(), 10, 0, 7 as *mut _, Some(cb));
+/// assert_eq!(oxide_rtos::pvTimerGetTimerID(timer) as usize, 7);
+/// ```
+#[no_mangle]
+pub extern "C" fn pvTimerGetTimerID(timer: TimerHandle_t) -> *mut c_void {
+    timer_read(timer, ptr::null_mut(), |t| t.id)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Replace the identifier stored in the timer.
+///
+/// # Examples
+///
+/// ```
+/// extern "C" fn cb(_timer: oxide_rtos::TimerHandle_t) {}
+/// let timer = oxide_rtos::xTimerCreate(c"t".as_ptr(), 10, 0, core::ptr::null_mut(), Some(cb));
+/// oxide_rtos::vTimerSetTimerID(timer, 9 as *mut _);
+/// assert_eq!(oxide_rtos::pvTimerGetTimerID(timer) as usize, 9);
+/// ```
+#[no_mangle]
+pub extern "C" fn vTimerSetTimerID(timer: TimerHandle_t, id: *mut c_void) {
+    timer_read(timer, (), |t| t.id = id);
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the timer period in ticks.
+///
+/// # Examples
+///
+/// ```
+/// extern "C" fn cb(_timer: oxide_rtos::TimerHandle_t) {}
+/// let timer = oxide_rtos::xTimerCreate(c"t".as_ptr(), 10, 0, core::ptr::null_mut(), Some(cb));
+/// assert_eq!(oxide_rtos::xTimerGetPeriod(timer), 10);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTimerGetPeriod(timer: TimerHandle_t) -> TickType_t {
+    timer_read(timer, 0, |t| t.period)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the tick at which the timer next expires. The value is the last one
+/// set when the timer is not active.
+///
+/// # Examples
+///
+/// ```
+/// extern "C" fn cb(_timer: oxide_rtos::TimerHandle_t) {}
+/// let timer = oxide_rtos::xTimerCreate(c"t".as_ptr(), 10, 0, core::ptr::null_mut(), Some(cb));
+/// let _ = oxide_rtos::xTimerGetExpiryTime(timer);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTimerGetExpiryTime(timer: TimerHandle_t) -> TickType_t {
+    timer_read(timer, 0, |t| t.expiry)
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return `pdTRUE` for an auto-reload timer and `pdFALSE` for a one-shot timer.
+///
+/// # Examples
+///
+/// ```
+/// extern "C" fn cb(_timer: oxide_rtos::TimerHandle_t) {}
+/// let timer = oxide_rtos::xTimerCreate(c"t".as_ptr(), 10, 1, core::ptr::null_mut(), Some(cb));
+/// assert_eq!(oxide_rtos::xTimerGetReloadMode(timer), oxide_rtos::pdTRUE);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTimerGetReloadMode(timer: TimerHandle_t) -> BaseType_t {
+    timer_read(timer, pdFALSE, |t| if t.auto { pdTRUE } else { pdFALSE })
+}
+
+/// @relation(IRS-API-004)
+///
+/// The unsigned form of [`xTimerGetReloadMode`].
+///
+/// # Examples
+///
+/// ```
+/// extern "C" fn cb(_timer: oxide_rtos::TimerHandle_t) {}
+/// let timer = oxide_rtos::xTimerCreate(c"t".as_ptr(), 10, 0, core::ptr::null_mut(), Some(cb));
+/// assert_eq!(oxide_rtos::uxTimerGetReloadMode(timer), 0);
+/// ```
+#[no_mangle]
+pub extern "C" fn uxTimerGetReloadMode(timer: TimerHandle_t) -> UBaseType_t {
+    xTimerGetReloadMode(timer) as UBaseType_t
+}
+
+/// @relation(IRS-API-004)
+///
+/// Make the timer auto-reload when `auto_reload` is not `pdFALSE`, and one-shot otherwise.
+///
+/// # Examples
+///
+/// ```
+/// extern "C" fn cb(_timer: oxide_rtos::TimerHandle_t) {}
+/// let timer = oxide_rtos::xTimerCreate(c"t".as_ptr(), 10, 0, core::ptr::null_mut(), Some(cb));
+/// oxide_rtos::vTimerSetReloadMode(timer, oxide_rtos::pdTRUE);
+/// assert_eq!(oxide_rtos::xTimerGetReloadMode(timer), oxide_rtos::pdTRUE);
+/// ```
+#[no_mangle]
+pub extern "C" fn vTimerSetReloadMode(timer: TimerHandle_t, auto_reload: BaseType_t) {
+    timer_read(timer, (), |t| t.auto = auto_reload != pdFALSE);
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the caller storage of a timer created with [`xTimerCreateStatic`].
+/// A timer created on the heap returns `pdFALSE`.
+///
+/// # Examples
+///
+/// ```
+/// extern "C" fn cb(_timer: oxide_rtos::TimerHandle_t) {}
+/// let mut storage = oxide_rtos::StaticTimer_t { bytes: [0; 256] };
+/// let timer = oxide_rtos::xTimerCreateStatic(c"t".as_ptr(), 10, 0, core::ptr::null_mut(), Some(cb), &mut storage);
+/// let mut got = core::ptr::null_mut();
+/// assert_eq!(oxide_rtos::xTimerGetStaticBuffer(timer, &mut got), oxide_rtos::pdTRUE);
+/// assert_eq!(got, &mut storage as *mut _);
+/// ```
+#[no_mangle]
+pub extern "C" fn xTimerGetStaticBuffer(timer: TimerHandle_t, buffer: *mut *mut StaticTimer_t) -> BaseType_t {
+    let raw = timer_from_handle(timer);
+    timer_read(timer, pdFALSE, |t| {
+        if !t.static_alloc || buffer.is_null() {
+            return pdFALSE;
+        }
+        unsafe { *buffer = raw.cast() };
+        pdTRUE
+    })
+}
+
+/// @relation(IRS-API-004)
+///
+/// Return the timer service task. A call before the scheduler creates that task
+/// runs the assertion hook and returns null.
+///
+/// # Examples
+///
+/// ```
+/// oxide_rtos::set_asserts(false);
+/// assert!(oxide_rtos::xTimerGetTimerDaemonTaskHandle().is_null());
+/// ```
+#[no_mangle]
+pub extern "C" fn xTimerGetTimerDaemonTaskHandle() -> TaskHandle_t {
+    let task = super::run::with_kernel(|k| {
+        if k.timer_task.is_null() {
+            k.asserts_fire();
+        }
+        k.timer_task.cast()
+    });
+    super::run::flush_assert();
+    task
+}
