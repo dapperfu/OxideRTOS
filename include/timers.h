@@ -16,6 +16,7 @@
 #include "task.h"
 
 struct tmrTimerControl;
+/* @relation(LLR-API-005-07) */
 typedef struct tmrTimerControl *TimerHandle_t;
 typedef void (*TimerCallbackFunction_t)(TimerHandle_t xTimer);
 typedef void (*PendedFunction_t)(void *pvParameter1, uint32_t ulParameter2);
