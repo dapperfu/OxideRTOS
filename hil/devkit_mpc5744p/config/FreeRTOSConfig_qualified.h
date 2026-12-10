@@ -14,6 +14,7 @@
 #define configMAX_PRIORITIES 8
 #define configMINIMAL_STACK_SIZE 256
 #define configTOTAL_HEAP_SIZE (64 * 1024)
+/* @relation(SRS-ADP-003) */
 #define configUSE_PREEMPTION 1
 #define configUSE_TIME_SLICING 1
 #define configUSE_MUTEXES 1
