@@ -163,6 +163,7 @@ void vApplicationTickHook(void);
 void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName);
 void vApplicationGetIdleTaskMemory(StaticTask_t **ppxIdleTaskTCBBuffer, StackType_t **ppxIdleTaskStackBuffer, uint32_t *pulIdleTaskStackSize);
 
+/* @relation(SRS-NTF-002) xTaskNotify and xTaskNotifyIndexed apply the action through xTaskGenericNotify. */
 #define xTaskNotify(xTaskToNotify, ulValue, eAction) \
     xTaskGenericNotify((xTaskToNotify), (tskDEFAULT_INDEX_TO_NOTIFY), (ulValue), (eAction), NULL)
 #define xTaskNotifyIndexed(xTaskToNotify, uxIndexToNotify, ulValue, eAction) \
