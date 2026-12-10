@@ -15,6 +15,7 @@
 struct tskTaskControlBlock;
 /* @relation(LLR-API-005-04) */
 typedef struct tskTaskControlBlock *TaskHandle_t;
+/* @relation(LLR-API-005-11) */
 typedef void (*TaskFunction_t)(void *);
 
 typedef enum {
