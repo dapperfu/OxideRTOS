@@ -1,0 +1,12 @@
+[package]
+name = "oxidertos-hal"
+version = "0.0.1"
+edition = "2021"
+license = "MIT"
+description = "UNTRACED PROTOTYPE: register-level HAL for the NXP DEVKIT-MPC5744P"
+publish = false
+
+# Standalone: deliberately NOT part of the oxide_rtos package or its qualified build.
+[workspace]
+
+[dependencies]

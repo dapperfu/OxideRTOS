@@ -1,0 +1,15 @@
+//! UNTRACED PROTOTYPE HAL for the DEVKIT-MPC5744P. See README.md.
+#![no_std]
+
+pub mod reg;
+pub mod siul2;
+pub mod mc_me;
+pub mod pit;
+pub mod flexpwm;
+pub mod etimer;
+pub mod ctu;
+pub mod adc;
+pub mod dspi;
+pub mod linflexd;
+pub mod flexcan;
+pub mod board;

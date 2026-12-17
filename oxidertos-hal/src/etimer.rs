@@ -1,0 +1,63 @@
+//! eTimer: 6 x 16-bit channels per module.
+use crate::reg::Block;
+
+#[derive(Clone, Copy)]
+pub struct ETimer(Block);
+pub const ETIMER_0: ETimer = ETimer(Block(0xFFE1_8000));
+pub const ETIMER_1: ETimer = ETimer(Block(0xFFE1_C000));
+pub const ETIMER_2: ETimer = ETimer(Block(0xFFE2_0000));
+
+const CH: usize = 0x20;
+const COMP1: usize = 0x00;
+const COMP2: usize = 0x02;
+const CAPT1: usize = 0x04;
+const LOAD: usize = 0x08;
+const CNTR: usize = 0x0C;
+const CTRL1: usize = 0x0E;
+const CTRL2: usize = 0x10;
+const CTRL3: usize = 0x12;
+const STS: usize = 0x14;
+const INTDMA: usize = 0x16;
+const CCCTRL: usize = 0x1C;
+const ENBL: usize = 0x10C;
+
+/// Primary count source: 0x18 + n = IP bus clock / 2^n.
+pub fn ipbus_div(pow2: u8) -> u8 { 0x18 + (pow2 & 7) }
+
+impl ETimer {
+    fn o(n: u8) -> usize { CH * n as usize }
+
+    /// Free-running up-counter that reloads LOAD on COMP1 match (period timer).
+    pub fn periodic(self, ch: u8, pcs: u8, period: u16) {
+        let b = self.0;
+        let o = Self::o(ch);
+        b.m16(ENBL, 1 << ch, 0);
+        b.w16(o + LOAD, 0);
+        b.w16(o + CNTR, 0);
+        b.w16(o + COMP1, period.saturating_sub(1));
+        b.w16(o + CTRL1, (1 << 13) | ((pcs as u16 & 0x1F) << 8) | (1 << 5)); // count rising, LENGTH
+        b.w16(o + CTRL2, 0);
+        b.w16(o + CTRL3, 0);
+        b.w16(o + STS, 0xFFFF);
+        b.m16(ENBL, 0, 1 << ch);
+    }
+
+    /// Input capture on rising edges of the channel's input pin into CAPT1.
+    pub fn capture(self, ch: u8, pcs: u8) {
+        let b = self.0;
+        let o = Self::o(ch);
+        b.m16(ENBL, 1 << ch, 0);
+        b.w16(o + CTRL1, (1 << 13) | ((pcs as u16 & 0x1F) << 8) | (ch as u16 & 7));
+        b.w16(o + CCCTRL, (1 << 6) | 1); // CPT1MODE rising, ARM
+        b.w16(o + STS, 0xFFFF);
+        b.m16(ENBL, 0, 1 << ch);
+    }
+
+    pub fn count(self, ch: u8) -> u16 { self.0.r16(Self::o(ch) + CNTR) }
+    pub fn captured(self, ch: u8) -> u16 { self.0.r16(Self::o(ch) + CAPT1) }
+    pub fn status(self, ch: u8) -> u16 { self.0.r16(Self::o(ch) + STS) }
+    pub fn clear_status(self, ch: u8, bits: u16) { self.0.w16(Self::o(ch) + STS, bits) }
+    pub fn compare2(self, ch: u8, v: u16) { self.0.w16(Self::o(ch) + COMP2, v) }
+    pub fn irq_enable(self, ch: u8, bits: u16) { self.0.w16(Self::o(ch) + INTDMA, bits) }
+    pub fn stop(self, ch: u8) { self.0.m16(ENBL, 1 << ch, 0) }
+}
