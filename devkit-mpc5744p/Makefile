@@ -1,4 +1,4 @@
-# Pure-Rust image for the DEVKIT-MPC5744P.
+# OxideRTOS demo image for the DEVKIT-MPC5744P.
 # rustc has no VLE backend, so: rustc -> LLVM bitcode (fat LTO) -> e200 llc (+vle) -> lld.
 # Development tools only; not part of `make qualified` in the parent repo.
 E200_BIN ?= /opt/e200-toolchain/bin
@@ -11,7 +11,12 @@ FEATS    := +vle,+efpu2,-altivec
 .PHONY: all flash
 all: $(HEX)
 
-$(HEX): src/main.rs link.ld Cargo.toml $(wildcard ../oxidertos-hal/src/*.rs)
+BOOT_S   := ../examples/devkit_mpc5744p_boot.s
+PORT_S   := ../src/port_e200.s
+LINK_LD  := ../targets/devkit-mpc5744p.ld
+CLANG    := $(E200_BIN)/powerpc-unknown-eabi-clang --target=powerpc-unknown-eabi -mcpu=e200z4251n3 -mvle
+
+$(HEX): src/main.rs Cargo.toml $(BOOT_S) $(PORT_S) $(LINK_LD) $(wildcard ../oxidertos-hal/src/*.rs) $(wildcard ../src/*.rs)
 	cargo +nightly rustc --release --target target.json \
 		-Z build-std=core -Z build-std-features=compiler-builtins-mem -Z json-target-spec \
 		-- --emit=llvm-bc -C linker=$(E200_BIN)/powerpc-unknown-eabi-ld.lld -C link-arg=--unresolved-symbols=ignore-all
@@ -23,7 +28,9 @@ $(HEX): src/main.rs link.ld Cargo.toml $(wildcard ../oxidertos-hal/src/*.rs)
 	    $(OUT)/fw.ll > $(OUT)/fw-vle.ll
 	$(E200_BIN)/powerpc-unknown-eabi-llc -O2 -mtriple=powerpc-unknown-unknown-eabi -mcpu=e200z4251n3 \
 		-mattr=$(FEATS) -filetype=obj $(OUT)/fw-vle.ll -o $(OUT)/fw.o
-	$(E200_BIN)/powerpc-unknown-eabi-ld.lld --gc-sections -T link.ld $(OUT)/fw.o -o $(ELF)
+	$(CLANG) -c $(BOOT_S) -o $(OUT)/boot.o
+	$(CLANG) -c $(PORT_S) -o $(OUT)/port.o
+	$(E200_BIN)/powerpc-unknown-eabi-ld.lld --gc-sections -T $(LINK_LD) $(OUT)/boot.o $(OUT)/port.o $(OUT)/fw.o -o $(ELF)
 	$(E200_BIN)/powerpc-unknown-eabi-llvm-objcopy -O ihex $(ELF) $(HEX)
 	grep -qE '^:[0-9A-F]{2}000000015A0000' $(HEX)
 	$(E200_BIN)/powerpc-unknown-eabi-llvm-size $(ELF)

@@ -3,7 +3,7 @@ name = "devkit-mpc5744p"
 version = "0.0.1"
 edition = "2021"
 license = "MIT"
-description = "UNTRACED DEMO: RGB LED blink + ADC-dimmed green LED for the NXP DEVKIT-MPC5744P"
+description = "UNTRACED DEMO: OxideRTOS RGB LED blink + ADC-dimmed green LED for the NXP DEVKIT-MPC5744P"
 publish = false
 
 # Standalone: not part of the oxide_rtos package or its qualified build.
@@ -11,6 +11,7 @@ publish = false
 
 [dependencies]
 oxidertos-hal = { path = "../oxidertos-hal" }
+oxide_rtos = { path = "..", default-features = false, features = ["qualified"] }
 
 [profile.release]
 panic = "abort"

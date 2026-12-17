@@ -6,8 +6,13 @@ version = 4
 name = "devkit-mpc5744p"
 version = "0.0.1"
 dependencies = [
+ "oxide_rtos",
  "oxidertos-hal",
 ]
+
+[[package]]
+name = "oxide_rtos"
+version = "0.1.0"
 
 [[package]]
 name = "oxidertos-hal"
