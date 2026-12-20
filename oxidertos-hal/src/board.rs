@@ -1,6 +1,6 @@
 //! DEVKIT-MPC5744P pin assignments and bring-up helpers.
 //! Pin numbers and ALT/IMCR values from memory of the board schematic: verify.
-use crate::{flexcan, linflexd, mc_me, siul2::{self, Pin}};
+use crate::{clock, flexcan, intc, linflexd, mc_me, swt, siul2::{self, Pin}};
 
 const fn pin(port: u8, bit: u8) -> u16 { port as u16 * 16 + bit as u16 }
 const PB: u8 = 1;
@@ -54,3 +54,20 @@ pub fn uart0(clk_hz: u32, baud: u32) -> linflexd::Uart {
     u.init(clk_hz, baud);
     u
 }
+
+/// Purpose: Bring the DEVKIT from reset to a usable state in one call.
+/// Rationale: Order matters: the watchdog goes first so slow setup can't trip it, peripheral gates before the clock switch so one mode transition applies both.
+/// Assumptions: Called once, from the reset path, before any task or interrupt runs. SWT is not hard-locked.
+/// Constraints: Leaves the watchdog off and FCCU untouched; enable them afterwards if the application needs them.
+/// Reference: plans/20261219_222301_devkit-mpc5744p-hal-remaining-blocks.md
+pub fn init() -> clock::Clocks {
+    let _ = swt::disable();
+    enable_peripheral_clocks();
+    let clocks = clock::init(clock::Pll0::MHZ200_FROM_40, XOSC_HZ);
+    intc::init();
+    leds();
+    clocks
+}
+
+/// On-board crystal.
+pub const XOSC_HZ: u32 = 40_000_000;
