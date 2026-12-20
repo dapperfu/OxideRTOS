@@ -9,6 +9,7 @@ pub mod rgm;
 pub mod intc;
 pub mod stm;
 pub mod swt;
+pub mod edma;
 pub mod pit;
 pub mod flexpwm;
 pub mod etimer;
