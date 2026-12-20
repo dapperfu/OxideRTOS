@@ -21,6 +21,7 @@ clock tree past the 16 MHz IRCOSC reset default.
 - [x] `fccu`: fault collection, read and clear non-critical faults
 - [x] `board::init` bringing clocks, watchdog and peripheral gates up in one call
 - [x] README module table updated
+- [x] Move the `devkit-mpc5744p` demo onto `board::init`, `intc` and `stm` (question 11, answered: yes)
 
 ## Out of scope in this pass (stated, not hidden)
 

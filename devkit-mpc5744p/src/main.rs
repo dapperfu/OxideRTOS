@@ -6,6 +6,7 @@
 //! - Green task: every tick, reads the 12-bit ADC and drives the LED with a
 //!   first-order sigma-delta modulator, so average on-time = ADC / 4096.
 //!
+//! Clock, interrupt and timer setup come from `oxidertos_hal` (`board::init`, `intc`, `stm`).
 //! Reset entry, vector table and context switch are the repo's existing
 //! `examples/devkit_mpc5744p_boot.s` and `src/port_e200.s`.
 //!
@@ -21,7 +22,7 @@ use oxide_rtos::{
     configTICK_RATE_HZ, vTaskStartScheduler, xPortSysTickHandler, xTaskCreateStatic, xTaskDelayUntil,
     xTaskGetTickCount, StackType_t, StaticTask_t, TaskHandle_t, TickType_t,
 };
-use oxidertos_hal::{adc, board, mc_me, reg::Block, siul2::Pin};
+use oxidertos_hal::{adc, board, intc, siul2::Pin, stm};
 
 /// Potentiometer input. CHECK against the DEVKIT schematic for your board revision.
 const POT_ADC: adc::Adc = adc::ADC_1;
@@ -30,17 +31,9 @@ const ADC_FULL: u32 = 4096;
 
 const STACK_WORDS: usize = 512;
 
-const INTC: Block = Block(0xFC04_0000);
-const INTC_PSR36: usize = 0xA8;
-const STM: Block = Block(0xFC06_8000);
-const STM_CR: usize = 0x00;
-const STM_CNT: usize = 0x04;
-const STM_CCR0: usize = 0x10;
-const STM_CIR0: usize = 0x14;
-const STM_CMP0: usize = 0x18;
-/// PBRIDGE clock at reset: 16 MHz IRCOSC / 2.
-const STM_HZ: u32 = 8_000_000;
-const TICK_COUNTS: u32 = STM_HZ / configTICK_RATE_HZ;
+const TICK_CH: u8 = 0;
+/// STM counts per kernel tick. Set in `_start` from the PBRIDGE clock `board::init` reports.
+static TICK_COUNTS: AtomicU32 = AtomicU32::new(0);
 
 /// Ticks between toggles for a blink at `hz`.
 const fn half_period(hz: u32) -> TickType_t {
@@ -80,13 +73,10 @@ fn start_tick() {
     if ARMED.swap(1, Ordering::Relaxed) != 0 {
         return;
     }
-    STM.w32(STM_CR, 0);
-    STM.w32(STM_CNT, 0);
-    STM.w32(STM_CCR0, 0);
-    STM.w32(STM_CIR0, 1);
-    STM.w32(STM_CMP0, TICK_COUNTS);
-    STM.w32(STM_CCR0, 1);
-    STM.w32(STM_CR, 3);
+    stm::stop();
+    stm::set_count(0);
+    stm::set_compare(TICK_CH, TICK_COUNTS.load(Ordering::Relaxed));
+    stm::start(0, true);
 }
 
 extern "C" fn blink(arg: *mut c_void) {
@@ -145,21 +135,18 @@ fn give(task: &Store, tcb: *mut *mut StaticTask_t, stack: *mut *mut StackType_t,
     }
 }
 
-fn arm_stm() {
-    let now = STM.r32(STM_CNT);
-    let scheduled = STM.r32(STM_CMP0).wrapping_add(TICK_COUNTS);
-    let next = if now.wrapping_sub(scheduled) < 0x8000_0000 { now.wrapping_add(TICK_COUNTS) } else { scheduled };
-    STM.w32(STM_CMP0, next);
-    STM.w32(STM_CIR0, 1);
+/// STM channel 0 handler: schedule the next tick.
+fn stm_tick() {
+    stm::rearm_periodic(TICK_CH, TICK_COUNTS.load(Ordering::Relaxed));
 }
 
-/// OxideRTOS tick, called from `oxide_external_isr` in the boot file.
+/// Every external interrupt, called from `oxide_external_isr` in the boot file.
+/// The kernel tick runs after `dispatch` has written EOIR, as before the move to the HAL.
 #[no_mangle]
 extern "C" fn oxide_on_tick() {
-    let _vector = INTC.r32(0x20); // IACKR
-    arm_stm();
-    INTC.w32(0x30, 0); // EOIR
-    xPortSysTickHandler();
+    if intc::dispatch() == intc::src::STM_0_CH0 {
+        xPortSysTickHandler();
+    }
 }
 
 #[no_mangle]
@@ -184,21 +171,14 @@ extern "C" fn vApplicationGetTimerTaskMemory(t: *mut *mut StaticTask_t, s: *mut 
 /// Called by `_oxide_boot` after stack, watchdog, .bss/.data and IVPR setup.
 #[no_mangle]
 extern "C" fn _start() -> ! {
-    for led in [board::LED_RED, board::LED_GREEN, board::LED_BLUE] {
-        led.into_output().set_high(); // active low: off
-    }
+    // Watchdog off, all peripheral clocks on, 200 MHz PLL, INTC, LEDs off.
+    let clocks = board::init();
+    TICK_COUNTS.store(clocks.pbridge_hz / configTICK_RATE_HZ, Ordering::Relaxed);
 
-    mc_me::enable_run_pc0_all();
-    mc_me::gate_on(mc_me::pctl::ADC_0);
-    mc_me::gate_on(mc_me::pctl::ADC_1);
-    mc_me::apply();
     POT_ADC.init(false);
     POT_ADC.start_scan(1 << POT_CHANNEL);
 
-    // INTC software vector mode; STM ch0 (vector 36) at priority 1; CPR 0.
-    INTC.w32(0x00, 0);
-    INTC.w16(INTC_PSR36, 0x8001);
-    INTC.w32(0x10, 0);
+    intc::register(intc::src::STM_0_CH0, 1, stm_tick);
 
     spawn(&RED_TASK, c"red".as_ptr(), blink, &RED as *const Blink as *mut c_void, 1);
     spawn(&BLUE_TASK, c"blue".as_ptr(), blink, &BLUE as *const Blink as *mut c_void, 1);
