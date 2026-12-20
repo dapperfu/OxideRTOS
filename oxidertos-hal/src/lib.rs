@@ -7,6 +7,7 @@ pub mod mc_me;
 pub mod clock;
 pub mod rgm;
 pub mod intc;
+pub mod stm;
 pub mod pit;
 pub mod flexpwm;
 pub mod etimer;
