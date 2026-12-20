@@ -20,7 +20,7 @@ clock tree past the 16 MHz IRCOSC reset default.
 - [x] `crc`: CRC unit, CRC-32 / CCITT / CRC-8 contexts
 - [x] `fccu`: fault collection, read and clear non-critical faults
 - [x] `board::init` bringing clocks, watchdog and peripheral gates up in one call
-- [ ] README module table updated
+- [x] README module table updated
 
 ## Out of scope in this pass (stated, not hidden)
 
