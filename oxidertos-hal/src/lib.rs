@@ -6,6 +6,7 @@ pub mod siul2;
 pub mod mc_me;
 pub mod clock;
 pub mod rgm;
+pub mod intc;
 pub mod pit;
 pub mod flexpwm;
 pub mod etimer;

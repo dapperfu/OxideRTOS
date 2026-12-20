@@ -13,7 +13,7 @@ clock tree past the 16 MHz IRCOSC reset default.
 - [x] Save this plan to `plans/`
 - [x] `clock`: MC_ME mode config, PLLDIG PLL0 to 200 MHz from the 40 MHz XOSC, MC_CGM dividers
 - [x] `rgm`: read and clear reset causes (MC_RGM)
-- [ ] `intc`: software vector mode, priorities, handler table, core external-interrupt enable
+- [x] `intc`: software vector mode, priorities, handler table, core external-interrupt enable
 - [ ] `stm`: system timer module, free-running counter and 4 compare channels
 - [ ] `swt`: software watchdog, unlock, disable, configure, service
 - [ ] `edma`: eDMA channel TCD setup and DMAMUX routing
