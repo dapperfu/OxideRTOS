@@ -18,7 +18,7 @@ clock tree past the 16 MHz IRCOSC reset default.
 - [x] `swt`: software watchdog, unlock, disable, configure, service
 - [x] `edma`: eDMA channel TCD setup and DMAMUX routing
 - [x] `crc`: CRC unit, CRC-32 / CCITT / CRC-8 contexts
-- [ ] `fccu`: fault collection, read and clear non-critical faults
+- [x] `fccu`: fault collection, read and clear non-critical faults
 - [ ] `board::init` bringing clocks, watchdog and peripheral gates up in one call
 - [ ] README module table updated
 
