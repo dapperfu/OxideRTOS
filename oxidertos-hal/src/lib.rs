@@ -10,6 +10,7 @@ pub mod intc;
 pub mod stm;
 pub mod swt;
 pub mod edma;
+pub mod crc;
 pub mod pit;
 pub mod flexpwm;
 pub mod etimer;
