@@ -1,0 +1,88 @@
+{
+ "example": "applications/Buttons_Pot_CAN_MPC5744P",
+ "c_elf": "Buttons_Pot_CAN_MPC5744P.elf",
+ "rust_elf": "buttons_pot_can.elf",
+ "c_source": {
+  "how": "committed",
+  "commit": "ccfb91f 2026-12-23"
+ },
+ "nxp_commit": "327df17",
+ "oxidertos_commit": "b58fa89",
+ "port_uncommitted": false,
+ "qemu": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200",
+ "qemu_version": "QEMU emulator version 11.2.50",
+ "qemu_commit": "563a5170b5",
+ "stimulus": [
+  {
+   "t_ms": 0,
+   "drive": "part:RV1",
+   "value": 0
+  },
+  {
+   "t_ms": 1000,
+   "drive": "part:SW1",
+   "value": 1
+  },
+  {
+   "t_ms": 1200,
+   "drive": "part:SW1",
+   "value": 0
+  },
+  {
+   "t_ms": 1400,
+   "drive": "part:SW2",
+   "value": 1
+  },
+  {
+   "t_ms": 1600,
+   "drive": "part:SW2",
+   "value": 0
+  },
+  {
+   "t_ms": 1800,
+   "drive": "part:RV1",
+   "value": 4095
+  },
+  {
+   "t_ms": 2000,
+   "can": [
+    291,
+    "0102030405060708"
+   ]
+  },
+  {
+   "t_ms": 2200,
+   "drive": "part:RV1",
+   "value": 2048
+  }
+ ],
+ "ms": 3000,
+ "tol_ms": 1.0,
+ "qemu_test": {
+  "c": [
+   "PASS: CAN 0x120 arrives with 4 bytes",
+   "PASS: CAN 0x120 is potentiometer 0, duty 0 for ADC input 0",
+   "PASS: CAN 0x120 follows the ADC input (0x0BB8, duty 187)",
+   "PASS: XCP CONNECT",
+   "PASS: XCP SHORT_UPLOAD potentiometer == 3000",
+   "PASS: XCP SHORT_UPLOAD led_green_duty == 187",
+   "PASS: XCP SHORT_UPLOAD button1 == 0",
+   "PASS: CAN 0x120 still follows the ADC input after XCP (0x0FFF, duty 255)",
+   "PASS: XCP SHORT_UPLOAD potentiometer == 4095"
+  ],
+  "rust": [
+   "PASS: CAN 0x120 arrives with 4 bytes",
+   "PASS: CAN 0x120 is potentiometer 0, duty 0 for ADC input 0",
+   "PASS: CAN 0x120 follows the ADC input (0x0BB8, duty 187)",
+   "PASS: XCP CONNECT",
+   "PASS: XCP SHORT_UPLOAD potentiometer == 3000",
+   "PASS: XCP SHORT_UPLOAD led_green_duty == 187",
+   "PASS: XCP SHORT_UPLOAD button1 == 0",
+   "PASS: CAN 0x120 still follows the ADC input after XCP (0x0FFF, duty 255)",
+   "PASS: XCP SHORT_UPLOAD potentiometer == 4095"
+  ]
+ },
+ "diffs": [],
+ "verdict": "EQUIVALENT",
+ "date": "2026-12-23 16:35 UTC"
+}
