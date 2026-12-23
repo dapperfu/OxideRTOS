@@ -21,3 +21,43 @@ Reset/vector entry and the context switch are the repo's existing
 
 Assumptions to check on hardware: STM at 8 MHz (IRCOSC/2 after reset), LEDs on
 PC11/PC12/PC13 active low, potentiometer on `ADC_1` channel 6 (`POT_ADC`/`POT_CHANNEL`).
+
+## led_stress: toggle rate and determinism in QEMU
+
+`src/bin/led_stress.rs` gives each D7 LED one layer of timing to stress:
+
+| LED | Source | Nominal |
+|-----|--------|---------|
+| Red | Highest-priority task, `xTaskDelayUntil(.., 1)` | toggle every 1 ms tick (500 Hz) |
+| Green | STM channel 1 interrupt, INTC priority 2 (tick is 1), no kernel call | toggle every 10 us (50 kHz) |
+| Blue | Lowest-priority task, 200 back-to-back toggles | a burst every 10 ms |
+
+`tools/led_stress_sil.py` starts the QEMU fork's `qemu-system-e200` with the
+SIL harness, collects every LED edge with its virtual time (1 ns resolution)
+and prints the statistics. `--max-jitter-ns red=10000` and the like make it
+fail on a limit.
+
+```text
+make BIN=led_stress
+python3 tools/led_stress_sil.py            # 1 s of virtual time, about 1 min of host time
+```
+
+Result, 1 s of virtual time, `-icount shift=2` (4 ns per instruction):
+
+| Measurement | n | min | mean | max | sd | worst deviation |
+|-------------|---|-----|------|-----|----|-----------------|
+| Red half-period (ns) | 999 | 993384 | 1000000.9 | 1007060 | 2738 | 7060 |
+| Green half-period (ns) | 99999 | 8684 | 10000.0 | 10780 | 426 | 1316 |
+| Blue burst start (ns) | 99 | 9999244 | 10000003.6 | 10000676 | 403 | 756 |
+| Blue in-burst edge (ns) | 19900 | 28 | 30.2 | 460 | 31 | |
+
+- Means are exact: no drift in the tick (STM compare re-armed from the last
+  compare) or the 10 us interrupt.
+- Blue's fastest edge is 28 ns, 7 instructions: a 16.6 MHz square wave from a
+  read-modify-write of GPDO. Longer gaps in a burst are the green interrupt.
+- Red's worst case is about 7 us, green's about 1.3 us; both include the time
+  the kernel keeps MSR[EE] clear and the time each interrupt spends behind the other.
+
+These are QEMU numbers: instructions take a fixed 4 ns, and there are no
+caches, flash wait states or bus contention. They show the software's timing
+structure, not the chip's.
