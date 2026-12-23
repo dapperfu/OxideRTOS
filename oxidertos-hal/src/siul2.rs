@@ -10,6 +10,7 @@ const GPDI: usize = 0x1500;
 pub const OBE: u32 = 1 << 25;
 pub const ODE: u32 = 1 << 24;
 pub const SMC: u32 = 1 << 23;
+pub const APC: u32 = 1 << 22;
 pub const IBE: u32 = 1 << 19;
 /// Purpose: Pull select and pull enable of MSCR.
 /// Rationale: NXP's header puts PUS above PUE; they were swapped here, harmless only while both are set together.
@@ -27,6 +28,12 @@ pub fn output(pin: u16, alt: u8) { mscr(pin, SRC_FULL | OBE | SMC | (alt as u32 
 pub fn input(pin: u16, pull_up: bool) {
     mscr(pin, SMC | IBE | if pull_up { PUE | PUS } else { 0 })
 }
+
+/// Purpose: Connect a pad to its ADC input (analog pad control), digital buffers off.
+/// Rationale: The NXP ADC examples set only MSCR.APC on the potentiometer pad.
+/// Reference: MPC5744P.h (NXP DEVKIT-MPC5744P examples), SIUL2_MSCR_tag: APC bit 22
+/// Reference: plans/20261223_024108_vendor-examples-rust-ports.md
+pub fn analog(pin: u16) { mscr(pin, APC) }
 
 pub fn set(pin: u16, high: bool) { SIUL2.w8(GPDO + pin as usize, high as u8) }
 pub fn get(pin: u16) -> bool { SIUL2.r8(GPDI + pin as usize) & 1 != 0 }
