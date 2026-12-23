@@ -5,6 +5,8 @@
 //! - Blue task:  toggles every 250 ticks -> 2 Hz, waits with `xTaskDelayUntil`
 //! - Green task: every tick, reads the 12-bit ADC and drives the LED with a
 //!   first-order sigma-delta modulator, so average on-time = ADC / 4096.
+//! - Heartbeat task: every 100 ticks, a 1-byte CAN frame on ID 0x4B3 (CAN0, 500 kbit/s)
+//!   carrying a u8 that increments each period and wraps 255 -> 0.
 //!
 //! Clock, interrupt and timer setup come from `oxidertos_hal` (`board::init`, `intc`, `stm`).
 //! Reset entry, vector table and context switch are the repo's existing
@@ -22,7 +24,7 @@ use oxide_rtos::{
     configTICK_RATE_HZ, vTaskStartScheduler, xPortSysTickHandler, xTaskCreateStatic, xTaskDelayUntil,
     xTaskGetTickCount, StackType_t, StaticTask_t, TaskHandle_t, TickType_t,
 };
-use oxidertos_hal::{adc, board, intc, siul2::Pin, stm};
+use oxidertos_hal::{adc, board, flexcan, intc, siul2::Pin, stm};
 
 /// Potentiometer input. CHECK against the DEVKIT schematic for your board revision.
 const POT_ADC: adc::Adc = adc::ADC_1;
@@ -30,6 +32,12 @@ const POT_CHANNEL: u8 = 6;
 const ADC_FULL: u32 = 4096;
 
 const STACK_WORDS: usize = 512;
+
+/// Heartbeat: CAN0 standard ID, message buffer and period.
+const HEARTBEAT_ID: flexcan::Id = flexcan::Id::Standard(0x4B3);
+const HEARTBEAT_MB: u8 = 8;
+const HEARTBEAT_TICKS: TickType_t = configTICK_RATE_HZ / 10;
+const _: () = assert!(HEARTBEAT_TICKS * 10 == configTICK_RATE_HZ, "100 ms must be a whole number of ticks");
 
 const TICK_CH: u8 = 0;
 /// STM counts per kernel tick. Set in `_start` from the PBRIDGE clock `board::init` reports.
@@ -64,6 +72,7 @@ const fn store() -> Store {
 static RED_TASK: Store = store();
 static BLUE_TASK: Store = store();
 static GREEN_TASK: Store = store();
+static HEARTBEAT_TASK: Store = store();
 static IDLE_TASK: Store = store();
 static TIMER_TASK: Store = store();
 
@@ -107,6 +116,22 @@ extern "C" fn green(_: *mut c_void) {
             led.set_high();
         }
         xTaskDelayUntil(&mut last, 1);
+    }
+}
+
+/// Purpose: Send a 100 ms heartbeat on CAN0, ID 0x4B3, one byte that increments and wraps.
+/// Rationale: A busy mailbox (no ACK yet) skips that send; the counter still advances so it tracks time.
+/// Assumptions: CAN0 is set up in `_start` before the scheduler runs.
+/// Reference: plans/20261223_011952_can-heartbeat-4b3.md
+extern "C" fn heartbeat(_: *mut c_void) {
+    start_tick();
+    let can = flexcan::FLEXCAN_0;
+    let mut count: u8 = 0;
+    let mut last = xTaskGetTickCount();
+    loop {
+        let _ = can.transmit(HEARTBEAT_MB, &flexcan::Frame::new(HEARTBEAT_ID, &[count]));
+        count = count.wrapping_add(1);
+        xTaskDelayUntil(&mut last, HEARTBEAT_TICKS);
     }
 }
 
@@ -178,11 +203,15 @@ extern "C" fn _start() -> ! {
     POT_ADC.init(false);
     POT_ADC.start_scan(1 << POT_CHANNEL);
 
+    let can = board::can0(flexcan::Timing::K500_40MHZ);
+    can.configure_tx(HEARTBEAT_MB);
+
     intc::register(intc::src::STM_0_CH0, 1, stm_tick);
 
     spawn(&RED_TASK, c"red".as_ptr(), blink, &RED as *const Blink as *mut c_void, 1);
     spawn(&BLUE_TASK, c"blue".as_ptr(), blink, &BLUE as *const Blink as *mut c_void, 1);
     spawn(&GREEN_TASK, c"green".as_ptr(), green, core::ptr::null_mut(), 2);
+    spawn(&HEARTBEAT_TASK, c"heartbeat".as_ptr(), heartbeat, core::ptr::null_mut(), 1);
     vTaskStartScheduler();
     loop {}
 }
