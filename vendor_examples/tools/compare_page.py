@@ -186,6 +186,8 @@ def main():
             vr = lr.split(":", 1)[0]
             test_rows.append([esc(txt.strip()), esc(vc), esc(vr), "same" if lc == lr else "<b>DIFF</b>"])
 
+    port_note = (", with the port's files as they were before their own commit"
+                 if meta.get("port_uncommitted", True) else "")
     verdict_cls = "eq" if eq else "diff"
     parts = [f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -211,7 +213,7 @@ software-in-the-loop harness. Every plot below is drawn from the recorded QEMU c
 <ul>
 <li>The C image is the gold standard: {esc(meta['c_elf'])}, {esc(meta.get('c_source', {}).get('how', 'from the NXP repository'))}
 at NXP repository commit {esc(meta.get('c_source', {}).get('commit', meta['nxp_commit']))}.
-The Rust image is {esc(meta['rust_elf'])} from OxideRTOS at {esc(meta['oxidertos_commit'])}.</li>
+The Rust image is {esc(meta['rust_elf'])} from OxideRTOS at {esc(meta['oxidertos_commit'])}{port_note}.</li>
 <li>Both ran the same stimulus on the same emulator ({esc(meta['qemu_version'])}, git {esc(meta['qemu_commit'])}),
 deterministic instruction counting, strict lockstep.</li>
 <li>Signals: {len(sigs)} pins and LEDs; {sum(1 for x in sig_rows if 'differ' not in str(x[5]))} change the same number of times
