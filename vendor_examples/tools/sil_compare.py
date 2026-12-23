@@ -93,6 +93,16 @@ def compare_surveys(c, r, tol_ms):
         fc = [[f["t_ms"], (f["dir"], f["id"], f["data"])] for f in c["can"].get(part, [])]
         fr = [[f["t_ms"], (f["dir"], f["id"], f["data"])] for f in r["can"].get(part, [])]
         compare_events(f"CAN {part}", fc, fr, tol_ms, diffs)
+    # Purpose: With full traces (--record), every CAN frame and every pin change, in order.
+    # Rationale: The summary keeps only the first and last few frames and per-identifier counts, which
+    #   missed two frames sent in swapped order in the middle of a run.
+    # Reference: plans/20261223_101327_vendor-basics-ports-and-comparison-pages.md
+    if "trace" in c and "trace" in r:
+        fc = [[f["t_ms"], (f["dir"], f["id"], f["data"])] for f in c["trace"].get("can", [])]
+        fr = [[f["t_ms"], (f["dir"], f["id"], f["data"])] for f in r["trace"].get("can", [])]
+        compare_events("CAN frame sequence", fc, fr, tol_ms, diffs)
+        for sig in sorted(set(c["trace"].get("edges", {})) & set(r["trace"].get("edges", {}))):
+            compare_events(f"{sig} changes", c["trace"]["edges"][sig], r["trace"]["edges"][sig], tol_ms, diffs)
     for key in ("serial0_linflexd0", "serial1_linflexd1"):
         if c[key] != r[key]:
             diffs.append(f"{key}: {c[key]} vs {r[key]}")
@@ -151,7 +161,29 @@ def built_elf(c_dir, name):
     return os.path.join(c_dir, name + ".elf")
 
 
+def recheck(record, tol_ms):
+    """Compare the two saved surveys of a --record directory again and rewrite its verdict."""
+    def load(path):
+        with open(path) as f:
+            return json.load(f)
+    c, r = (load(os.path.join(record, n)) for n in ("c.json", "r.json"))
+    path = os.path.join(record, "meta.json")
+    meta = load(path)
+    diffs = compare_surveys(c, r, tol_ms)
+    qt = meta.get("qemu_test") or {}
+    failed = bool(diffs) or qt.get("c") != qt.get("rust")
+    meta.update(diffs=diffs, verdict="DIFFERENT" if failed else "EQUIVALENT")
+    with open(path, "w") as f:
+        json.dump(meta, f, indent=1)
+    for d in diffs:
+        print(f"  DIFF {d}")
+    print(meta["verdict"])
+    return 1 if failed else 0
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--recheck":
+        return recheck(sys.argv[2], 1.0)
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("example", help="vendor_examples/<group>/<name>")
     ap.add_argument("--ms", type=int, default=3000, help="virtual time of each survey")
