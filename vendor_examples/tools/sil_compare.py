@@ -49,13 +49,18 @@ def qemu_test(c_dir, elf):
     return [l for l in r.stdout.splitlines() if l.startswith(("PASS:", "FAIL:"))]
 
 
+# Wall-clock limit of one survey. HeartBeatCAN's C image idles in a tickless wait that QEMU's virtual
+# clock crosses slowly, so it needs far longer than the others (--survey-timeout).
+SURVEY_TIMEOUT_S = 1800
+
+
 def survey(elf, stimulus, ms, out, full=False):
     cmd = [sys.executable, os.path.join(NXP, "tests", "sil_survey.py"), "--qemu", QEMU,
            "--qemu-src", QEMU_SRC, "--nm", NM, "--elf", elf, "--ms", str(ms), "--can-if", "vcan0",
            "--out", out] + (["--full"] if full else [])
     if stimulus:
         cmd += ["--stimulus", stimulus]
-    r = in_ns(cmd, timeout=1800)
+    r = in_ns(cmd, timeout=SURVEY_TIMEOUT_S)
     if not os.path.exists(out):
         raise RuntimeError(f"sil_survey failed on {elf}:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
     with open(out) as f:
@@ -190,7 +195,10 @@ def main():
     ap.add_argument("--tol-ms", type=float, default=1.0, help="allowed time difference of an event")
     ap.add_argument("--c-elf", help="C ELF to run instead of the one committed in the NXP repository")
     ap.add_argument("--record", help="directory to keep both full survey records, verdicts and the result in")
+    ap.add_argument("--survey-timeout", type=int, default=1800, help="wall-clock seconds allowed per survey")
     a = ap.parse_args()
+    global SURVEY_TIMEOUT_S
+    SURVEY_TIMEOUT_S = a.survey_timeout
 
     port = os.path.abspath(a.example)
     group, name = port.split(os.sep)[-2:]
