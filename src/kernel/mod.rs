@@ -467,6 +467,8 @@ impl Kernel {
         }
     }
 
+    /// Full reset, for `oxide_test_reset` only (host verification).
+    #[cfg(feature = "test-hooks")]
     fn reset(&mut self) {
         *self = Self::initial();
         self.start();
