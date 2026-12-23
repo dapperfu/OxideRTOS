@@ -150,3 +150,16 @@ STATUS: Draft
 RELATIONS:
 - TYPE: Parent
   VALUE: SSS-HRT-001
+
+[REQUIREMENT]
+UID: SRS-TIME-011
+TITLE: Same-tick wake order
+STATEMENT: When the delays of more than one task expire on the same tick, the OxideRTOS CSCI shall make those tasks ready in the order in which they entered the Blocked state, matching the FreeRTOS Kernel V11.3.3 delayed-list reference.
+RATIONALE: The reference keeps the delayed list sorted by wake time and places an equal wake time after the existing ones, so equal-priority tasks that wake together run first-blocked first. Applications ported from the reference depend on that order, for example in the sequence of frames they send.
+QUALIFICATION_METHOD: Test
+CRITICALITY: Medium
+APPLICABLE_STATES: TaskContext, InterruptContext
+STATUS: Draft
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS-BEH-001

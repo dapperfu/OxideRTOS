@@ -39,6 +39,6 @@ tasks waking at 2000 ms) in the opposite order to their C originals.
 ## TODOs
 
 - [x] Save this plan
-- [ ] Add SRS-TIME-011
+- [x] Add SRS-TIME-011
 - [ ] FIFO leaf lists with a host test
 - [ ] Re-run the Heartbeat and Heartbeats-cursor comparisons and pages
