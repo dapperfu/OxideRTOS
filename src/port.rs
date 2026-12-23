@@ -42,6 +42,15 @@ mod abi {
         fn oxide_context_switch(old_sp: *mut u64, new_sp: *mut u64);
     }
 
+    /// Purpose: Interrupt mask for kernel access; the host has no interrupts to mask.
+    /// Reference: plans/20261223_003059_e200-kernel-interrupt-masking.md
+    pub fn irq_save() -> u32 {
+        0
+    }
+
+    /// Undo [`irq_save`]; nothing to restore on the host.
+    pub fn irq_restore(_saved: u32) {}
+
     /// Switch from the stack described by `old_sp` to the stack described by `new_sp`.
     ///
     /// # Safety
@@ -95,6 +104,22 @@ mod abi {
     extern "C" {
         fn oxide_context_switch(old_sp: *mut u64, new_sp: *mut u64);
         fn oxide_msr_with_ee() -> u32;
+        fn oxide_irq_save() -> u32;
+        fn oxide_irq_restore(saved: u32);
+    }
+
+    /// Purpose: Mask external interrupts and return the previous MSR for [`irq_restore`].
+    /// Rationale: The tick ISR uses the same kernel state as tasks; MSR[EE] is the one mask both share.
+    /// Reference: plans/20261223_003059_e200-kernel-interrupt-masking.md
+    pub fn irq_save() -> u32 {
+        // SAFETY: reads MSR and clears EE; touches no memory.
+        unsafe { oxide_irq_save() }
+    }
+
+    /// Restore MSR[EE] from a value [`irq_save`] returned.
+    pub fn irq_restore(saved: u32) {
+        // SAFETY: writes only MSR[EE] from a value irq_save read.
+        unsafe { oxide_irq_restore(saved) }
     }
 
     /// Switch from the stack described by `old_sp` to the stack described by `new_sp`.

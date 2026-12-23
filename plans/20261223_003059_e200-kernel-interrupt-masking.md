@@ -40,6 +40,6 @@ with MSR[EE]=0. The LEDs light once and never toggle again.
 ## TODO
 
 - [x] Save this plan to `plans/`
-- [ ] Add `irq_save`/`irq_restore` to the e200 and host ports
+- [x] Add `irq_save`/`irq_restore` to the e200 and host ports
 - [ ] Mask interrupts in `with_kernel` and across `reschedule`
 - [ ] Host tests pass; rgb_blink toggles all three LEDs under QEMU (PLL poll skipped)

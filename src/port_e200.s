@@ -80,3 +80,22 @@ oxide_msr_with_ee:
 	e_or2i 3, 0x9002
 	se_blr
 	.size oxide_msr_with_ee, . - oxide_msr_with_ee
+
+# Purpose: Mask external interrupts and return the MSR from before, for irq_restore.
+# Rationale: The kernel state is shared with the tick ISR; wrteei is the one-instruction EE clear.
+# Reference: plans/20261223_003059_e200-kernel-interrupt-masking.md
+	.globl oxide_irq_save
+	.type oxide_irq_save, @function
+oxide_irq_save:
+	mfmsr 3
+	wrteei 0
+	se_blr
+	.size oxide_irq_save, . - oxide_irq_save
+
+# Restore MSR[EE] from a value oxide_irq_save returned.
+	.globl oxide_irq_restore
+	.type oxide_irq_restore, @function
+oxide_irq_restore:
+	wrtee 3
+	se_blr
+	.size oxide_irq_restore, . - oxide_irq_restore
