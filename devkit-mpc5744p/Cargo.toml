@@ -12,7 +12,7 @@ publish = false
 [dependencies]
 oxidertos-hal = { path = "../oxidertos-hal" }
 oxide_rtos = { path = "..", default-features = false, features = ["qualified"] }
-xcp-server = { path = "/projects/xcp-tools-rs/server-reference/rust/xcp-server", default-features = false, features = ["macros"] }
+xcp-server = { path = "../third-party/xcp-tools-rs/server-reference/rust/xcp-server", default-features = false, features = ["macros"] }
 
 [profile.release]
 panic = "abort"
