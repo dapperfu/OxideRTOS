@@ -79,3 +79,32 @@ python3 tools/switch_can_sil.py            # about 2 s of host time
 
 Result: all five states match (00, 01, 02, 03, 00); 15 frames each on 0x111
 and 0x4B3 in 1.5 s of virtual time.
+
+## xcp_blink: LED blinking under XCP calibration
+
+`src/bin/xcp_blink.rs` links the Rust XCP server
+(`/projects/xcp-tools-rs/server-reference/rust/xcp-server`, no_std) into the image.
+
+- A 100 ms task blinks red at 0.5 Hz, blue at 1 Hz and green at 2 Hz. Green is
+  200 ms on, 300 ms off: a 100 ms task cannot make 250 ms halves.
+- XCP calibration parameters `red`, `blue`, `green` (`u8`, default 1): 0 turns
+  that LED's blinking off and holds the LED off; non-zero blinks it. A write takes
+  effect at the next 100 ms step; a re-enabled LED starts lit.
+- Measurements `red_led`, `blue_led`, `green_led` (1 = lit) on event `100ms`.
+- XCP on CAN0 at 500 kbit/s: commands 0x7E0, responses and DAQ 0x7E1, as the C
+  example `LED_Blink_XCP_MPC5744P`. A 1 ms task owns the server and answers
+  commands; the 100 ms task only reads the parameters. No seed/key.
+
+`tools/xcp_blink_sil.py` runs the image in QEMU with CAN0 on a private vcan in an
+unprivileged network namespace (`unshare -rn`), so it never shares the host's
+`vcan0`. It connects over raw XCP, writes six parameter sets (all on, each one
+off, all off, all on again), reads each back, and checks each LED on the SIL in
+virtual time: period within 1 ms of nominal while on, no edges and off while off.
+
+```text
+make BIN=xcp_blink
+python3 tools/xcp_blink_sil.py             # about 20 s of host time
+```
+
+Result: PASS. CONNECT answers `ff 05 01 08 00 08 01 01` (big endian, CTO/DTO 8);
+periods measured exactly 2000, 1000 and 500 ms; disabled LEDs show no edges.
