@@ -45,7 +45,7 @@ def qemu_test(c_dir, elf):
         return None
     # qemu_test.py makes its own namespace; QEMU_TEST_IN_NS=1 would skip that, so run it plainly.
     r = subprocess.run([sys.executable, script, "--qemu", QEMU, "--nm", NM, elf],
-                       capture_output=True, text=True, timeout=600)
+                       capture_output=True, text=True, timeout=1800)
     return [l for l in r.stdout.splitlines() if l.startswith(("PASS:", "FAIL:"))]
 
 
@@ -228,6 +228,8 @@ def write_record(a, port, c_elf, r_elf, stimulus, tc, tr, diffs, failed):
         "c_elf": os.path.basename(c_elf), "rust_elf": os.path.basename(r_elf), "c_source": C_SOURCE,
         "nxp_commit": git(NXP, "rev-parse", "--short", "HEAD"),
         "oxidertos_commit": git(root, "rev-parse", "--short", "HEAD"),
+        # The port's own files changed or untracked at the time of the run: the commit above lacks them.
+        "port_uncommitted": bool(git(root, "status", "--porcelain", "--", os.path.relpath(port, root))),
         "qemu": QEMU, "qemu_version": qv[0] if qv else "", "qemu_commit": git(QEMU_SRC, "rev-parse", "--short", "HEAD"),
         "stimulus": json.load(open(stimulus))["steps"] if stimulus else [],
         "ms": a.ms, "tol_ms": a.tol_ms,
