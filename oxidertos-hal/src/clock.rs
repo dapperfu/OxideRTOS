@@ -91,5 +91,16 @@ pub fn init(pll: Pll0, xosc_hz: u32) -> Clocks {
     Clocks { sys_hz: sys, pbridge_hz: sys / 4, adc_hz: sys / 4, motc_hz: sys }
 }
 
+/// Purpose: Set the SARADC clock divider (MC_CGM AC0_DC2) on auxiliary clock 0 (PLL0 PHI after `init`).
+/// Rationale: NXP's examples write AC0_DC2 = 0x80040000, divide by 5; `init` uses 4.
+///   Returns the ADC clock for a given system clock so the caller can update its `Clocks`.
+/// Reference: NXP DEVKIT-MPC5744P examples, Buttons_Pot_CAN_MPC5744P/src/adc.c adc_init()
+/// Reference: plans/20261223_024108_vendor-examples-rust-ports.md
+pub fn set_saradc_divider(div: u8, sys_hz: u32) -> u32 {
+    MC_CGM.w32(CGM_AC0_SC, 2 << 24); // AC0 source = PLL0 PHI
+    MC_CGM.w32(CGM_AC0_DC2, div_reg(div));
+    sys_hz / div.max(1) as u32
+}
+
 /// Clocks at reset, before `init`.
 pub const RESET: Clocks = Clocks { sys_hz: 16_000_000, pbridge_hz: 8_000_000, adc_hz: 8_000_000, motc_hz: 16_000_000 };
