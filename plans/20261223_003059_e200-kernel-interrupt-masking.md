@@ -58,4 +58,12 @@ restored SRR1 = 0.
 - [x] Mask interrupts in `with_kernel` and across `reschedule`
 - [x] Reserve the EABI back-chain and LR save words above a new task's first frame in `prepare_stack`
 - [x] Move SRR0 out of the callee LR save word (offset 4) in the boot file's external ISR frame
-- [ ] Host tests pass; rgb_blink toggles all three LEDs under QEMU (PLL poll skipped)
+- [x] Host tests pass; rgb_blink toggles all three LEDs under QEMU (PLL poll skipped)
+
+## Result
+
+Host tests pass. Under QEMU with `-icount shift=auto` and the PLL lock poll
+skipped by debugger, rgb_blink and devkit-mpc5744p blink at their rates for
+20 s. In QEMU real-time mode both still freeze after seconds:
+`stm::rearm_periodic` writes CMP = now + period once, and host jitter longer
+than one tick leaves CMP behind CNT until the counter wraps. Follow-up.
