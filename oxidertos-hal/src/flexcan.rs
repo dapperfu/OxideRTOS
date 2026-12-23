@@ -154,6 +154,17 @@ impl FlexCan {
         b.w32(o, (CODE_RX_EMPTY << 24) | if ext { IDE } else { 0 });
     }
 
+    /// Purpose: Take back a TX mailbox whose frame is still waiting, as NXP's flexcan0_inactivate.
+    /// Rationale: Returns true when the mailbox held a pending frame and is now inactive; false when it
+    ///   had already been sent (or was never loaded), so the caller knows whether a completion will come.
+    /// Reference: DEVKIT-MPC5744P-Examples basics/Heartbeat/src/flexcan0.c flexcan0_inactivate
+    /// Reference: plans/20261223_101327_vendor-basics-ports-and-comparison-pages.md
+    pub fn abort_tx(self, mb: u8) -> bool {
+        let o = Self::mb(mb);
+        if (self.0.r32(o) >> 24) & 0xF != CODE_TX_DATA { return false; }
+        self.0.w32(o, CODE_TX_INACTIVE << 24);
+        true
+    }
     pub fn configure_tx(self, mb: u8) { self.0.w32(Self::mb(mb), CODE_TX_INACTIVE << 24) }
 
     /// Queue a frame on `mb`. Fails if the buffer is still transmitting.
