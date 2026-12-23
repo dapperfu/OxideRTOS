@@ -37,6 +37,11 @@ pub fn analog(pin: u16) { mscr(pin, APC) }
 
 pub fn set(pin: u16, high: bool) { SIUL2.w8(GPDO + pin as usize, high as u8) }
 pub fn get(pin: u16) -> bool { SIUL2.r8(GPDI + pin as usize) & 1 != 0 }
+/// Purpose: The level the pad is driven to (GPDO), not the level it reads (GPDI).
+/// Rationale: An output with its input buffer off reads 0 on GPDI; NXP's LED examples test GPDO.
+/// Reference: NXP DEVKIT-MPC5744P examples, Buttons_Pot_CAN_MPC5744P/src/led.c led_red_is_on()
+/// Reference: plans/20261223_024108_vendor-examples-rust-ports.md
+pub fn driven(pin: u16) -> bool { SIUL2.r8(GPDO + pin as usize) & 1 != 0 }
 pub fn toggle(pin: u16) { set(pin, SIUL2.r8(GPDO + pin as usize) & 1 == 0) }
 
 #[derive(Clone, Copy)]
@@ -48,4 +53,5 @@ impl Pin {
     pub fn set_low(self) { set(self.0, false) }
     pub fn toggle(self) { toggle(self.0) }
     pub fn is_high(self) -> bool { get(self.0) }
+    pub fn is_driven_high(self) -> bool { driven(self.0) }
 }
