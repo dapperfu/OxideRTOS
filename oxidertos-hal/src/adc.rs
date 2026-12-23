@@ -17,6 +17,7 @@ const CIMR0: usize = 0x24;
 const CTR0: usize = 0x94;
 const NCMR0: usize = 0xA4;
 const CDR: usize = 0x100;
+const CALBISTREG: usize = 0x3A0;
 
 const MCR_PWDN: u32 = 1 << 0;
 const MCR_ADCLKSEL: u32 = 1 << 8;
@@ -25,6 +26,8 @@ const MCR_MODE_SCAN: u32 = 1 << 29;
 const MCR_CTUEN: u32 = 1 << 17;
 const MCR_OWREN: u32 = 1 << 31;
 const CDR_VALID: u32 = 1 << 19;
+const CAL_TEST_EN: u32 = 1 << 0;
+const CAL_C_T_BUSY: u32 = 1 << 15;
 
 impl Adc {
     /// Power up. `full_clock` selects bus clock instead of bus/2.
@@ -50,6 +53,41 @@ impl Adc {
             if d & CDR_VALID != 0 { return (d & 0xFFF) as u16; }
         }
     }
+
+    /// Purpose: Run the converter's calibration and leave it powered down.
+    /// Rationale: The reference manual's steps, as NXP's ADC examples run them: power down,
+    ///   half clock, TEST_EN, power up, wait for C_T_BUSY to clear, power down.
+    /// Reference: NXP DEVKIT-MPC5744P examples, Buttons_Pot_CAN_MPC5744P/src/adc.c adc_init()
+    /// Reference: MPC5744P.h, ADC_CALBISTREG_tag at 0x3A0: C_T_BUSY bit 15, TEST_EN bit 0
+    /// Reference: plans/20261223_024108_vendor-examples-rust-ports.md
+    pub fn calibrate(self) {
+        let b = self.0;
+        b.m32(MCR, 0, MCR_PWDN);
+        b.m32(MCR, MCR_ADCLKSEL, 0);
+        b.m32(CALBISTREG, 0, CAL_TEST_EN);
+        b.m32(MCR, MCR_PWDN, 0);
+        while b.r32(CALBISTREG) & CAL_C_T_BUSY != 0 {}
+        b.m32(MCR, 0, MCR_PWDN);
+    }
+
+    /// Purpose: Convert the channels in `mask` continuously, new results overwriting old ones.
+    /// Rationale: NXP's sequence after calibration: channels, then OWREN, scan mode and clock
+    ///   while powered down, then power up and NSTART. `full_clock` selects ADCLKSEL = 1.
+    /// Reference: NXP DEVKIT-MPC5744P examples, Buttons_Pot_CAN_MPC5744P/src/adc.c adc_init()
+    /// Reference: plans/20261223_024108_vendor-examples-rust-ports.md
+    pub fn scan_continuous(self, mask: u16, full_clock: bool) {
+        let b = self.0;
+        b.m32(NCMR0, 0, mask as u32);
+        b.m32(MCR, 0, MCR_PWDN);
+        b.m32(MCR, 0, MCR_OWREN);
+        b.m32(MCR, 0, MCR_MODE_SCAN);
+        b.m32(MCR, MCR_ADCLKSEL, if full_clock { MCR_ADCLKSEL } else { 0 });
+        b.m32(MCR, MCR_PWDN, 0);
+        b.m32(MCR, 0, MCR_NSTART);
+    }
+
+    /// The 12-bit result field of `channel`, valid or not (NXP's `CDR[n].B.CDATA`).
+    pub fn data(self, channel: u8) -> u16 { (self.0.r32(CDR + 4 * channel as usize) & 0xFFF) as u16 }
 
     /// Continuous scan over the channels in `mask`.
     pub fn start_scan(self, mask: u16) {
