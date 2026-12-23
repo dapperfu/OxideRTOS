@@ -51,7 +51,7 @@ The three `applications/` ports already done get pages too ("everything").
 - [x] Port Hello_World_PLL_Interrupt
 - [x] Port Hello_World_FreeRTOS
 - [x] Port Blink5
-- [ ] Port TickBench
+- [x] Port TickBench
 - [ ] Port Heartbeat
 - [ ] Port Heartbeats-cursor
 - [ ] Port HeartBeatCAN
