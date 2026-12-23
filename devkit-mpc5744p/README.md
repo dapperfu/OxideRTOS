@@ -61,3 +61,21 @@ Result, 1 s of virtual time, `-icount shift=2` (4 ns per instruction):
 These are QEMU numbers: instructions take a fixed 4 ns, and there are no
 caches, flash wait states or bus contention. They show the software's timing
 structure, not the chip's.
+
+## CAN switch frame and closed-loop test
+
+The main demo sends one byte on CAN0 every 100 ms with standard ID 0x111:
+bit 0 = SW1, bit 1 = SW2, 1 = pressed (next to the 0x4B3 heartbeat).
+
+`tools/switch_can_sil.py` runs the demo in `qemu-system-e200` with the SIL
+harness in lockstep and a candump log on the CAN bus. It presses the switches
+through four states (none, SW1, SW2, both, then none again), runs 300 ms of
+virtual time each, and checks the last 0x111 byte. Exit status 1 on a mismatch.
+
+```text
+make
+python3 tools/switch_can_sil.py            # about 2 s of host time
+```
+
+Result: all five states match (00, 01, 02, 03, 00); 15 frames each on 0x111
+and 0x4B3 in 1.5 s of virtual time.
