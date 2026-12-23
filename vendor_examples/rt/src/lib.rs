@@ -10,6 +10,13 @@ use core::panic::PanicInfo;
 
 extern "C" {
     fn rt_enable_interrupts();
+    fn rt_disable_interrupts();
+}
+
+/// Clear MSR[EE]: no external interrupt is taken until `enable_interrupts`.
+pub fn disable_interrupts() {
+    // SAFETY: one instruction in rt/irq.s.
+    unsafe { rt_disable_interrupts() }
 }
 
 /// Set MSR[EE]: external interrupts from the INTC reach `oxide_external_isr`.

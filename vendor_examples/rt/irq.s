@@ -8,3 +8,13 @@ rt_enable_interrupts:
 	wrteei 1
 	se_blr
 	.size rt_enable_interrupts, . - rt_enable_interrupts
+
+# Purpose: Turn external interrupts off (MSR[EE]) for the ports' fatal handlers (taskDISABLE_INTERRUPTS).
+# Reference: plans/20261223_101327_vendor-basics-ports-and-comparison-pages.md
+	.section .text.rt_disable_interrupts, "ax"
+	.globl rt_disable_interrupts
+	.type rt_disable_interrupts, @function
+rt_disable_interrupts:
+	wrteei 0
+	se_blr
+	.size rt_disable_interrupts, . - rt_disable_interrupts
