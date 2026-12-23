@@ -27,6 +27,6 @@
 ## TODOs
 
 - [x] Save this plan to `plans/`
-- [ ] sil_compare.py uses the committed C ELF by default, `--c-elf` overrides
+- [x] sil_compare.py uses the committed C ELF by default, `--c-elf` overrides
 - [ ] Buttons_Pot_CAN comparison re-run against the committed build
 - [ ] README status updated

@@ -12,10 +12,12 @@
 Exit status: 0 equivalent, 1 a difference, 2 the run itself failed.
 """
 import argparse
+import atexit
 import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -100,17 +102,45 @@ def compare_surveys(c, r, tol_ms):
     return diffs
 
 
+# Purpose: Give the path of the C ELF as committed at HEAD of the NXP repository.
+# Rationale: The committed build is the gold standard; a working-tree ELF can be rebuilt under the comparison.
+# Assumptions: The NXP examples checkout is a git repository with the ELF tracked.
+# Constraints: No fallback to the working tree, so a missing commit is reported, not hidden.
+# Reference: plans/20261223_070849_sil-compare-committed-c-build.md
+def committed_elf(c_dir, name, tmp):
+    rel = os.path.relpath(os.path.join(c_dir, name + ".elf"), NXP)
+    blob = subprocess.run(["git", "-C", NXP, "show", "HEAD:" + rel], capture_output=True)
+    if blob.returncode != 0:
+        print(f"sil_compare: {rel} is not committed in {NXP} (use --c-elf)", file=sys.stderr)
+        return None
+    rev = subprocess.run(["git", "-C", NXP, "log", "-1", "--format=%h %cs", "--", rel],
+                         capture_output=True, text=True).stdout.strip()
+    out = os.path.join(tmp, name + ".elf")
+    with open(out, "wb") as f:
+        f.write(blob.stdout)
+    work = os.path.join(c_dir, name + ".elf")
+    if os.path.exists(work) and open(work, "rb").read() != blob.stdout:
+        print(f"sil_compare: note: working-tree {rel} differs from the committed one, which is used")
+    print(f"C commit: {rev}")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("example", help="vendor_examples/<group>/<name>")
     ap.add_argument("--ms", type=int, default=3000, help="virtual time of each survey")
     ap.add_argument("--tol-ms", type=float, default=1.0, help="allowed time difference of an event")
+    ap.add_argument("--c-elf", help="C ELF to run instead of the one committed in the NXP repository")
     a = ap.parse_args()
 
     port = os.path.abspath(a.example)
     group, name = port.split(os.sep)[-2:]
     c_dir = os.path.join(NXP, "examples", group, name)
-    c_elf = os.path.join(c_dir, name + ".elf")
+    tmp_c = tempfile.mkdtemp(prefix="sil_compare_c_")
+    atexit.register(shutil.rmtree, tmp_c, True)
+    c_elf = os.path.abspath(a.c_elf) if a.c_elf else committed_elf(c_dir, name, tmp_c)
+    if c_elf is None:
+        return 2
     rust = [e for e in glob.glob(os.path.join(port, "target", "target", "release", "image", "*.elf"))]
     stimulus = os.path.join(port, "sil_stimulus.json")
     stimulus = stimulus if os.path.exists(stimulus) else None
