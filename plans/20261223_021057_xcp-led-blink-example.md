@@ -17,10 +17,9 @@ blinking on (1) or off (0). Rates: red 0.5 Hz, blue 1 Hz, green 2 Hz.
   - `#[measurement(event = EV_100MS)] static red_led/blue_led/green_led: u8`
     (1 = lit) for DAQ.
   - LED task, priority 1, `xTaskDelayUntil` every 100 ms. Blink periods in
-    100 ms steps: red 10 (on 5, off 5), blue 10 -> 1 Hz is 10 steps (on 5, off 5),
-    green 2 Hz = 500 ms = 5 steps (on 2, off 3: the 100 ms task cannot make
-    250 ms halves). Red 0.5 Hz = 20 steps (on 10, off 10). A parameter at 0
-    turns the LED off and holds it off.
+    100 ms steps: red 0.5 Hz = 20 steps (on 10, off 10), blue 1 Hz = 10 steps
+    (on 5, off 5), green 2 Hz = 5 steps (on 2, off 3: a 100 ms task cannot make
+    250 ms halves). A parameter at 0 turns the LED off and holds it off.
   - XCP task, priority 2, every 1 ms: drain the CAN RX mailbox into
     `Server::command`; when the LED task flags a finished step, call
     `Server::event` for the 100 ms event. Only this task touches the server.
@@ -31,7 +30,8 @@ blinking on (1) or off (0). Rates: red 0.5 Hz, blue 1 Hz, green 2 Hz.
   `xcp-a2l` can read them; A2L generation itself is not in scope if DWARF
   does not survive the bitcode -> VLE pipeline.
 - `devkit-mpc5744p/tools/xcp_blink_sil.py`: QEMU with FlexCAN_0 bridged to
-  `vcan0` and the SIL harness; raw XCP over SocketCAN: CONNECT, write each
+  a private vcan in an unprivileged network namespace (`unshare -rn`), so the
+  test never shares the host's `vcan0` with other runs, and the SIL harness; raw XCP over SocketCAN: CONNECT, write each
   parameter (SET_MTA + DOWNLOAD, addresses from `nm`), check the LED edges
   on the SIL in virtual time (rate while on, no edges while off).
 
@@ -54,7 +54,7 @@ blinking on (1) or off (0). Rates: red 0.5 Hz, blue 1 Hz, green 2 Hz.
 ## TODO
 
 - [x] Save this plan to `plans/`
-- [ ] xcp-server dependency builds for the e200 target
-- [ ] xcp_blink example
+- [x] xcp-server dependency builds for the e200 target
+- [x] xcp_blink example
 - [ ] SIL test over SocketCAN
 - [ ] README section with results
