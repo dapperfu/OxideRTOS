@@ -1,0 +1,969 @@
+{
+ "elf": "/projects/DEVKIT-MPC5744P-Examples/examples/basics/Hello_World_PLL_Interrupt/Hello_World_PLL_Interrupt.elf",
+ "ms": 3000,
+ "stimulus": [
+  {
+   "t_ms": 0,
+   "drive": "part:RV1",
+   "value": 0
+  },
+  {
+   "t_ms": 1000,
+   "drive": "part:SW1",
+   "value": 1
+  },
+  {
+   "t_ms": 1200,
+   "drive": "part:SW1",
+   "value": 0
+  },
+  {
+   "t_ms": 1400,
+   "drive": "part:SW2",
+   "value": 1
+  },
+  {
+   "t_ms": 1600,
+   "drive": "part:SW2",
+   "value": 0
+  },
+  {
+   "t_ms": 1800,
+   "drive": "part:RV1",
+   "value": 4095
+  },
+  {
+   "t_ms": 2000,
+   "can": [
+    291,
+    "0102030405060708"
+   ]
+  },
+  {
+   "t_ms": 2200,
+   "drive": "part:RV1",
+   "value": 2048
+  }
+ ],
+ "command": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200 -M devkit-mpc5744p,sil=sil,sil-strict=on,canbus0=canbus0 -object can-bus,id=canbus0 -object can-host-socketcan,id=canhost0,if=vcan0,canbus=canbus0 -chardev socket,id=sil,path=/tmp/sil-survey-or7m4nur/sil,server=on,wait=off -qmp unix:/tmp/sil-survey-or7m4nur/qmp,server=on,wait=off -gdb unix:/tmp/sil-survey-or7m4nur/gdb,server=on,wait=off -icount shift=4,sleep=off -display none -monitor none -serial file:/tmp/sil-survey-or7m4nur/serial0.bin -serial file:/tmp/sil-survey-or7m4nur/serial1.bin -d unimp,guest_errors -D /tmp/sil-survey-or7m4nur/qemu.log -kernel /projects/DEVKIT-MPC5744P-Examples/examples/basics/Hello_World_PLL_Interrupt/Hello_World_PLL_Interrupt.elf",
+ "wall_s": 0.87,
+ "status": {
+  "status": "paused",
+  "running": false
+ },
+ "nip": "0x01002bf2",
+ "nip_sym": "main+0x72",
+ "unimp": {},
+ "log_other": [],
+ "stderr": "",
+ "serial0_linflexd0": {
+  "bytes": 0,
+  "head": "",
+  "tail": ""
+ },
+ "serial1_linflexd1": {
+  "bytes": 0,
+  "head": "",
+  "tail": ""
+ },
+ "edges": {
+  "led:D7-blue": {
+   "count": 13,
+   "mcu": 13,
+   "first": [
+    [
+     0.792544,
+     "on",
+     "mcu"
+    ],
+    [
+     0.79264,
+     "off",
+     "mcu"
+    ],
+    [
+     250.795056,
+     "on",
+     "mcu"
+    ],
+    [
+     500.795088,
+     "off",
+     "mcu"
+    ],
+    [
+     750.795104,
+     "on",
+     "mcu"
+    ],
+    [
+     1000.795072,
+     "off",
+     "mcu"
+    ],
+    [
+     1250.795152,
+     "on",
+     "mcu"
+    ],
+    [
+     1500.795184,
+     "off",
+     "mcu"
+    ],
+    [
+     1750.7952,
+     "on",
+     "mcu"
+    ],
+    [
+     2000.795232,
+     "off",
+     "mcu"
+    ],
+    [
+     2250.795264,
+     "on",
+     "mcu"
+    ],
+    [
+     2500.79528,
+     "off",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     2000.795232,
+     "off",
+     "mcu"
+    ],
+    [
+     2250.795264,
+     "on",
+     "mcu"
+    ],
+    [
+     2500.79528,
+     "off",
+     "mcu"
+    ],
+    [
+     2750.795312,
+     "on",
+     "mcu"
+    ]
+   ]
+  },
+  "led:D7-green": {
+   "count": 7,
+   "mcu": 7,
+   "first": [
+    [
+     0.792352,
+     "on",
+     "mcu"
+    ],
+    [
+     0.792448,
+     "off",
+     "mcu"
+    ],
+    [
+     500.794704,
+     "on",
+     "mcu"
+    ],
+    [
+     1000.79568,
+     "off",
+     "mcu"
+    ],
+    [
+     1500.794752,
+     "on",
+     "mcu"
+    ],
+    [
+     2000.795712,
+     "off",
+     "mcu"
+    ],
+    [
+     2500.7948,
+     "on",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1000.79568,
+     "off",
+     "mcu"
+    ],
+    [
+     1500.794752,
+     "on",
+     "mcu"
+    ],
+    [
+     2000.795712,
+     "off",
+     "mcu"
+    ],
+    [
+     2500.7948,
+     "on",
+     "mcu"
+    ]
+   ]
+  },
+  "led:D7-red": {
+   "count": 4,
+   "mcu": 4,
+   "first": [
+    [
+     0.79216,
+     "on",
+     "mcu"
+    ],
+    [
+     0.792256,
+     "off",
+     "mcu"
+    ],
+    [
+     1000.794416,
+     "on",
+     "mcu"
+    ],
+    [
+     2000.794448,
+     "off",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     0.79216,
+     "on",
+     "mcu"
+    ],
+    [
+     0.792256,
+     "off",
+     "mcu"
+    ],
+    [
+     1000.794416,
+     "on",
+     "mcu"
+    ],
+    [
+     2000.794448,
+     "off",
+     "mcu"
+    ]
+   ]
+  },
+  "net:ADC1_AN6": {
+   "count": 2,
+   "mcu": 0,
+   "first": [
+    [
+     1800.0,
+     "high",
+     "part"
+    ],
+    [
+     2200.0,
+     "between",
+     "part"
+    ]
+   ],
+   "last": [
+    [
+     1800.0,
+     "high",
+     "part"
+    ],
+    [
+     2200.0,
+     "between",
+     "part"
+    ]
+   ]
+  },
+  "net:LED_BLUE": {
+   "count": 13,
+   "mcu": 13,
+   "first": [
+    [
+     0.792544,
+     "low",
+     "mcu"
+    ],
+    [
+     0.79264,
+     "high",
+     "mcu"
+    ],
+    [
+     250.795056,
+     "low",
+     "mcu"
+    ],
+    [
+     500.795088,
+     "high",
+     "mcu"
+    ],
+    [
+     750.795104,
+     "low",
+     "mcu"
+    ],
+    [
+     1000.795072,
+     "high",
+     "mcu"
+    ],
+    [
+     1250.795152,
+     "low",
+     "mcu"
+    ],
+    [
+     1500.795184,
+     "high",
+     "mcu"
+    ],
+    [
+     1750.7952,
+     "low",
+     "mcu"
+    ],
+    [
+     2000.795232,
+     "high",
+     "mcu"
+    ],
+    [
+     2250.795264,
+     "low",
+     "mcu"
+    ],
+    [
+     2500.79528,
+     "high",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     2000.795232,
+     "high",
+     "mcu"
+    ],
+    [
+     2250.795264,
+     "low",
+     "mcu"
+    ],
+    [
+     2500.79528,
+     "high",
+     "mcu"
+    ],
+    [
+     2750.795312,
+     "low",
+     "mcu"
+    ]
+   ]
+  },
+  "net:LED_GREEN": {
+   "count": 7,
+   "mcu": 7,
+   "first": [
+    [
+     0.792352,
+     "low",
+     "mcu"
+    ],
+    [
+     0.792448,
+     "high",
+     "mcu"
+    ],
+    [
+     500.794704,
+     "low",
+     "mcu"
+    ],
+    [
+     1000.79568,
+     "high",
+     "mcu"
+    ],
+    [
+     1500.794752,
+     "low",
+     "mcu"
+    ],
+    [
+     2000.795712,
+     "high",
+     "mcu"
+    ],
+    [
+     2500.7948,
+     "low",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1000.79568,
+     "high",
+     "mcu"
+    ],
+    [
+     1500.794752,
+     "low",
+     "mcu"
+    ],
+    [
+     2000.795712,
+     "high",
+     "mcu"
+    ],
+    [
+     2500.7948,
+     "low",
+     "mcu"
+    ]
+   ]
+  },
+  "net:LED_RED": {
+   "count": 4,
+   "mcu": 4,
+   "first": [
+    [
+     0.79216,
+     "low",
+     "mcu"
+    ],
+    [
+     0.792256,
+     "high",
+     "mcu"
+    ],
+    [
+     1000.794416,
+     "low",
+     "mcu"
+    ],
+    [
+     2000.794448,
+     "high",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     0.79216,
+     "low",
+     "mcu"
+    ],
+    [
+     0.792256,
+     "high",
+     "mcu"
+    ],
+    [
+     1000.794416,
+     "low",
+     "mcu"
+    ],
+    [
+     2000.794448,
+     "high",
+     "mcu"
+    ]
+   ]
+  },
+  "net:PA0": {
+   "count": 2,
+   "mcu": 2,
+   "first": [
+    [
+     0.792736,
+     "low",
+     "mcu"
+    ],
+    [
+     0.792832,
+     "high",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     0.792736,
+     "low",
+     "mcu"
+    ],
+    [
+     0.792832,
+     "high",
+     "mcu"
+    ]
+   ]
+  },
+  "net:PB_SW1": {
+   "count": 2,
+   "mcu": 0,
+   "first": [
+    [
+     1000.0,
+     "high",
+     "part"
+    ],
+    [
+     1200.0,
+     "low",
+     "part"
+    ]
+   ],
+   "last": [
+    [
+     1000.0,
+     "high",
+     "part"
+    ],
+    [
+     1200.0,
+     "low",
+     "part"
+    ]
+   ]
+  },
+  "net:PB_SW2": {
+   "count": 2,
+   "mcu": 0,
+   "first": [
+    [
+     1400.0,
+     "high",
+     "part"
+    ],
+    [
+     1600.0,
+     "low",
+     "part"
+    ]
+   ],
+   "last": [
+    [
+     1400.0,
+     "high",
+     "part"
+    ],
+    [
+     1600.0,
+     "low",
+     "part"
+    ]
+   ]
+  },
+  "net:PC10": {
+   "count": 1,
+   "mcu": 1,
+   "first": [
+    [
+     0.793216,
+     "low",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     0.793216,
+     "low",
+     "mcu"
+    ]
+   ]
+  },
+  "net:PC14": {
+   "count": 1,
+   "mcu": 1,
+   "first": [
+    [
+     0.793408,
+     "low",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     0.793408,
+     "low",
+     "mcu"
+    ]
+   ]
+  }
+ },
+ "can": {
+  "count": 1,
+  "ids": {
+   "tx 0x123": 1
+  },
+  "first": [
+   {
+    "t_ms": 2000.0,
+    "dir": "tx",
+    "id": "0x123",
+    "data": "0102030405060708"
+   }
+  ],
+  "last": [
+   {
+    "t_ms": 2000.0,
+    "dir": "tx",
+    "id": "0x123",
+    "data": "0102030405060708"
+   }
+  ]
+ },
+ "diag": {},
+ "resets": [],
+ "trace": {
+  "edges": {
+   "led:D7-blue": [
+    [
+     0.792544,
+     "on",
+     "mcu"
+    ],
+    [
+     0.79264,
+     "off",
+     "mcu"
+    ],
+    [
+     250.795056,
+     "on",
+     "mcu"
+    ],
+    [
+     500.795088,
+     "off",
+     "mcu"
+    ],
+    [
+     750.795104,
+     "on",
+     "mcu"
+    ],
+    [
+     1000.795072,
+     "off",
+     "mcu"
+    ],
+    [
+     1250.795152,
+     "on",
+     "mcu"
+    ],
+    [
+     1500.795184,
+     "off",
+     "mcu"
+    ],
+    [
+     1750.7952,
+     "on",
+     "mcu"
+    ],
+    [
+     2000.795232,
+     "off",
+     "mcu"
+    ],
+    [
+     2250.795264,
+     "on",
+     "mcu"
+    ],
+    [
+     2500.79528,
+     "off",
+     "mcu"
+    ],
+    [
+     2750.795312,
+     "on",
+     "mcu"
+    ]
+   ],
+   "led:D7-green": [
+    [
+     0.792352,
+     "on",
+     "mcu"
+    ],
+    [
+     0.792448,
+     "off",
+     "mcu"
+    ],
+    [
+     500.794704,
+     "on",
+     "mcu"
+    ],
+    [
+     1000.79568,
+     "off",
+     "mcu"
+    ],
+    [
+     1500.794752,
+     "on",
+     "mcu"
+    ],
+    [
+     2000.795712,
+     "off",
+     "mcu"
+    ],
+    [
+     2500.7948,
+     "on",
+     "mcu"
+    ]
+   ],
+   "led:D7-red": [
+    [
+     0.79216,
+     "on",
+     "mcu"
+    ],
+    [
+     0.792256,
+     "off",
+     "mcu"
+    ],
+    [
+     1000.794416,
+     "on",
+     "mcu"
+    ],
+    [
+     2000.794448,
+     "off",
+     "mcu"
+    ]
+   ],
+   "net:ADC1_AN6": [
+    [
+     1800.0,
+     "high",
+     "part"
+    ],
+    [
+     2200.0,
+     "between",
+     "part"
+    ]
+   ],
+   "net:LED_BLUE": [
+    [
+     0.792544,
+     "low",
+     "mcu"
+    ],
+    [
+     0.79264,
+     "high",
+     "mcu"
+    ],
+    [
+     250.795056,
+     "low",
+     "mcu"
+    ],
+    [
+     500.795088,
+     "high",
+     "mcu"
+    ],
+    [
+     750.795104,
+     "low",
+     "mcu"
+    ],
+    [
+     1000.795072,
+     "high",
+     "mcu"
+    ],
+    [
+     1250.795152,
+     "low",
+     "mcu"
+    ],
+    [
+     1500.795184,
+     "high",
+     "mcu"
+    ],
+    [
+     1750.7952,
+     "low",
+     "mcu"
+    ],
+    [
+     2000.795232,
+     "high",
+     "mcu"
+    ],
+    [
+     2250.795264,
+     "low",
+     "mcu"
+    ],
+    [
+     2500.79528,
+     "high",
+     "mcu"
+    ],
+    [
+     2750.795312,
+     "low",
+     "mcu"
+    ]
+   ],
+   "net:LED_GREEN": [
+    [
+     0.792352,
+     "low",
+     "mcu"
+    ],
+    [
+     0.792448,
+     "high",
+     "mcu"
+    ],
+    [
+     500.794704,
+     "low",
+     "mcu"
+    ],
+    [
+     1000.79568,
+     "high",
+     "mcu"
+    ],
+    [
+     1500.794752,
+     "low",
+     "mcu"
+    ],
+    [
+     2000.795712,
+     "high",
+     "mcu"
+    ],
+    [
+     2500.7948,
+     "low",
+     "mcu"
+    ]
+   ],
+   "net:LED_RED": [
+    [
+     0.79216,
+     "low",
+     "mcu"
+    ],
+    [
+     0.792256,
+     "high",
+     "mcu"
+    ],
+    [
+     1000.794416,
+     "low",
+     "mcu"
+    ],
+    [
+     2000.794448,
+     "high",
+     "mcu"
+    ]
+   ],
+   "net:PA0": [
+    [
+     0.792736,
+     "low",
+     "mcu"
+    ],
+    [
+     0.792832,
+     "high",
+     "mcu"
+    ]
+   ],
+   "net:PB_SW1": [
+    [
+     1000.0,
+     "high",
+     "part"
+    ],
+    [
+     1200.0,
+     "low",
+     "part"
+    ]
+   ],
+   "net:PB_SW2": [
+    [
+     1400.0,
+     "high",
+     "part"
+    ],
+    [
+     1600.0,
+     "low",
+     "part"
+    ]
+   ],
+   "net:PC10": [
+    [
+     0.793216,
+     "low",
+     "mcu"
+    ]
+   ],
+   "net:PC14": [
+    [
+     0.793408,
+     "low",
+     "mcu"
+    ]
+   ]
+  },
+  "can": [
+   {
+    "t_ms": 2000.0,
+    "dir": "tx",
+    "id": "0x123",
+    "data": "0102030405060708"
+   }
+  ],
+  "serial0": "",
+  "serial1": ""
+ }
+}

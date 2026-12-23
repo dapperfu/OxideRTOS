@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Hello_World_PLL_Interrupt: C and Rust compared under QEMU SIL</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{font-family:system-ui,sans-serif;max-width:1000px;margin:2em auto;padding:0 1em;color:#222;line-height:1.45}
+h1{font-size:1.6em} h2{margin-top:1.8em;border-bottom:1px solid #ddd}
+table{border-collapse:collapse;margin:.6em 0;font-size:.9em} td,th{border:1px solid #ccc;padding:3px 8px;text-align:left}
+th{background:#f4f4f4} .eq{color:#17702a} .diff{color:#b00} pre{background:#f7f7f7;padding:.6em;overflow:auto;font-size:.82em;max-height:22em}
+.k{display:inline-block;width:1.4em;height:.3em;vertical-align:middle;margin:0 .3em} .cols{display:grid;grid-template-columns:1fr 1fr;gap:1em}
+</style></head><body>
+<p><a href="../../index.html">All vendor example comparisons</a></p>
+<h1>Hello_World_PLL_Interrupt</h1>
+<p>NXP's C example <code>examples/basics/Hello_World_PLL_Interrupt</code> and its Rust port on oxidertos-hal
+(<code>vendor_examples/basics/Hello_World_PLL_Interrupt</code>), run side by side in the e200 QEMU fork under the
+software-in-the-loop harness. Every plot below is drawn from the recorded QEMU captures, not typed in.</p>
+<p><b>Result: <span class="eq">EQUIVALENT</span></b>
+(tolerance 1.0 ms per event over 3000 ms of virtual time).
+<span class="k" style="background:#b5532a"></span>C <span class="k" style="background:#2a6fb5"></span>Rust</p>
+
+<h2>Justification for publication</h2>
+<ul>
+<li>The C image is the gold standard: Hello_World_PLL_Interrupt.elf, built by make from the committed sources
+at NXP repository commit 5588df3.
+The Rust image is hello_world_pll_interrupt.elf from OxideRTOS at 6828c36, with the port's files as they were before their own commit.</li>
+<li>Both ran the same stimulus on the same emulator (QEMU emulator version 11.2.50, git c41b79512e),
+deterministic instruction counting, strict lockstep.</li>
+<li>Signals: 12 pins and LEDs; 12 change the same number of times
+with the same values, the largest time difference of any paired change being 164 µs.</li>
+<li>CAN: 1 frames in the C run, 1 in the Rust run (frames the harness sent as stimulus included); identifiers, data and order identical
+(largest time difference 0 µs).</li>
+<li>UART: LINFlexD_0 identical (0 bytes),
+LINFlexD_1 identical (0 bytes).</li>
+<li>The example's own qemu_test.py: not present.</li>
+<li>Limits: SIL shows what the QEMU model shows. Analog levels, clock outputs, electrical timing and anything the
+model does not implement are not evidence here; QEMU charges a fixed time per instruction, so absolute timing is
+the model's, not the chip's. The comparison holds for this stimulus and this window.</li>
+</ul>
+
+<h2>Pins and LEDs, whole run (0–3000 ms)</h2>
+<svg viewBox="0 0 960 608" width="100%" role="img" aria-label="pins and LEDs, whole run" xmlns="http://www.w3.org/2000/svg" font-family="monospace">
+<text x="4" y="38" font-size="12">led:D7-blue</text>
+<text x="162" y="31" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="51" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M170.2,20.0H170.2V34.0H234.4V20.0H298.5V34.0H362.7V20.0H426.9V34.0H491.0V20.0H555.2V34.0H619.4V20.0H683.5V34.0H747.7V20.0H811.9V34.0H876.0V20.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M170.2,40.0H170.2V54.0H234.3V40.0H298.5V54.0H362.7V40.0H426.8V54.0H491.0V40.0H555.2V54.0H619.3V40.0H683.5V54.0H747.7V40.0H811.8V54.0H876.0V40.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="62" x2="940" y2="62" stroke="#eee"/>
+<text x="4" y="84" font-size="12">led:D7-green</text>
+<text x="162" y="77" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="97" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M170.2,66.0H170.2V80.0H298.5V66.0H426.9V80.0H555.2V66.0H683.5V80.0H811.9V66.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M170.2,86.0H170.2V100.0H298.5V86.0H426.8V100.0H555.2V86.0H683.5V100.0H811.8V86.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="108" x2="940" y2="108" stroke="#eee"/>
+<text x="4" y="130" font-size="12">led:D7-red</text>
+<text x="162" y="123" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="143" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M170.2,112.0H170.2V126.0H426.9V112.0H683.5V126.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M170.2,132.0H170.2V146.0H426.8V132.0H683.5V146.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="154" x2="940" y2="154" stroke="#eee"/>
+<text x="4" y="176" font-size="12">net:ADC1_AN6</text>
+<text x="4" y="189" font-size="9" fill="#777">stimulus</text>
+<text x="162" y="169" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="189" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M632.0,158.0H734.7V165.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<text x="736.7" y="168" font-size="9" fill="#b5532a">between</text>
+<path d="M632.0,178.0H734.7V185.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<text x="736.7" y="188" font-size="9" fill="#2a6fb5">between</text>
+<line x1="170" y1="200" x2="940" y2="200" stroke="#eee"/>
+<text x="4" y="222" font-size="12">net:LED_BLUE</text>
+<text x="162" y="215" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="235" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M170.2,218.0H170.2V204.0H234.4V218.0H298.5V204.0H362.7V218.0H426.9V204.0H491.0V218.0H555.2V204.0H619.4V218.0H683.5V204.0H747.7V218.0H811.9V204.0H876.0V218.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M170.2,238.0H170.2V224.0H234.3V238.0H298.5V224.0H362.7V238.0H426.8V224.0H491.0V238.0H555.2V224.0H619.3V238.0H683.5V224.0H747.7V238.0H811.8V224.0H876.0V238.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="246" x2="940" y2="246" stroke="#eee"/>
+<text x="4" y="268" font-size="12">net:LED_GREEN</text>
+<text x="162" y="261" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="281" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M170.2,264.0H170.2V250.0H298.5V264.0H426.9V250.0H555.2V264.0H683.5V250.0H811.9V264.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M170.2,284.0H170.2V270.0H298.5V284.0H426.8V270.0H555.2V284.0H683.5V270.0H811.8V284.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="292" x2="940" y2="292" stroke="#eee"/>
+<text x="4" y="314" font-size="12">net:LED_RED</text>
+<text x="162" y="307" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="327" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M170.2,310.0H170.2V296.0H426.9V310.0H683.5V296.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M170.2,330.0H170.2V316.0H426.8V330.0H683.5V316.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="338" x2="940" y2="338" stroke="#eee"/>
+<text x="4" y="360" font-size="12">net:PA0</text>
+<text x="162" y="353" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="373" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M170.2,356.0H170.2V342.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M170.2,376.0H170.2V362.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="384" x2="940" y2="384" stroke="#eee"/>
+<text x="4" y="406" font-size="12">net:PB_SW1</text>
+<text x="4" y="419" font-size="9" fill="#777">stimulus</text>
+<text x="162" y="399" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="419" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M426.7,388.0H478.0V402.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M426.7,408.0H478.0V422.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="430" x2="940" y2="430" stroke="#eee"/>
+<text x="4" y="452" font-size="12">net:PB_SW2</text>
+<text x="4" y="465" font-size="9" fill="#777">stimulus</text>
+<text x="162" y="445" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="465" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M529.3,434.0H580.7V448.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M529.3,454.0H580.7V468.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="476" x2="940" y2="476" stroke="#eee"/>
+<text x="4" y="498" font-size="12">net:PC10</text>
+<text x="162" y="491" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="511" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M170.2,494.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M170.2,514.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="522" x2="940" y2="522" stroke="#eee"/>
+<text x="4" y="544" font-size="12">net:PC14</text>
+<text x="162" y="537" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="557" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M170.2,540.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M170.2,560.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="568" x2="940" y2="568" stroke="#eee"/>
+<line x1="170" y1="584" x2="940" y2="584" stroke="#999"/>
+<line x1="170.0" y1="584" x2="170.0" y2="588" stroke="#999"/>
+<text x="170.0" y="600" font-size="11" text-anchor="middle">0 ms</text>
+<line x1="266.2" y1="584" x2="266.2" y2="588" stroke="#999"/>
+<text x="266.2" y="600" font-size="11" text-anchor="middle">375 ms</text>
+<line x1="362.5" y1="584" x2="362.5" y2="588" stroke="#999"/>
+<text x="362.5" y="600" font-size="11" text-anchor="middle">750 ms</text>
+<line x1="458.8" y1="584" x2="458.8" y2="588" stroke="#999"/>
+<text x="458.8" y="600" font-size="11" text-anchor="middle">1125 ms</text>
+<line x1="555.0" y1="584" x2="555.0" y2="588" stroke="#999"/>
+<text x="555.0" y="600" font-size="11" text-anchor="middle">1500 ms</text>
+<line x1="651.2" y1="584" x2="651.2" y2="588" stroke="#999"/>
+<text x="651.2" y="600" font-size="11" text-anchor="middle">1875 ms</text>
+<line x1="747.5" y1="584" x2="747.5" y2="588" stroke="#999"/>
+<text x="747.5" y="600" font-size="11" text-anchor="middle">2250 ms</text>
+<line x1="843.8" y1="584" x2="843.8" y2="588" stroke="#999"/>
+<text x="843.8" y="600" font-size="11" text-anchor="middle">2625 ms</text>
+<line x1="940.0" y1="584" x2="940.0" y2="588" stroke="#999"/>
+<text x="940.0" y="600" font-size="11" text-anchor="middle">3000 ms</text>
+</svg>
+<h2>Start-up (0–1.992 ms)</h2>
+<svg viewBox="0 0 960 608" width="100%" role="img" aria-label="pins and LEDs, start-up" xmlns="http://www.w3.org/2000/svg" font-family="monospace">
+<text x="4" y="38" font-size="12">led:D7-blue</text>
+<text x="162" y="31" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="51" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M476.4,20.0H476.4V34.0H940.0V20.0H940.0V34.0H940.0V20.0H940.0V34.0H940.0V20.0H940.0V34.0H940.0V20.0H940.0V34.0H940.0V20.0H940.0V34.0H940.0V20.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M413.3,40.0H413.3V54.0H940.0V40.0H940.0V54.0H940.0V40.0H940.0V54.0H940.0V40.0H940.0V54.0H940.0V40.0H940.0V54.0H940.0V40.0H940.0V54.0H940.0V40.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="62" x2="940" y2="62" stroke="#eee"/>
+<text x="4" y="84" font-size="12">led:D7-green</text>
+<text x="162" y="77" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="97" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M476.3,66.0H476.4V80.0H940.0V66.0H940.0V80.0H940.0V66.0H940.0V80.0H940.0V66.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M413.2,86.0H413.2V100.0H940.0V86.0H940.0V100.0H940.0V86.0H940.0V100.0H940.0V86.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="108" x2="940" y2="108" stroke="#eee"/>
+<text x="4" y="130" font-size="12">led:D7-red</text>
+<text x="162" y="123" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="143" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M476.2,112.0H476.3V126.0H940.0V112.0H940.0V126.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M413.1,132.0H413.1V146.0H940.0V132.0H940.0V146.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="154" x2="940" y2="154" stroke="#eee"/>
+<text x="4" y="176" font-size="12">net:ADC1_AN6</text>
+<text x="4" y="189" font-size="9" fill="#777">stimulus</text>
+<text x="162" y="169" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="189" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M940.0,158.0H940.0V165.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<text x="942.0" y="168" font-size="9" fill="#b5532a">between</text>
+<path d="M940.0,178.0H940.0V185.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<text x="942.0" y="188" font-size="9" fill="#2a6fb5">between</text>
+<line x1="170" y1="200" x2="940" y2="200" stroke="#eee"/>
+<text x="4" y="222" font-size="12">net:LED_BLUE</text>
+<text x="162" y="215" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="235" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M476.4,218.0H476.4V204.0H940.0V218.0H940.0V204.0H940.0V218.0H940.0V204.0H940.0V218.0H940.0V204.0H940.0V218.0H940.0V204.0H940.0V218.0H940.0V204.0H940.0V218.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M413.3,238.0H413.3V224.0H940.0V238.0H940.0V224.0H940.0V238.0H940.0V224.0H940.0V238.0H940.0V224.0H940.0V238.0H940.0V224.0H940.0V238.0H940.0V224.0H940.0V238.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="246" x2="940" y2="246" stroke="#eee"/>
+<text x="4" y="268" font-size="12">net:LED_GREEN</text>
+<text x="162" y="261" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="281" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M476.3,264.0H476.4V250.0H940.0V264.0H940.0V250.0H940.0V264.0H940.0V250.0H940.0V264.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M413.2,284.0H413.2V270.0H940.0V284.0H940.0V270.0H940.0V284.0H940.0V270.0H940.0V284.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="292" x2="940" y2="292" stroke="#eee"/>
+<text x="4" y="314" font-size="12">net:LED_RED</text>
+<text x="162" y="307" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="327" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M476.2,310.0H476.3V296.0H940.0V310.0H940.0V296.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M413.1,330.0H413.1V316.0H940.0V330.0H940.0V316.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="338" x2="940" y2="338" stroke="#eee"/>
+<text x="4" y="360" font-size="12">net:PA0</text>
+<text x="162" y="353" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="373" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M476.5,356.0H476.5V342.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M413.3,376.0H413.3V362.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="384" x2="940" y2="384" stroke="#eee"/>
+<text x="4" y="406" font-size="12">net:PB_SW1</text>
+<text x="4" y="419" font-size="9" fill="#777">stimulus</text>
+<text x="162" y="399" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="419" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M940.0,388.0H940.0V402.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M940.0,408.0H940.0V422.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="430" x2="940" y2="430" stroke="#eee"/>
+<text x="4" y="452" font-size="12">net:PB_SW2</text>
+<text x="4" y="465" font-size="9" fill="#777">stimulus</text>
+<text x="162" y="445" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="465" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M940.0,434.0H940.0V448.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M940.0,454.0H940.0V468.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="476" x2="940" y2="476" stroke="#eee"/>
+<text x="4" y="498" font-size="12">net:PC10</text>
+<text x="162" y="491" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="511" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M476.7,494.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M413.6,514.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="522" x2="940" y2="522" stroke="#eee"/>
+<text x="4" y="544" font-size="12">net:PC14</text>
+<text x="162" y="537" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="557" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M476.7,540.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M413.7,560.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="568" x2="940" y2="568" stroke="#eee"/>
+<line x1="170" y1="584" x2="940" y2="584" stroke="#999"/>
+<line x1="170.0" y1="584" x2="170.0" y2="588" stroke="#999"/>
+<text x="170.0" y="600" font-size="11" text-anchor="middle">0 ms</text>
+<line x1="266.2" y1="584" x2="266.2" y2="588" stroke="#999"/>
+<text x="266.2" y="600" font-size="11" text-anchor="middle">0.249 ms</text>
+<line x1="362.5" y1="584" x2="362.5" y2="588" stroke="#999"/>
+<text x="362.5" y="600" font-size="11" text-anchor="middle">0.4979 ms</text>
+<line x1="458.8" y1="584" x2="458.8" y2="588" stroke="#999"/>
+<text x="458.8" y="600" font-size="11" text-anchor="middle">0.7469 ms</text>
+<line x1="555.0" y1="584" x2="555.0" y2="588" stroke="#999"/>
+<text x="555.0" y="600" font-size="11" text-anchor="middle">0.9959 ms</text>
+<line x1="651.2" y1="584" x2="651.2" y2="588" stroke="#999"/>
+<text x="651.2" y="600" font-size="11" text-anchor="middle">1.245 ms</text>
+<line x1="747.5" y1="584" x2="747.5" y2="588" stroke="#999"/>
+<text x="747.5" y="600" font-size="11" text-anchor="middle">1.494 ms</text>
+<line x1="843.8" y1="584" x2="843.8" y2="588" stroke="#999"/>
+<text x="843.8" y="600" font-size="11" text-anchor="middle">1.743 ms</text>
+<line x1="940.0" y1="584" x2="940.0" y2="588" stroke="#999"/>
+<text x="940.0" y="600" font-size="11" text-anchor="middle">1.992 ms</text>
+</svg>
+<h2>Signal table</h2>
+<table><tr><th>signal</th><th>changes C</th><th>changes Rust</th><th>first C</th><th>first Rust</th><th>largest Δt</th></tr>
+<tr><td>led:D7-blue</td><td>13</td><td>13</td><td>0.793 ms on</td><td>0.629 ms on</td><td>164 µs</td></tr>
+<tr><td>led:D7-green</td><td>7</td><td>7</td><td>0.792 ms on</td><td>0.629 ms on</td><td>163 µs</td></tr>
+<tr><td>led:D7-red</td><td>4</td><td>4</td><td>0.792 ms on</td><td>0.629 ms on</td><td>163 µs</td></tr>
+<tr><td>net:ADC1_AN6</td><td>2</td><td>2</td><td>1800.000 ms high</td><td>1800.000 ms high</td><td>0 µs</td></tr>
+<tr><td>net:LED_BLUE</td><td>13</td><td>13</td><td>0.793 ms low</td><td>0.629 ms low</td><td>164 µs</td></tr>
+<tr><td>net:LED_GREEN</td><td>7</td><td>7</td><td>0.792 ms low</td><td>0.629 ms low</td><td>163 µs</td></tr>
+<tr><td>net:LED_RED</td><td>4</td><td>4</td><td>0.792 ms low</td><td>0.629 ms low</td><td>163 µs</td></tr>
+<tr><td>net:PA0</td><td>2</td><td>2</td><td>0.793 ms low</td><td>0.629 ms low</td><td>163 µs</td></tr>
+<tr><td>net:PB_SW1</td><td>2</td><td>2</td><td>1000.000 ms high</td><td>1000.000 ms high</td><td>0 µs</td></tr>
+<tr><td>net:PB_SW2</td><td>2</td><td>2</td><td>1400.000 ms high</td><td>1400.000 ms high</td><td>0 µs</td></tr>
+<tr><td>net:PC10</td><td>1</td><td>1</td><td>0.793 ms low</td><td>0.630 ms low</td><td>163 µs</td></tr>
+<tr><td>net:PC14</td><td>1</td><td>1</td><td>0.793 ms low</td><td>0.630 ms low</td><td>163 µs</td></tr>
+</table>
+<h2>CAN frames (0–3000 ms)</h2>
+<svg viewBox="0 0 960 96" width="100%" role="img" aria-label="CAN frames" xmlns="http://www.w3.org/2000/svg" font-family="monospace">
+<text x="4" y="36" font-size="12">tx 0x123</text>
+<line x1="683.3" y1="20" x2="683.3" y2="32" stroke="#b5532a"/>
+<line x1="683.3" y1="36" x2="683.3" y2="48" stroke="#2a6fb5"/>
+<line x1="170" y1="72" x2="940" y2="72" stroke="#999"/>
+<line x1="170.0" y1="72" x2="170.0" y2="76" stroke="#999"/>
+<text x="170.0" y="88" font-size="11" text-anchor="middle">0 ms</text>
+<line x1="266.2" y1="72" x2="266.2" y2="76" stroke="#999"/>
+<text x="266.2" y="88" font-size="11" text-anchor="middle">375 ms</text>
+<line x1="362.5" y1="72" x2="362.5" y2="76" stroke="#999"/>
+<text x="362.5" y="88" font-size="11" text-anchor="middle">750 ms</text>
+<line x1="458.8" y1="72" x2="458.8" y2="76" stroke="#999"/>
+<text x="458.8" y="88" font-size="11" text-anchor="middle">1125 ms</text>
+<line x1="555.0" y1="72" x2="555.0" y2="76" stroke="#999"/>
+<text x="555.0" y="88" font-size="11" text-anchor="middle">1500 ms</text>
+<line x1="651.2" y1="72" x2="651.2" y2="76" stroke="#999"/>
+<text x="651.2" y="88" font-size="11" text-anchor="middle">1875 ms</text>
+<line x1="747.5" y1="72" x2="747.5" y2="76" stroke="#999"/>
+<text x="747.5" y="88" font-size="11" text-anchor="middle">2250 ms</text>
+<line x1="843.8" y1="72" x2="843.8" y2="76" stroke="#999"/>
+<text x="843.8" y="88" font-size="11" text-anchor="middle">2625 ms</text>
+<line x1="940.0" y1="72" x2="940.0" y2="76" stroke="#999"/>
+<text x="940.0" y="88" font-size="11" text-anchor="middle">3000 ms</text>
+</svg>
+<table><tr><th>t C (ms)</th><th>t Rust (ms)</th><th>dir</th><th>id</th><th>data</th><th></th></tr>
+<tr><td>2000.000</td><td>2000.000</td><td>tx</td><td>0x123</td><td>0102030405060708</td><td>same</td></tr>
+</table>
+<h2>Stimulus</h2>
+<table><tr><th>t (ms)</th><th>step</th></tr>
+<tr><td>0</td><td>{&#x27;drive&#x27;: &#x27;part:RV1&#x27;, &#x27;value&#x27;: 0}</td></tr>
+<tr><td>1000</td><td>{&#x27;drive&#x27;: &#x27;part:SW1&#x27;, &#x27;value&#x27;: 1}</td></tr>
+<tr><td>1200</td><td>{&#x27;drive&#x27;: &#x27;part:SW1&#x27;, &#x27;value&#x27;: 0}</td></tr>
+<tr><td>1400</td><td>{&#x27;drive&#x27;: &#x27;part:SW2&#x27;, &#x27;value&#x27;: 1}</td></tr>
+<tr><td>1600</td><td>{&#x27;drive&#x27;: &#x27;part:SW2&#x27;, &#x27;value&#x27;: 0}</td></tr>
+<tr><td>1800</td><td>{&#x27;drive&#x27;: &#x27;part:RV1&#x27;, &#x27;value&#x27;: 4095}</td></tr>
+<tr><td>2000</td><td>{&#x27;can&#x27;: [291, &#x27;0102030405060708&#x27;]}</td></tr>
+<tr><td>2200</td><td>{&#x27;drive&#x27;: &#x27;part:RV1&#x27;, &#x27;value&#x27;: 2048}</td></tr>
+</table>
+<h2>Reproduce</h2>
+<pre>cd vendor_examples/basics/Hello_World_PLL_Interrupt &amp;&amp; make
+cd ../../.. &amp;&amp; python3 vendor_examples/tools/sil_compare.py vendor_examples/basics/Hello_World_PLL_Interrupt --ms 3000 --record DIR
+python3 vendor_examples/tools/compare_page.py DIR docs/vendor/examples/basics/Hello_World_PLL_Interrupt/index.html</pre>
+<p>Recorded 2026-12-23 15:20 UTC.</p>
+</body></html>
