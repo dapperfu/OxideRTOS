@@ -20,17 +20,39 @@ pub fn enable_interrupts() {
 
 // Memory primitives. `compiler_builtins` ships non-VLE objects, so these are provided here.
 // Volatile accesses stop LLVM turning the loops back into calls.
+/// Purpose: memset, a word at a time when the destination is word aligned.
+/// Rationale: OxideRTOS clears and copies its 110 KB kernel state on the first kernel call; with byte
+///   stores that took about 5 ms longer at 160 MHz and delayed the first task of an RTOS port.
+/// Reference: plans/20261223_044038_vendor-led-blink-xcp-port.md
 #[no_mangle]
 unsafe extern "C" fn memset(d: *mut u8, c: i32, n: usize) -> *mut u8 {
-    for i in 0..n {
+    let mut i = 0;
+    if d as usize % 4 == 0 {
+        let w = (c as u8 as u32) * 0x0101_0101;
+        while i + 4 <= n {
+            (d.add(i) as *mut u32).write_volatile(w);
+            i += 4;
+        }
+    }
+    while i < n {
         d.add(i).write_volatile(c as u8);
+        i += 1;
     }
     d
 }
+/// Purpose: memcpy, a word at a time when both pointers are word aligned (see `memset`).
 #[no_mangle]
 unsafe extern "C" fn memcpy(d: *mut u8, s: *const u8, n: usize) -> *mut u8 {
-    for i in 0..n {
+    let mut i = 0;
+    if (d as usize | s as usize) % 4 == 0 {
+        while i + 4 <= n {
+            (d.add(i) as *mut u32).write_volatile((s.add(i) as *const u32).read_volatile());
+            i += 4;
+        }
+    }
+    while i < n {
         d.add(i).write_volatile(s.add(i).read_volatile());
+        i += 1;
     }
     d
 }
