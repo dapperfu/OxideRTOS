@@ -47,7 +47,7 @@ The three `applications/` ports already done get pages too ("everything").
 - [x] sil_compare.py --record keeps full survey records and verdicts
 - [x] compare_page.py writes a page with plots from a record
 - [x] Port Hello_World
-- [ ] Port Hello_World_PLL
+- [x] Port Hello_World_PLL
 - [ ] Port Hello_World_PLL_Interrupt
 - [ ] Port Hello_World_FreeRTOS
 - [ ] Port Blink5
