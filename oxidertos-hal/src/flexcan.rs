@@ -23,7 +23,6 @@ const RXIMR: usize = 0x880;
 const MCR_MDIS: u32 = 1 << 31;
 const MCR_FRZ: u32 = 1 << 30;
 const MCR_HALT: u32 = 1 << 28;
-const MCR_SOFTRST: u32 = 1 << 25;
 const MCR_FRZACK: u32 = 1 << 24;
 const MCR_LPMACK: u32 = 1 << 20;
 const MCR_SRXDIS: u32 = 1 << 17;
@@ -98,10 +97,13 @@ impl FlexCan {
         b.m32(MCR, 0, MCR_MDIS);
         while b.r32(MCR) & MCR_LPMACK == 0 {}
         b.m32(CTRL1, CTRL1_CLKSRC, if periph_clock { CTRL1_CLKSRC } else { 0 });
+        /* Purpose: Leave disable mode straight into freeze, as NXP's FlexCAN example does.
+         * Rationale: No SOFTRST: QEMU's soft reset restores MDIS and FRZACK never sets.
+         * Every register used here is written below, so a soft reset adds nothing.
+         * Reference: DEVKIT-MPC5744P-Examples FlexCAN_MPC5744P/src/can.c
+         * Reference: plans/20261223_011952_can-heartbeat-4b3.md */
         b.m32(MCR, MCR_MDIS, 0);
         while b.r32(MCR) & MCR_LPMACK != 0 {}
-        b.m32(MCR, 0, MCR_SOFTRST);
-        while b.r32(MCR) & MCR_SOFTRST != 0 {}
         self.freeze();
         b.w32(MCR, MCR_FRZ | MCR_HALT | MCR_SRXDIS | MCR_IRMQ | (MCR_MAXMB & (NUM_MB as u32 - 1)));
         b.w32(
