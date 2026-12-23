@@ -1,0 +1,27 @@
+[package]
+name = "heartbeat"
+version = "0.0.1"
+edition = "2021"
+license = "MIT"
+description = "UNTRACED DEMO: Rust port of NXP's Heartbeat on oxidertos-hal and OxideRTOS"
+publish = false
+
+# Standalone: not part of the oxide_rtos package or its qualified build.
+[workspace]
+
+[[bin]]
+name = "heartbeat"
+path = "src/main.rs"
+
+[dependencies]
+oxidertos-hal = { path = "../../../oxidertos-hal" }
+oxide_rtos = { path = "../../..", default-features = false, features = ["qualified"] }
+vendor-rt = { path = "../../rt" }
+vendor-rtos = { path = "../../rtos" }
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = false
