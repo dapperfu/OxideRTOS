@@ -39,11 +39,21 @@ pub fn delay(ticks: u32) {
     while now().wrapping_sub(t0) < ticks {}
 }
 
-/// Advance channel `n` by `period` from its last compare value, skipping ahead if a period was missed.
+/// Purpose: Advance channel `n` by `period` from its last compare value, skipping ahead if a period was missed.
+/// Rationale: The flag is cleared before CMP is written so a match after the write is kept, and CNT is read
+/// again after the write: if it already passed CMP, the channel would stay silent until the counter wraps.
+/// Constraints: Missed periods are dropped, not replayed.
+/// Reference: plans/20261223_005339_stm-rearm-lost-tick.md
 pub fn rearm_periodic(n: u8, period: u32) {
-    let scheduled = compare(n).wrapping_add(period);
-    let t = now();
-    let next = if t.wrapping_sub(scheduled) < 0x8000_0000 { t.wrapping_add(period) } else { scheduled };
-    STM.w32(ch(n) + CMP, next);
+    let reached = |at: u32| now().wrapping_sub(at) < 0x8000_0000;
     clear(n);
+    let mut next = compare(n).wrapping_add(period);
+    if reached(next) {
+        next = now().wrapping_add(period);
+    }
+    STM.w32(ch(n) + CMP, next);
+    while reached(next) && !pending(n) {
+        next = now().wrapping_add(period);
+        STM.w32(ch(n) + CMP, next);
+    }
 }

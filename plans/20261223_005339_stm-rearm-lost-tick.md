@@ -33,5 +33,5 @@ section longer than one tick would do the same.
 ## TODO
 
 - [x] Save this plan to `plans/`
-- [ ] Re-check CNT after writing CMP in `rearm_periodic`
+- [x] Re-check CNT after writing CMP in `rearm_periodic`
 - [ ] Both DEVKIT images blink for 20 s under QEMU real-time
