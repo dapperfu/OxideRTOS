@@ -1,0 +1,14 @@
+[package]
+name = "vendor-rtos"
+version = "0.0.1"
+edition = "2021"
+license = "MIT"
+description = "UNTRACED DEMO: OxideRTOS glue shared by the vendor_examples ports of NXP's FreeRTOS examples"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+oxidertos-hal = { path = "../../oxidertos-hal" }
+oxide_rtos = { path = "../..", default-features = false, features = ["qualified"] }
