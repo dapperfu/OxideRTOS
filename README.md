@@ -95,8 +95,18 @@ Demos in `devkit-mpc5744p/`:
 | `devkit-mpc5744p` (default) | Red 1 Hz, blue 2 Hz, green dimmed from the potentiometer via the ADC |
 | `rgb_blink` | Red 1 Hz, green 2 Hz, blue 4 Hz, three tasks on `xTaskDelayUntil` |
 
+`rgb_blink` rates, from the 1000 Hz kernel tick (one toggle per half period):
+
+| LED | Pin | Blink rate | Period | Toggle every |
+|-----|-----|-----------|--------|--------------|
+| Red | PC11 | 1 Hz | 1000 ms | 500 ticks |
+| Green | PC12 | 2 Hz | 500 ms | 250 ticks |
+| Blue | PC13 | 4 Hz | 250 ms | 125 ticks |
+
 ```bash
-cd devkit-mpc5744p && make BIN=rgb_blink flash
+cd devkit-mpc5744p
+make BIN=rgb_blink         # -> target/target/release/image/rgb_blink.{elf,hex}
+make BIN=rgb_blink flash
 ```
 
 ## Process
