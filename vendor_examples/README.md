@@ -43,7 +43,7 @@ The comparison takes about 10 minutes per example (two 3 s lockstep surveys).
 | basics/TickBench | done (tick1k variant), on OxideRTOS | no test | same changes on all signals | EQUIVALENT |
 | basics/Heartbeat | done, on OxideRTOS | no test | same changes on all 11 signals, 336 frames each, same frames | DIFFERENT: 0x104 and 0x105 swapped at 2002 ms |
 | basics/Heartbeats-cursor | done, on OxideRTOS | no test | same changes on all 14 signals, 332 frames each, same frames | DIFFERENT: 0x104 and 0x105 swapped at 2002 ms |
-| basics/HeartBeatCAN | done, on OxideRTOS | no test | 300 ms window (see below) | comparison running |
+| basics/HeartBeatCAN | done, on OxideRTOS | no test | 300 ms window (see below): same changes on all 7 signals, same 11 frames on 0x100-0x103 | EQUIVALENT |
 
 sil_compare.py runs the C ELF committed in the NXP repository (`--c-elf` runs another). The Buttons_Pot_CAN_MPC5744P C image was rebuilt in the NXP repository (ccfb91f) because the old one linked a Book E memset that the VLE-only core cannot run; against it the port is EQUIVALENT, with all 9 qemu_test.py checks passing on both.
 
