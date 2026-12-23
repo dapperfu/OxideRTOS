@@ -1,0 +1,70 @@
+{
+ "example": "basics/Heartbeats-cursor",
+ "c_elf": "Heartbeats-cursor.elf",
+ "rust_elf": "heartbeats_cursor.elf",
+ "c_source": {
+  "how": "built by make from the committed sources",
+  "commit": "327df17"
+ },
+ "nxp_commit": "327df17",
+ "oxidertos_commit": "db4e877",
+ "port_uncommitted": false,
+ "qemu": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200",
+ "qemu_version": "QEMU emulator version 11.2.50",
+ "qemu_commit": "2a438f571c",
+ "stimulus": [
+  {
+   "t_ms": 0,
+   "drive": "part:RV1",
+   "value": 0
+  },
+  {
+   "t_ms": 1000,
+   "drive": "part:SW1",
+   "value": 1
+  },
+  {
+   "t_ms": 1200,
+   "drive": "part:SW1",
+   "value": 0
+  },
+  {
+   "t_ms": 1400,
+   "drive": "part:SW2",
+   "value": 1
+  },
+  {
+   "t_ms": 1600,
+   "drive": "part:SW2",
+   "value": 0
+  },
+  {
+   "t_ms": 1800,
+   "drive": "part:RV1",
+   "value": 4095
+  },
+  {
+   "t_ms": 2000,
+   "can": [
+    291,
+    "0102030405060708"
+   ]
+  },
+  {
+   "t_ms": 2200,
+   "drive": "part:RV1",
+   "value": 2048
+  }
+ ],
+ "ms": 3000,
+ "tol_ms": 1.0,
+ "qemu_test": {
+  "c": null,
+  "rust": null
+ },
+ "diffs": [
+  "CAN frame sequence: ('rx', '0x105', 'ff') at 2002.000 ms vs ('rx', '0x104', '01') at 2002.000 ms"
+ ],
+ "verdict": "DIFFERENT",
+ "date": "2026-12-23 16:29 UTC"
+}
