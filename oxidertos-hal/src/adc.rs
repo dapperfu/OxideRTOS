@@ -103,6 +103,30 @@ impl Adc {
     pub fn ctu_triggered(self, on: bool) {
         self.0.m32(MCR, MCR_CTUEN, if on { MCR_CTUEN } else { 0 })
     }
+    /// Purpose: One-shot (normal, not scan) conversion of the channels in `mask`, started by `start_chain`.
+    /// Rationale: NXP's HeartBeatCAN adc_init after calibration: power down, OWREN, MODE = 0, clock, power up,
+    ///   then the channels; `full_clock` selects ADCLKSEL = 1.
+    /// Reference: plans/20261223_101327_vendor-basics-ports-and-comparison-pages.md
+    pub fn oneshot(self, mask: u16, full_clock: bool) {
+        let b = self.0;
+        b.m32(MCR, 0, MCR_PWDN);
+        b.m32(MCR, 0, MCR_OWREN);
+        b.m32(MCR, MCR_MODE_SCAN, 0);
+        b.m32(MCR, MCR_ADCLKSEL, if full_clock { MCR_ADCLKSEL } else { 0 });
+        b.m32(MCR, MCR_PWDN, 0);
+        b.m32(NCMR0, 0, mask as u32);
+    }
+    /// Clear the end-of-chain flag (ISR[ECH]) and start one chain.
+    pub fn start_chain(self) {
+        self.0.w32(ISR, 1);
+        self.0.m32(MCR, 0, MCR_NSTART);
+    }
+    /// The end-of-chain flag ISR[ECH].
+    pub fn chain_done(self) -> bool { self.0.r32(ISR) & 1 != 0 }
+    /// Write 1 to ISR[ECH].
+    pub fn clear_chain(self) { self.0.w32(ISR, 1) }
+    /// Whether the last calibration passed (MSR[CALIBRTD]).
+    pub fn calibrated(self) -> bool { self.0.r32(MSR) & (1 << 31) != 0 }
     pub fn irq_on_channels(self, mask: u16) {
         self.0.w32(CIMR0, mask as u32);
         self.0.w32(IMR, 1 << 1); // MSKECH
