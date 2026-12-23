@@ -67,4 +67,4 @@ Buttons_Pot_CAN_MPC5744P. Later examples each get their own plan.
 - [x] HAL additions for the example
 - [x] Buttons_Pot_CAN_MPC5744P port
 - [x] sil_compare.py; C and Rust give the same results
-- [ ] README with the results
+- [x] README with the results
