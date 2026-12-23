@@ -4,8 +4,11 @@ use crate::reg::Block;
 #[derive(Clone, Copy)]
 pub struct FlexCan(Block);
 pub const FLEXCAN_0: FlexCan = FlexCan(Block(0xFFEC_0000));
-pub const FLEXCAN_1: FlexCan = FlexCan(Block(0xFBEC_0000));
-pub const FLEXCAN_2: FlexCan = FlexCan(Block(0xFFED_0000));
+/// Purpose: FlexCAN_1 and FlexCAN_2 register blocks.
+/// Reference: MPC5744P.h (NXP DEVKIT-MPC5744P examples), CAN_1 at 0xFFEC4000, CAN_2 at 0xFFEC8000
+/// Reference: plans/20261223_011824_flexcan-base-addresses.md
+pub const FLEXCAN_1: FlexCan = FlexCan(Block(0xFFEC_4000));
+pub const FLEXCAN_2: FlexCan = FlexCan(Block(0xFFEC_8000));
 
 const MCR: usize = 0x00;
 const CTRL1: usize = 0x04;

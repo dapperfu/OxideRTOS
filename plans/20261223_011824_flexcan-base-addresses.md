@@ -27,4 +27,4 @@ Set FLEXCAN_1 = 0xFFEC_4000 and FLEXCAN_2 = 0xFFEC_8000, citing the header.
 ## TODO
 
 - [x] Save this plan to `plans/`
-- [ ] Set FLEXCAN_1 and FLEXCAN_2 to the NXP header bases
+- [x] Set FLEXCAN_1 and FLEXCAN_2 to the NXP header bases
