@@ -31,5 +31,5 @@ PLL0DV[RFDPHI1] as 4 bits at 30-27; the HAL shifts a 6-bit field by 25.
 ## TODO
 
 - [x] Save this plan to `plans/`
-- [ ] Move PLLDIG to 0xFFFB_0100 and fix the PLL0DV RFDPHI1 field
+- [x] Move PLLDIG to 0xFFFB_0100 and fix the PLL0DV RFDPHI1 field
 - [ ] Both DEVKIT images blink on qemu-system-e200 with -icount shift=4, no debugger

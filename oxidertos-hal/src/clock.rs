@@ -12,7 +12,11 @@ const ME_DRUN_MC: usize = 0x2C;
 const ME_RUN0_MC: usize = 0x30;
 const KEY: u32 = 0x5AF0;
 
-const PLLDIG: Block = Block(0xFFFB_0080);
+/// Purpose: PLLDIG register block.
+/// Rationale: 0xFFFB_0080 is XOSC; the PLL dividers written there left PLL0 unable to lock.
+/// Reference: MPC5744P.h (NXP DEVKIT-MPC5744P examples), PLLDIG at 0xFFFB0100
+/// Reference: plans/20261223_011413_plldig-base-address.md
+const PLLDIG: Block = Block(0xFFFB_0100);
 const PLL0CR: usize = 0x00;
 const PLL0SR: usize = 0x04;
 const PLL0DV: usize = 0x08;
@@ -72,7 +76,7 @@ pub fn init(pll: Pll0, xosc_hz: u32) -> Clocks {
     PLLDIG.w32(PLL0CR, 0);
     PLLDIG.w32(
         PLL0DV,
-        ((pll.rfdphi1 as u32 & 0x3F) << 25) | ((pll.rfdphi as u32 & 0x3F) << 16)
+        ((pll.rfdphi1 as u32 & 0xF) << 27) | ((pll.rfdphi as u32 & 0x3F) << 16)
             | ((pll.prediv as u32 & 7) << 12) | (pll.mfd as u32 & 0x7F),
     );
 
