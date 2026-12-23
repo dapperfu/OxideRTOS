@@ -1,0 +1,9 @@
+[package]
+name = "vendor-rt"
+version = "0.0.1"
+edition = "2021"
+license = "MIT"
+description = "UNTRACED DEMO: runtime glue shared by the Rust ports of the NXP DEVKIT-MPC5744P examples"
+publish = false
+
+[dependencies]
