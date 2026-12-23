@@ -82,8 +82,9 @@ and 0x4B3 in 1.5 s of virtual time.
 
 ## xcp_blink: LED blinking under XCP calibration
 
-`src/bin/xcp_blink.rs` links the Rust XCP server
-(`/projects/xcp-tools-rs/server-reference/rust/xcp-server`, no_std) into the image.
+`src/bin/xcp_blink.rs` links the Rust XCP server (no_std) from the
+`third-party/xcp-tools-rs` submodule into the image. Fetch it first with
+`git submodule update --init third-party/xcp-tools-rs`.
 
 - A 100 ms task blinks red at 0.5 Hz, blue at 1 Hz and green at 2 Hz. Green is
   200 ms on, 300 ms off: a 100 ms task cannot make 250 ms halves.

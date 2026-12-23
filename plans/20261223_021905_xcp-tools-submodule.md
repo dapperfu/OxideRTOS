@@ -32,4 +32,4 @@ point the dependency at it, so the example builds from a fresh clone.
 - [x] Save this plan to `plans/`
 - [x] Add the submodule
 - [x] Point the dependency at it; xcp_blink builds and its SIL test passes
-- [ ] README note
+- [x] README note
