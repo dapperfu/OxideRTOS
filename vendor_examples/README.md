@@ -34,7 +34,7 @@ The comparison takes about 10 minutes per example (two 3 s lockstep surveys).
 |---------|------|------------------------|------------|--------|
 | applications/Buttons_Pot_CAN_MPC5744P | done | 9 pass / same 9 pass | same changes on all 11 signals, 300 frames 0x120 each | EQUIVALENT |
 | applications/LED_Blink_XCP_MPC5744P | done, on OxideRTOS | 18 pass / same 18 pass | same changes on all 11 signals, first changes within 1 ms | EQUIVALENT |
-| applications/Turn_Signal_MPC5744P | done | 27 pass, 2 fail / same 27 pass, same 2 fail | same changes on all 13 signals, 30 frames each on 0x140 and 0x141 | EQUIVALENT |
+| applications/Turn_Signal_MPC5744P | done | 29 pass / same 29 pass | same changes on all 13 signals, 30 frames each on 0x140 and 0x141 | EQUIVALENT |
 
 sil_compare.py runs the C ELF committed in the NXP repository (`--c-elf` runs another). The Buttons_Pot_CAN_MPC5744P C image was rebuilt in the NXP repository (ccfb91f) because the old one linked a Book E memset that the VLE-only core cannot run; against it the port is EQUIVALENT, with all 9 qemu_test.py checks passing on both.
 
@@ -53,4 +53,4 @@ in the model, not the ports.
   sizes as the C server; measurements keep the C names, so `qemu_test.py` finds them with nm.
 - No A2L files: this build keeps no DWARF.
 
-Turn_Signal_MPC5744P: the two UART checks of its qemu_test.py fail on the C image and the port alike. The test logs QEMU's first serial port (LINFlexD_0), while the example writes on LINFlexD_1, the second.
+Turn_Signal_MPC5744P: its qemu_test.py logged LINFlexD_0 while the example writes on LINFlexD_1; with that fixed in the NXP repository (2026-12-23) all 29 checks pass on the C image and the port.
