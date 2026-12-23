@@ -30,6 +30,7 @@ const MCR_IRMQ: u32 = 1 << 16;
 const MCR_MAXMB: u32 = 0x7F;
 const CTRL1_CLKSRC: u32 = 1 << 13;
 const CTRL1_LPB: u32 = 1 << 12;
+const CTRL1_SMP: u32 = 1 << 7;
 
 const CODE_RX_INACTIVE: u32 = 0x0;
 const CODE_RX_EMPTY: u32 = 0x4;
@@ -63,15 +64,21 @@ impl Frame {
 
 /// Bit timing. Bit time = (1 + PROPSEG+1 + PSEG1+1 + PSEG2+1) tq, tq = clk / (PRESDIV+1).
 #[derive(Clone, Copy)]
-pub struct Timing { pub presdiv: u8, pub propseg: u8, pub pseg1: u8, pub pseg2: u8, pub rjw: u8 }
+/// `smp`: three samples per bit (CTRL1.SMP) instead of one.
+pub struct Timing { pub presdiv: u8, pub propseg: u8, pub pseg1: u8, pub pseg2: u8, pub rjw: u8, pub smp: bool }
 
 impl Timing {
     /// 500 kbit/s from a 40 MHz clock (XOSC on the DEVKIT): 16 tq, 87.5% sample point.
-    pub const K500_40MHZ: Timing = Timing { presdiv: 4, propseg: 5, pseg1: 6, pseg2: 1, rjw: 1 };
+    pub const K500_40MHZ: Timing = Timing { presdiv: 4, propseg: 5, pseg1: 6, pseg2: 1, rjw: 1, smp: false };
     /// 1 Mbit/s from 40 MHz: presdiv 4 -> 8 MHz tq, 8 tq/bit, 75% sample point.
-    pub const M1_40MHZ: Timing = Timing { presdiv: 4, propseg: 2, pseg1: 1, pseg2: 1, rjw: 1 };
+    pub const M1_40MHZ: Timing = Timing { presdiv: 4, propseg: 2, pseg1: 1, pseg2: 1, rjw: 1, smp: false };
     /// 250 kbit/s from 40 MHz.
-    pub const K250_40MHZ: Timing = Timing { presdiv: 9, propseg: 5, pseg1: 6, pseg2: 1, rjw: 1 };
+    pub const K250_40MHZ: Timing = Timing { presdiv: 9, propseg: 5, pseg1: 6, pseg2: 1, rjw: 1, smp: false };
+    /// Purpose: 500 kbit/s from 40 MHz as NXP's DEVKIT examples set it: CTRL1 = 0x04DB0086.
+    /// Rationale: 16 tq (1 + 7 + 4 + 4), sample point 75 %, three samples per bit, RJW 4.
+    /// Reference: NXP DEVKIT-MPC5744P examples, Buttons_Pot_CAN_MPC5744P/src/can.c can_init()
+    /// Reference: plans/20261223_024108_vendor-examples-rust-ports.md
+    pub const NXP_K500_40MHZ: Timing = Timing { presdiv: 4, propseg: 6, pseg1: 3, pseg2: 3, rjw: 3, smp: true };
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -111,7 +118,8 @@ impl FlexCan {
             ((t.presdiv as u32) << 24) | ((t.rjw as u32 & 3) << 22) | ((t.pseg1 as u32 & 7) << 19)
                 | ((t.pseg2 as u32 & 7) << 16) | (t.propseg as u32 & 7)
                 | if periph_clock { CTRL1_CLKSRC } else { 0 }
-                | if loopback { CTRL1_LPB } else { 0 },
+                | if loopback { CTRL1_LPB } else { 0 }
+                | if t.smp { CTRL1_SMP } else { 0 },
         );
         for n in 0..NUM_MB {
             let o = Self::mb(n);
