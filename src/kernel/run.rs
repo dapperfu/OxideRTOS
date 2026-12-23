@@ -31,14 +31,21 @@ const _: () = assert!(core::mem::size_of::<Task>() <= core::mem::size_of::<Stati
 
 /// Borrow the kernel. The closure must not switch context.
 pub(super) fn with_kernel<R>(body: impl FnOnce(&mut Kernel) -> R) -> R {
-    // SAFETY: the kernel lives for the process. The closure returns before `reschedule` switches.
-    unsafe {
+    /* Purpose: Keep the tick ISR out of the kernel while a task holds this borrow.
+     * Rationale: The ISR takes the same `&mut Kernel`; masking makes the two borrows disjoint.
+     * Reference: plans/20261223_003059_e200-kernel-interrupt-masking.md */
+    let saved = port::irq_save();
+    // SAFETY: the kernel lives for the process. The closure returns before `reschedule` switches,
+    // and interrupts are masked, so no ISR holds a second borrow.
+    let result = unsafe {
         let kernel = &mut *KERNEL.0.get();
         if !READY.swap(true, Ordering::SeqCst) {
             kernel.reset();
         }
         body(kernel)
-    }
+    };
+    port::irq_restore(saved);
+    result
 }
 
 pub(super) fn pend_assert() {
@@ -64,6 +71,11 @@ pub(super) fn malloc_failed() {
 }
 
 pub(super) fn reschedule() {
+    /* Purpose: Hold the interrupt mask from `plan` until the stack has switched.
+     * Rationale: `plan` makes the new task current first; a tick before the switch would save
+     * the old stack into the new task's slot. The resumed context restores its own mask.
+     * Reference: plans/20261223_003059_e200-kernel-interrupt-masking.md */
+    let saved = port::irq_save();
     let switch = with_kernel(|kernel| kernel.plan());
     report_overflow();
     if let Some((old, new)) = switch {
@@ -71,6 +83,7 @@ pub(super) fn reschedule() {
         // The kernel borrow has ended.
         unsafe { port::switch(old, new) }
     }
+    port::irq_restore(saved);
 }
 
 /// @relation(SRS-KRN-007)
