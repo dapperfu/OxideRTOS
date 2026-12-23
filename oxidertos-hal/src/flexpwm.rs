@@ -3,8 +3,8 @@ use crate::reg::Block;
 
 #[derive(Clone, Copy)]
 pub struct FlexPwm(Block);
-pub const FLEXPWM_0: FlexPwm = FlexPwm(Block(0xFFE2_4000));
-pub const FLEXPWM_1: FlexPwm = FlexPwm(Block(0xFFE2_8000));
+pub const FLEXPWM_0: FlexPwm = FlexPwm(Block(0xFBC0_0000));
+pub const FLEXPWM_1: FlexPwm = FlexPwm(Block(0xFFC0_4000));
 
 const SM: usize = 0x60;
 const INIT: usize = 0x02;
