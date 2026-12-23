@@ -23,15 +23,20 @@ pub fn apply() {
 }
 
 /// PCTL indices (RM "Peripheral control registers" table).
+/// Purpose: MC_ME PCTL index of each peripheral this HAL gates.
+/// Rationale: Several numbers were wrong (ADC_1 was 238, but 238 is not ADC_1 and 239 is SGEN_0);
+///   every entry is now taken from NXP's header.
+/// Reference: MPC5744P.h (NXP DEVKIT-MPC5744P examples), struct MC_ME_tag PCTLn comments
+/// Reference: plans/20261223_024108_vendor-examples-rust-ports.md
 pub mod pctl {
     pub const DSPI_0: u16 = 99; pub const DSPI_1: u16 = 98;
-    pub const DSPI_2: u16 = 97; pub const DSPI_3: u16 = 96;
+    pub const DSPI_2: u16 = 209; pub const DSPI_3: u16 = 208;
     pub const FLEXCAN_0: u16 = 79; pub const FLEXCAN_1: u16 = 78; pub const FLEXCAN_2: u16 = 77;
     pub const LINFLEX_0: u16 = 204; pub const LINFLEX_1: u16 = 91;
-    pub const FLEXPWM_0: u16 = 255; pub const FLEXPWM_1: u16 = 59;
-    pub const ETIMER_0: u16 = 247; pub const ETIMER_1: u16 = 248; pub const ETIMER_2: u16 = 249;
-    pub const CTU_0: u16 = 241; pub const CTU_1: u16 = 57;
-    pub const ADC_0: u16 = 237; pub const ADC_1: u16 = 238;
-    pub const ADC_2: u16 = 239; pub const ADC_3: u16 = 240;
+    pub const FLEXPWM_0: u16 = 255; pub const FLEXPWM_1: u16 = 144;
+    pub const ETIMER_0: u16 = 247; pub const ETIMER_1: u16 = 137; pub const ETIMER_2: u16 = 245;
+    pub const CTU_0: u16 = 251; pub const CTU_1: u16 = 141;
+    pub const ADC_0: u16 = 237; pub const ADC_1: u16 = 126;
+    pub const ADC_2: u16 = 235; pub const ADC_3: u16 = 124;
     pub const PIT_0: u16 = 30;
 }
