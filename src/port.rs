@@ -92,6 +92,9 @@ mod abi {
 /// VLE frame shared with `src/port_e200.s`.
 #[cfg(target_arch = "powerpc")]
 const E200_FRAME_BYTES: usize = 96;
+/// Back chain (zero, ends the chain) and LR save word the EABI keeps above r1, padded to 16.
+#[cfg(target_arch = "powerpc")]
+const E200_CALLER_BYTES: usize = 16;
 #[cfg(target_arch = "powerpc")]
 const E200_OFF_LR: usize = 4;
 #[cfg(target_arch = "powerpc")]
@@ -99,7 +102,7 @@ const E200_OFF_MSR: usize = 12;
 
 #[cfg(target_arch = "powerpc")]
 mod abi {
-    use super::{E200_FRAME_BYTES, E200_OFF_LR, E200_OFF_MSR};
+    use super::{E200_CALLER_BYTES, E200_FRAME_BYTES, E200_OFF_LR, E200_OFF_MSR};
 
     extern "C" {
         fn oxide_context_switch(old_sp: *mut u64, new_sp: *mut u64);
@@ -141,13 +144,19 @@ mod abi {
     /// # Safety
     ///
     /// `stack` points at `bytes` writable bytes. `entry` is the task trampoline.
-    /// `bytes` is at least the 96-byte frame written by this function.
+    /// `bytes` is at least the 112 bytes (frame plus caller words) written by this function.
     pub unsafe fn prepare_stack(stack: *mut u8, bytes: usize, entry: usize) -> u64 {
         // SAFETY: The caller provides the task stack. The frame is written at the high
         // end and remains inside that stack because the caller sized it for a frame.
         unsafe {
+            /* Purpose: Leave the EABI back chain and LR save words above the first frame.
+             * Rationale: After the switch pops its frame, r1 is `top`; the task's first call
+             * stores LR at 4(r1). Without this room it wrote into the TCB above the stack.
+             * Reference: plans/20261223_003059_e200-kernel-interrupt-masking.md */
             let mut top = stack.add(bytes) as usize;
-            top &= !7;
+            top &= !15;
+            top = top.saturating_sub(E200_CALLER_BYTES);
+            core::ptr::write_bytes(top as *mut u8, 0, E200_CALLER_BYTES);
             let sp = top.saturating_sub(E200_FRAME_BYTES);
             let frame = sp as *mut u8;
             core::ptr::write_bytes(frame, 0, E200_FRAME_BYTES);

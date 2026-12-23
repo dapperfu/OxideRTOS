@@ -50,5 +50,5 @@ wrote into the TCB that sits above the stack. `prepare_stack` must leave
 - [x] Save this plan to `plans/`
 - [x] Add `irq_save`/`irq_restore` to the e200 and host ports
 - [x] Mask interrupts in `with_kernel` and across `reschedule`
-- [ ] Reserve the EABI back-chain and LR save words above a new task's first frame in `prepare_stack`
+- [x] Reserve the EABI back-chain and LR save words above a new task's first frame in `prepare_stack`
 - [ ] Host tests pass; rgb_blink toggles all three LEDs under QEMU (PLL poll skipped)
