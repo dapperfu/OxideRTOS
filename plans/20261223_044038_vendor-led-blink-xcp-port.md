@@ -57,5 +57,5 @@ checked with `vendor_examples/tools/sil_compare.py`.
 - [x] Save this plan in `plans/`.
 - [x] `common.mk`: optional RTOS link.
 - [x] Port crate: Cargo.toml, Makefile, main.rs, stimulus.
-- [ ] `sil_compare.py` result EQUIVALENT, differences fixed.
-- [ ] README status row.
+- [x] `sil_compare.py` result EQUIVALENT, differences fixed.
+- [x] README status row.

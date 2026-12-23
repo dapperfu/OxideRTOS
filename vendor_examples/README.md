@@ -33,6 +33,9 @@ The comparison takes about 10 minutes per example (two 3 s lockstep surveys).
 | Example | Port | qemu_test.py, C / Rust | SIL survey | Result |
 |---------|------|------------------------|------------|--------|
 | applications/Buttons_Pot_CAN_MPC5744P | done | 7 pass, 2 fail / same 7 pass, same 2 fail | same changes on all 11 signals, 300 frames 0x120 each | EQUIVALENT |
+| applications/LED_Blink_XCP_MPC5744P | done, on OxideRTOS | 18 pass / same 18 pass | same changes on all 11 signals, first changes within 1 ms | EQUIVALENT |
+
+The C Buttons_Pot_CAN_MPC5744P.elf was rebuilt on 2026-12-23 at 04:46, after that comparison; the rebuilt image stops in the program exception vector under SIL and fails its own qemu_test.py, while the port is unchanged.
 
 The two `qemu_test.py` checks that fail fail on the C image too, on the current QEMU fork:
 after the test sets the potentiometer to 4095, both images report 0. A probe showed the
