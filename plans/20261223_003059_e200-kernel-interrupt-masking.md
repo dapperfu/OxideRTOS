@@ -31,6 +31,12 @@ EABI callee stores LR at 4(r1) of its caller's frame, so the first call
 wrote into the TCB that sits above the stack. `prepare_stack` must leave
 16 bytes (back chain = 0, LR save slot) above the switch frame.
 
+With the stack fix QEMU no longer aborted, but idle ended up running with
+MSR[EE]=0 for good. The external ISR in `examples/devkit_mpc5744p_boot.s`
+saves SRR0 at 4(r1); `oxide_on_tick` stores its LR in that word, so `rfi`
+returned into the ISR epilogue, which then ran again on the frame above and
+restored SRR1 = 0.
+
 ## Questions (answered with defaults; the user said "Fix masking first")
 
 1. Mask with MSR[EE] or INTC CPR? Default: MSR[EE]; only one interrupt source is used and it is simplest.
@@ -51,4 +57,5 @@ wrote into the TCB that sits above the stack. `prepare_stack` must leave
 - [x] Add `irq_save`/`irq_restore` to the e200 and host ports
 - [x] Mask interrupts in `with_kernel` and across `reschedule`
 - [x] Reserve the EABI back-chain and LR save words above a new task's first frame in `prepare_stack`
+- [ ] Move SRR0 out of the callee LR save word (offset 4) in the boot file's external ISR frame
 - [ ] Host tests pass; rgb_blink toggles all three LEDs under QEMU (PLL poll skipped)
