@@ -236,6 +236,18 @@ extern "C" fn _start() -> ! {
     // system160mhz: PLL0 at 160 MHz from the 40 MHz crystal, PBRIDGE = SYS / 4 = 40 MHz.
     let clocks = clock::init(clock::Pll0::MHZ160_FROM_40, board::XOSC_HZ);
 
+    /* Purpose: Build the XCP server (xcp_port_init) before the PIT starts.
+     * Rationale: It touches no hardware, but clearing its DAQ tables takes longer than the first
+     *   39 us PWM step; built after led_init, as in C, the first tick passed before the main loop
+     *   read it and every CAN frame came 10 ms late compared with the C image under SIL.
+     * Reference: plans/20261223_024108_vendor-examples-rust-ports.md */
+    // SAFETY: the regions are the device's SRAM, local data RAM and flash, as xcp_mem_ok allows.
+    let memory = unsafe { Regions::new(&REGIONS) };
+    let clock = FnClock(|| led_ticks().wrapping_mul(10_000));
+    let mut xcp: Server<_, _, 8, 8, 2, 16, 64> =
+        Server::new(Config::new("Buttons_Pot_CAN_MPC5744P").events(&EVENTS), memory, clock);
+    let mut tx = XcpTx { failed: false };
+
     let mut buttons = Buttons::init();
     adc_init(clocks.sys_hz);
     led_init();
@@ -245,14 +257,6 @@ extern "C" fn _start() -> ! {
     can.configure_tx(CAN_MB_DEVKIT_IO);
     can.configure_tx(CAN_MB_XCP_TX);
     can.configure_rx(CAN_MB_XCP_RX, CAN_ID_XCP_CMD, 0x7FF);
-
-    // xcp_port_init: the server on CAN, event "10ms", timestamp in microseconds from the tick.
-    // SAFETY: the regions are the device's SRAM, local data RAM and flash, as xcp_mem_ok allows.
-    let memory = unsafe { Regions::new(&REGIONS) };
-    let clock = FnClock(|| led_ticks().wrapping_mul(10_000));
-    let mut xcp: Server<_, _, 8, 8, 2, 16, 64> =
-        Server::new(Config::new("Buttons_Pot_CAN_MPC5744P").events(&EVENTS), memory, clock);
-    let mut tx = XcpTx { failed: false };
 
     let mut tick = led_ticks();
     loop {
