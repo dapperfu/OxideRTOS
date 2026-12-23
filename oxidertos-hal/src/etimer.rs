@@ -3,9 +3,9 @@ use crate::reg::Block;
 
 #[derive(Clone, Copy)]
 pub struct ETimer(Block);
-pub const ETIMER_0: ETimer = ETimer(Block(0xFFE1_8000));
-pub const ETIMER_1: ETimer = ETimer(Block(0xFFE1_C000));
-pub const ETIMER_2: ETimer = ETimer(Block(0xFFE2_0000));
+pub const ETIMER_0: ETimer = ETimer(Block(0xFBC2_0000));
+pub const ETIMER_1: ETimer = ETimer(Block(0xFFC2_4000));
+pub const ETIMER_2: ETimer = ETimer(Block(0xFBC2_8000));
 
 const CH: usize = 0x20;
 const COMP1: usize = 0x00;
