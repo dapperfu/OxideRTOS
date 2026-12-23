@@ -3,10 +3,10 @@ use crate::reg::Block;
 
 #[derive(Clone, Copy)]
 pub struct Adc(Block);
-pub const ADC_0: Adc = Adc(Block(0xFFE0_0000));
+pub const ADC_0: Adc = Adc(Block(0xFBE0_0000));
 pub const ADC_1: Adc = Adc(Block(0xFFE0_4000));
-pub const ADC_2: Adc = Adc(Block(0xFBE0_0000));
-pub const ADC_3: Adc = Adc(Block(0xFBE0_4000));
+pub const ADC_2: Adc = Adc(Block(0xFBE0_8000));
+pub const ADC_3: Adc = Adc(Block(0xFFE0_C000));
 
 const MCR: usize = 0x00;
 const MSR: usize = 0x04;
