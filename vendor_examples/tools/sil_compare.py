@@ -28,6 +28,7 @@ NXP = os.environ.get("NXP_EXAMPLES", "/projects/DEVKIT-MPC5744P-Examples")
 QEMU = os.environ.get("E200_QEMU", "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200")
 QEMU_SRC = os.environ.get("E200_QEMU_SRC", "/projects/qemu/qemu-powerpc-e200-eabi")
 NM = "/opt/e200-toolchain/bin/powerpc-unknown-eabi-llvm-nm"
+C_SOURCE = {"how": "given with --c-elf"}  # filled in by committed_elf / built_elf for the record
 NS_SH = "ip link add vcan0 type vcan && ip link set vcan0 up && exec \"$@\""
 
 
@@ -48,10 +49,10 @@ def qemu_test(c_dir, elf):
     return [l for l in r.stdout.splitlines() if l.startswith(("PASS:", "FAIL:"))]
 
 
-def survey(elf, stimulus, ms, out):
+def survey(elf, stimulus, ms, out, full=False):
     cmd = [sys.executable, os.path.join(NXP, "tests", "sil_survey.py"), "--qemu", QEMU,
            "--qemu-src", QEMU_SRC, "--nm", NM, "--elf", elf, "--ms", str(ms), "--can-if", "vcan0",
-           "--out", out]
+           "--out", out] + (["--full"] if full else [])
     if stimulus:
         cmd += ["--stimulus", stimulus]
     r = in_ns(cmd, timeout=1800)
@@ -111,8 +112,7 @@ def committed_elf(c_dir, name, tmp):
     rel = os.path.relpath(os.path.join(c_dir, name + ".elf"), NXP)
     blob = subprocess.run(["git", "-C", NXP, "show", "HEAD:" + rel], capture_output=True)
     if blob.returncode != 0:
-        print(f"sil_compare: {rel} is not committed in {NXP} (use --c-elf)", file=sys.stderr)
-        return None
+        return built_elf(c_dir, name)
     rev = subprocess.run(["git", "-C", NXP, "log", "-1", "--format=%h %cs", "--", rel],
                          capture_output=True, text=True).stdout.strip()
     out = os.path.join(tmp, name + ".elf")
@@ -122,7 +122,33 @@ def committed_elf(c_dir, name, tmp):
     if os.path.exists(work) and open(work, "rb").read() != blob.stdout:
         print(f"sil_compare: note: working-tree {rel} differs from the committed one, which is used")
     print(f"C commit: {rev}")
+    C_SOURCE.update(how="committed", commit=rev)
     return out
+
+
+# Purpose: Build the C example from its committed sources when its ELF is not committed.
+# Rationale: Most NXP examples commit sources only; a clean make of an unmodified tree is that commit's build.
+# Assumptions: make in the example directory writes <name>.elf there (make/include.mk).
+# Constraints: Refuses when tracked files of the repository differ from HEAD, so the build is the commit.
+# Reference: plans/20261223_101327_vendor-basics-ports-and-comparison-pages.md
+def built_elf(c_dir, name):
+    dirty = subprocess.run(["git", "-C", NXP, "status", "--porcelain", "--untracked-files=no"],
+                           capture_output=True, text=True).stdout.strip()
+    if dirty:
+        print(f"sil_compare: {name}.elf is not committed and {NXP} has local changes:\n{dirty}",
+              file=sys.stderr)
+        return None
+    for target in ("clean", "all"):
+        r = subprocess.run(["make", "-C", c_dir, target], capture_output=True, text=True)
+        if r.returncode != 0 and target == "all":
+            print(f"sil_compare: make of {c_dir} failed:\n{r.stdout[-2000:]}{r.stderr[-2000:]}",
+                  file=sys.stderr)
+            return None
+    rev = subprocess.run(["git", "-C", NXP, "rev-parse", "--short", "HEAD"],
+                         capture_output=True, text=True).stdout.strip()
+    print(f"C commit: built by make from {rev} (the ELF is not committed)")
+    C_SOURCE.update(how="built by make from the committed sources", commit=rev)
+    return os.path.join(c_dir, name + ".elf")
 
 
 def main():
@@ -131,6 +157,7 @@ def main():
     ap.add_argument("--ms", type=int, default=3000, help="virtual time of each survey")
     ap.add_argument("--tol-ms", type=float, default=1.0, help="allowed time difference of an event")
     ap.add_argument("--c-elf", help="C ELF to run instead of the one committed in the NXP repository")
+    ap.add_argument("--record", help="directory to keep both full survey records, verdicts and the result in")
     a = ap.parse_args()
 
     port = os.path.abspath(a.example)
@@ -162,8 +189,10 @@ def main():
             if tc != tr:
                 failed = True
         with tempfile.TemporaryDirectory() as tmp:
-            sc = survey(c_elf, stimulus, a.ms, os.path.join(tmp, "c.json"))
-            sr = survey(r_elf, stimulus, a.ms, os.path.join(tmp, "r.json"))
+            out = a.record or tmp
+            os.makedirs(out, exist_ok=True)
+            sc = survey(c_elf, stimulus, a.ms, os.path.join(out, "c.json"), full=bool(a.record))
+            sr = survey(r_elf, stimulus, a.ms, os.path.join(out, "r.json"), full=bool(a.record))
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as e:
         print(f"sil_compare: {e}", file=sys.stderr)
         return 2
@@ -181,7 +210,33 @@ def main():
         print(f"  DIFF {d}")
     failed = failed or bool(diffs)
     print("\nEQUIVALENT" if not failed else "\nDIFFERENT")
+    if a.record:
+        write_record(a, port, c_elf, r_elf, stimulus, tc, tr, diffs, failed)
     return 1 if failed else 0
+
+
+# Purpose: Keep what a comparison page needs next to the two survey records.
+# Reference: plans/20261223_101327_vendor-basics-ports-and-comparison-pages.md
+def write_record(a, port, c_elf, r_elf, stimulus, tc, tr, diffs, failed):
+    def git(repo, *args):
+        return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True).stdout.strip()
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.dirname(os.path.dirname(here))
+    qv = subprocess.run([QEMU, "--version"], capture_output=True, text=True).stdout.splitlines()
+    meta = {
+        "example": os.path.relpath(port, os.path.join(root, "vendor_examples")),
+        "c_elf": os.path.basename(c_elf), "rust_elf": os.path.basename(r_elf), "c_source": C_SOURCE,
+        "nxp_commit": git(NXP, "rev-parse", "--short", "HEAD"),
+        "oxidertos_commit": git(root, "rev-parse", "--short", "HEAD"),
+        "qemu": QEMU, "qemu_version": qv[0] if qv else "", "qemu_commit": git(QEMU_SRC, "rev-parse", "--short", "HEAD"),
+        "stimulus": json.load(open(stimulus))["steps"] if stimulus else [],
+        "ms": a.ms, "tol_ms": a.tol_ms,
+        "qemu_test": {"c": tc, "rust": tr},
+        "diffs": diffs, "verdict": "DIFFERENT" if failed else "EQUIVALENT",
+        "date": subprocess.run(["date", "-u", "+%Y-%m-%d %H:%M UTC"], capture_output=True, text=True).stdout.strip(),
+    }
+    with open(os.path.join(a.record, "meta.json"), "w") as f:
+        json.dump(meta, f, indent=1)
 
 
 if __name__ == "__main__":
