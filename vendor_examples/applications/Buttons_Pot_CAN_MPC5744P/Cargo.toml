@@ -1,0 +1,26 @@
+[package]
+name = "buttons_pot_can"
+version = "0.0.1"
+edition = "2021"
+license = "MIT"
+description = "UNTRACED DEMO: Rust port of NXP's Buttons_Pot_CAN_MPC5744P on oxidertos-hal"
+publish = false
+
+# Standalone: not part of the oxide_rtos package or its qualified build.
+[workspace]
+
+[[bin]]
+name = "buttons_pot_can"
+path = "src/main.rs"
+
+[dependencies]
+oxidertos-hal = { path = "../../../oxidertos-hal" }
+vendor-rt = { path = "../../rt" }
+xcp-server = { path = "../../../third-party/xcp-tools-rs/server-reference/rust/xcp-server", default-features = false, features = ["macros"] }
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = false
