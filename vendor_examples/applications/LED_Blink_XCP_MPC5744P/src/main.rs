@@ -247,12 +247,12 @@ impl Transmit for CanTx {
 ///   so it samples the same values the C loop task does.
 /// Reference: plans/20261223_044038_vendor-led-blink-xcp-port.md
 extern "C" fn xcp_task(_: *mut c_void) {
+    start_tick();
     // SAFETY: the regions are the device's SRAM, local data RAM and flash, as xcp_mem_ok allows.
     let memory = unsafe { Regions::new(&REGIONS) };
     let clock = FnClock(|| xTaskGetTickCount().wrapping_mul(1_000_000 / configTICK_RATE_HZ));
     let mut server: Server<_, _, 8, 8, 4, 16, 64> =
         Server::new(Config::new("LED_Blink_XCP_MPC5744P").events(&EVENTS), memory, clock);
-    start_tick();
     let can = flexcan::FLEXCAN_0;
     let mut tx = CanTx;
     loop {
@@ -268,7 +268,12 @@ extern "C" fn xcp_task(_: *mut c_void) {
     }
 }
 
-/// port.c vPortSetupTimerInterrupt: PIT_0 channel 0 at the tick rate, vector 226 at priority 2.
+/// Purpose: port.c vPortSetupTimerInterrupt: PIT_0 channel 0 at the tick rate, vector 226 at priority 2.
+/// Rationale: Started by the first task to run, before anything else, which is where the C FreeRTOS
+///   port starts it (the end of vTaskStartScheduler). Started before vTaskStartScheduler, the ticks
+///   during its set-up (interrupts off) were lost and every LED change came about 20 ms later than
+///   from the C image under SIL.
+/// Reference: plans/20261223_044038_vendor-led-blink-xcp-port.md
 fn start_tick() {
     pit::enable(true);
     pit::start(0, PIT_CLOCK_HZ / configTICK_RATE_HZ, true);
