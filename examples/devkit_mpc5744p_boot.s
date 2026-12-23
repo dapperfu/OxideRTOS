@@ -113,11 +113,15 @@ oxide_ivpr_base:
 	.space 12
 	.globl oxide_external_isr
 	.type oxide_external_isr, @function
+# Purpose: Save the interrupted context, call oxide_on_tick, and return with rfi.
+# Rationale: Bytes 0-7 of this frame are the EABI back chain and the LR word that
+# the callee writes; SRR0 at 4(r1) was overwritten by oxide_on_tick's LR.
+# Reference: plans/20261223_003059_e200-kernel-interrupt-masking.md
 oxide_external_isr:
 	e_stwu 1, -80(1)
 	e_stw 0, 68(1)
 	mfsrr0 0
-	e_stw 0, 4(1)
+	e_stw 0, 72(1)
 	mfsrr1 0
 	e_stw 0, 8(1)
 	mfcr 0
@@ -159,7 +163,7 @@ oxide_external_isr:
 	mtcr 0
 	e_lwz 0, 8(1)
 	mtsrr1 0
-	e_lwz 0, 4(1)
+	e_lwz 0, 72(1)
 	mtsrr0 0
 	e_lwz 0, 68(1)
 	e_addi 1, 1, 80

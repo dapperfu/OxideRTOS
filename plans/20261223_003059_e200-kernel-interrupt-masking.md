@@ -57,5 +57,5 @@ restored SRR1 = 0.
 - [x] Add `irq_save`/`irq_restore` to the e200 and host ports
 - [x] Mask interrupts in `with_kernel` and across `reschedule`
 - [x] Reserve the EABI back-chain and LR save words above a new task's first frame in `prepare_stack`
-- [ ] Move SRR0 out of the callee LR save word (offset 4) in the boot file's external ISR frame
+- [x] Move SRR0 out of the callee LR save word (offset 4) in the boot file's external ISR frame
 - [ ] Host tests pass; rgb_blink toggles all three LEDs under QEMU (PLL poll skipped)
