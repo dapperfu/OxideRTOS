@@ -32,4 +32,11 @@ PLL0DV[RFDPHI1] as 4 bits at 30-27; the HAL shifts a 6-bit field by 25.
 
 - [x] Save this plan to `plans/`
 - [x] Move PLLDIG to 0xFFFB_0100 and fix the PLL0DV RFDPHI1 field
-- [ ] Both DEVKIT images blink on qemu-system-e200 with -icount shift=4, no debugger
+- [x] Both DEVKIT images blink on qemu-system-e200 with -icount shift=4, no debugger
+
+## Result
+
+On the QEMU fork build (`build/qemu-system-e200`, -icount shift=4,sleep=off,
+no debugger) rgb_blink and devkit-mpc5744p boot and blink for 20 s.
+The installed /opt/e200-toolchain/bin/qemu-system-ppc predates the PLLDIG
+model, and the current fork builds the board only into qemu-system-e200.
