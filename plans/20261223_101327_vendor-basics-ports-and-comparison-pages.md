@@ -52,8 +52,8 @@ The three `applications/` ports already done get pages too ("everything").
 - [x] Port Hello_World_FreeRTOS
 - [x] Port Blink5
 - [x] Port TickBench
-- [ ] Port Heartbeat (DIFFERENT: 0x104 and 0x105 swapped at 2002 ms; OxideRTOS wakes same-tick, same-priority tasks last-blocked first, FreeRTOS first-blocked first)
-- [ ] Port Heartbeats-cursor (DIFFERENT: same swap at 2002 ms)
+- [x] Port Heartbeat (EQUIVALENT after SRS-TIME-011)
+- [x] Port Heartbeats-cursor (EQUIVALENT after SRS-TIME-011)
 - [x] Port HeartBeatCAN
 - [x] Pages for every port, applications included
 - [x] Overview page and README status
