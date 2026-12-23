@@ -14,6 +14,16 @@ pub fn enable_run_pc0_all() { MC_ME.w32(RUN_PC0, 0xFE) }
 /// Point a peripheral's PCTL at RUN_PC0. `pctl` is the PCTL index from the RM table.
 pub fn gate_on(pctl: u16) { MC_ME.w8(PCTL + pctl as usize, 0) }
 
+/// Purpose: Set run peripheral configuration `n` (0..=7): bit k on = clocked in mode k.
+/// Rationale: NXP's examples gate all off with RUN_PC[0] = 0 and put the peripherals they use on
+///   RUN_PC[1] = 0xFE; `enable_run_pc0_all` would instead clock every peripheral left at PCTL reset.
+/// Reference: NXP DEVKIT-MPC5744P examples, Buttons_Pot_CAN_MPC5744P/src/main.c peri_clock_gating()
+/// Reference: plans/20261223_024108_vendor-examples-rust-ports.md
+pub fn set_run_pc(n: u8, modes: u32) { MC_ME.w32(RUN_PC0 + 4 * (n as usize & 7), modes) }
+
+/// Point a peripheral's PCTL at run configuration `run_cfg` (RUN_PC[run_cfg]).
+pub fn gate(pctl: u16, run_cfg: u8) { MC_ME.w8(PCTL + pctl as usize, run_cfg & 7) }
+
 /// Re-enter the current mode so new PCTL settings take effect.
 pub fn apply() {
     let mode = MC_ME.r32(GS) & 0xF000_0000;
