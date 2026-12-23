@@ -64,7 +64,7 @@ Buttons_Pot_CAN_MPC5744P. Later examples each get their own plan.
 
 - [x] Save this plan to `plans/`
 - [ ] vendor_examples scaffolding builds an image
-- [ ] HAL additions for the example
+- [x] HAL additions for the example
 - [ ] Buttons_Pot_CAN_MPC5744P port
 - [ ] sil_compare.py; C and Rust give the same results
 - [ ] README with the results
