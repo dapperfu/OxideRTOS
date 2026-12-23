@@ -49,7 +49,7 @@ The three `applications/` ports already done get pages too ("everything").
 - [x] Port Hello_World
 - [x] Port Hello_World_PLL
 - [x] Port Hello_World_PLL_Interrupt
-- [ ] Port Hello_World_FreeRTOS
+- [x] Port Hello_World_FreeRTOS
 - [ ] Port Blink5
 - [ ] Port TickBench
 - [ ] Port Heartbeat
