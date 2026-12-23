@@ -11,8 +11,12 @@ pub const OBE: u32 = 1 << 25;
 pub const ODE: u32 = 1 << 24;
 pub const SMC: u32 = 1 << 23;
 pub const IBE: u32 = 1 << 19;
-pub const PUE: u32 = 1 << 17;
-pub const PUS: u32 = 1 << 16;
+/// Purpose: Pull select and pull enable of MSCR.
+/// Rationale: NXP's header puts PUS above PUE; they were swapped here, harmless only while both are set together.
+/// Reference: MPC5744P.h (NXP DEVKIT-MPC5744P examples), SIUL2_MSCR_tag: PUS bit 17, PUE bit 16
+/// Reference: plans/20261223_024108_vendor-examples-rust-ports.md
+pub const PUS: u32 = 1 << 17;
+pub const PUE: u32 = 1 << 16;
 pub const SRC_FULL: u32 = 3 << 28;
 
 pub fn mscr(pin: u16, val: u32) { SIUL2.w32(MSCR + 4 * pin as usize, val) }
