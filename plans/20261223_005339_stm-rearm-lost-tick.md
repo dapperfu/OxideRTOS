@@ -34,4 +34,9 @@ section longer than one tick would do the same.
 
 - [x] Save this plan to `plans/`
 - [x] Re-check CNT after writing CMP in `rearm_periodic`
-- [ ] Both DEVKIT images blink for 20 s under QEMU real-time
+- [x] Both DEVKIT images blink for 20 s under QEMU real-time
+
+## Result
+
+Under QEMU real-time mode, rgb_blink and devkit-mpc5744p blink for 30 s
+without freezing (PLL lock poll skipped by debugger).
