@@ -23,6 +23,14 @@ with MSR[EE]=0. The LEDs light once and never toggle again.
   is on the interrupted task's stack, and `rfi` restores EE when that task
   resumes.
 
+## Found during verification
+
+With masking in place QEMU still aborted. A watchpoint on GREEN's saved SP
+showed a fresh task starting with r1 exactly at the top of its stack. The
+EABI callee stores LR at 4(r1) of its caller's frame, so the first call
+wrote into the TCB that sits above the stack. `prepare_stack` must leave
+16 bytes (back chain = 0, LR save slot) above the switch frame.
+
 ## Questions (answered with defaults; the user said "Fix masking first")
 
 1. Mask with MSR[EE] or INTC CPR? Default: MSR[EE]; only one interrupt source is used and it is simplest.
@@ -42,4 +50,5 @@ with MSR[EE]=0. The LEDs light once and never toggle again.
 - [x] Save this plan to `plans/`
 - [x] Add `irq_save`/`irq_restore` to the e200 and host ports
 - [x] Mask interrupts in `with_kernel` and across `reschedule`
+- [ ] Reserve the EABI back-chain and LR save words above a new task's first frame in `prepare_stack`
 - [ ] Host tests pass; rgb_blink toggles all three LEDs under QEMU (PLL poll skipped)
