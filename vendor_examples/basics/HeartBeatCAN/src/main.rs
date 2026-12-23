@@ -247,7 +247,10 @@ extern "C" fn _start() -> ! {
         siul2::mscr_modify(p, SSS_MASK, siul2::OBE);
         siul2::set(p, LED_OFF);
     }
-    siul2::mscr_modify(PAD_GREEN, SSS_MASK, 1 | siul2::OBE | siul2::SRC_FULL);
+    // etimer_pwm.c sets SSS, OBE and SRC in three writes; the SIL pad model sees each one.
+    siul2::mscr_modify(PAD_GREEN, SSS_MASK, 1);
+    siul2::mscr_modify(PAD_GREEN, 0, siul2::OBE);
+    siul2::mscr_modify(PAD_GREEN, 0, siul2::SRC_FULL);
     etimer::ETIMER_0.pwm_raw(ETIMER_CH, PWM_PERIOD, 0x3840, 0x8028, 0x0001, 0x8000);
     siul2::mscr_modify(PAD_POT, 0, siul2::APC);
     adc::ADC_1.calibrate();
