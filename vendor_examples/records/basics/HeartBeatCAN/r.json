@@ -1,0 +1,515 @@
+{
+ "elf": "/projects/OxideRTOS/vendor_examples/basics/HeartBeatCAN/target/target/release/image/heartbeatcan.elf",
+ "ms": 300,
+ "stimulus": [
+  {
+   "t_ms": 0,
+   "drive": "part:RV1",
+   "value": 0
+  },
+  {
+   "t_ms": 1000,
+   "drive": "part:SW1",
+   "value": 1
+  },
+  {
+   "t_ms": 1200,
+   "drive": "part:SW1",
+   "value": 0
+  },
+  {
+   "t_ms": 1400,
+   "drive": "part:SW2",
+   "value": 1
+  },
+  {
+   "t_ms": 1600,
+   "drive": "part:SW2",
+   "value": 0
+  },
+  {
+   "t_ms": 1800,
+   "drive": "part:RV1",
+   "value": 4095
+  },
+  {
+   "t_ms": 2000,
+   "can": [
+    291,
+    "0102030405060708"
+   ]
+  },
+  {
+   "t_ms": 2200,
+   "drive": "part:RV1",
+   "value": 2048
+  }
+ ],
+ "command": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200 -M devkit-mpc5744p,sil=sil,sil-strict=on,canbus0=canbus0 -object can-bus,id=canbus0 -object can-host-socketcan,id=canhost0,if=vcan0,canbus=canbus0 -chardev socket,id=sil,path=/tmp/sil-survey-5c1idy0n/sil,server=on,wait=off -qmp unix:/tmp/sil-survey-5c1idy0n/qmp,server=on,wait=off -gdb unix:/tmp/sil-survey-5c1idy0n/gdb,server=on,wait=off -icount shift=4,sleep=off -display none -monitor none -serial file:/tmp/sil-survey-5c1idy0n/serial0.bin -serial file:/tmp/sil-survey-5c1idy0n/serial1.bin -d unimp,guest_errors -D /tmp/sil-survey-5c1idy0n/qemu.log -kernel /projects/OxideRTOS/vendor_examples/basics/HeartBeatCAN/target/target/release/image/heartbeatcan.elf",
+ "wall_s": 156.83,
+ "status": {
+  "status": "paused",
+  "running": false
+ },
+ "nip": "0x01001044",
+ "nip_sym": "_RNvNtNtCs8MsNVjNjTxA_10oxide_rtos6kernel3run10reschedule+0x11e",
+ "unimp": {},
+ "log_other": [
+  "1x Trying to write invalid spr 400 (0x\u2026) at 01000300",
+  "1x Trying to write invalid spr 401 (0x\u2026) at 01000304",
+  "1x Trying to write invalid spr 402 (0x\u2026) at 01000308",
+  "1x Trying to write invalid spr 403 (0x\u2026) at 0100030c",
+  "1x Trying to write invalid spr 405 (0x\u2026) at 01000310",
+  "1x Trying to write invalid spr 406 (0x\u2026) at 01000314",
+  "1x Trying to write invalid spr 407 (0x\u2026) at 01000318",
+  "1x Trying to write invalid spr 408 (0x\u2026) at 0100031c",
+  "1x Trying to write invalid spr 409 (0x\u2026) at 01000320",
+  "1x Trying to write invalid spr 410 (0x\u2026) at 01000324",
+  "1x Trying to write invalid spr 411 (0x\u2026) at 01000328",
+  "1x Trying to write invalid spr 412 (0x\u2026) at 0100032c",
+  "1x Trying to write invalid spr 413 (0x\u2026) at 01000330",
+  "1x Trying to write invalid spr 414 (0x\u2026) at 01000334",
+  "1x Trying to write invalid spr 415 (0x\u2026) at 01000338",
+  "1x Trying to write invalid spr 404 (0x\u2026) at 01000344",
+  "1x mpc5744p-stm: CR[FRZ] has no effect"
+ ],
+ "stderr": "",
+ "serial0_linflexd0": {
+  "bytes": 0,
+  "head": "",
+  "tail": ""
+ },
+ "serial1_linflexd1": {
+  "bytes": 0,
+  "head": "",
+  "tail": ""
+ },
+ "edges": {
+  "led:D7-blue": {
+   "count": 2,
+   "mcu": 2,
+   "first": [
+    [
+     1.040368,
+     "on",
+     "mcu"
+    ],
+    [
+     1.040384,
+     "off",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.040368,
+     "on",
+     "mcu"
+    ],
+    [
+     1.040384,
+     "off",
+     "mcu"
+    ]
+   ]
+  },
+  "led:D7-red": {
+   "count": 2,
+   "mcu": 2,
+   "first": [
+    [
+     1.040192,
+     "on",
+     "mcu"
+    ],
+    [
+     1.040208,
+     "off",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.040192,
+     "on",
+     "mcu"
+    ],
+    [
+     1.040208,
+     "off",
+     "mcu"
+    ]
+   ]
+  },
+  "net:LED_BLUE": {
+   "count": 2,
+   "mcu": 2,
+   "first": [
+    [
+     1.040368,
+     "low",
+     "mcu"
+    ],
+    [
+     1.040384,
+     "high",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.040368,
+     "low",
+     "mcu"
+    ],
+    [
+     1.040384,
+     "high",
+     "mcu"
+    ]
+   ]
+  },
+  "net:LED_GREEN": {
+   "count": 1,
+   "mcu": 1,
+   "first": [
+    [
+     1.040832,
+     "high",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.040832,
+     "high",
+     "mcu"
+    ]
+   ]
+  },
+  "net:LED_RED": {
+   "count": 2,
+   "mcu": 2,
+   "first": [
+    [
+     1.040192,
+     "low",
+     "mcu"
+    ],
+    [
+     1.040208,
+     "high",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.040192,
+     "low",
+     "mcu"
+    ],
+    [
+     1.040208,
+     "high",
+     "mcu"
+    ]
+   ]
+  },
+  "net:PB0": {
+   "count": 1,
+   "mcu": 1,
+   "first": [
+    [
+     1.041696,
+     "high",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.041696,
+     "high",
+     "mcu"
+    ]
+   ]
+  },
+  "net:SBC_CAN_TXD": {
+   "count": 1,
+   "mcu": 1,
+   "first": [
+    [
+     1.041696,
+     "high",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.041696,
+     "high",
+     "mcu"
+    ]
+   ]
+  }
+ },
+ "can": {
+  "count": 11,
+  "ids": {
+   "rx 0x100": 1,
+   "rx 0x101": 1,
+   "rx 0x102": 3,
+   "rx 0x103": 6
+  },
+  "first": [
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x100",
+    "data": "00"
+   },
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x101",
+    "data": "ff"
+   },
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0000"
+   },
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "ffff"
+   },
+   {
+    "t_ms": 52.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "feff"
+   },
+   {
+    "t_ms": 102.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0100"
+   },
+   {
+    "t_ms": 102.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fdff"
+   },
+   {
+    "t_ms": 152.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fcff"
+   },
+   {
+    "t_ms": 202.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0200"
+   },
+   {
+    "t_ms": 202.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fbff"
+   },
+   {
+    "t_ms": 252.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "faff"
+   }
+  ],
+  "last": [
+   {
+    "t_ms": 102.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0100"
+   },
+   {
+    "t_ms": 102.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fdff"
+   },
+   {
+    "t_ms": 152.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fcff"
+   },
+   {
+    "t_ms": 202.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0200"
+   },
+   {
+    "t_ms": 202.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fbff"
+   },
+   {
+    "t_ms": 252.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "faff"
+   }
+  ]
+ },
+ "diag": {},
+ "resets": [],
+ "trace": {
+  "edges": {
+   "led:D7-blue": [
+    [
+     1.040368,
+     "on",
+     "mcu"
+    ],
+    [
+     1.040384,
+     "off",
+     "mcu"
+    ]
+   ],
+   "led:D7-red": [
+    [
+     1.040192,
+     "on",
+     "mcu"
+    ],
+    [
+     1.040208,
+     "off",
+     "mcu"
+    ]
+   ],
+   "net:LED_BLUE": [
+    [
+     1.040368,
+     "low",
+     "mcu"
+    ],
+    [
+     1.040384,
+     "high",
+     "mcu"
+    ]
+   ],
+   "net:LED_GREEN": [
+    [
+     1.040832,
+     "high",
+     "mcu"
+    ]
+   ],
+   "net:LED_RED": [
+    [
+     1.040192,
+     "low",
+     "mcu"
+    ],
+    [
+     1.040208,
+     "high",
+     "mcu"
+    ]
+   ],
+   "net:PB0": [
+    [
+     1.041696,
+     "high",
+     "mcu"
+    ]
+   ],
+   "net:SBC_CAN_TXD": [
+    [
+     1.041696,
+     "high",
+     "mcu"
+    ]
+   ]
+  },
+  "can": [
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x100",
+    "data": "00"
+   },
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x101",
+    "data": "ff"
+   },
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0000"
+   },
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "ffff"
+   },
+   {
+    "t_ms": 52.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "feff"
+   },
+   {
+    "t_ms": 102.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0100"
+   },
+   {
+    "t_ms": 102.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fdff"
+   },
+   {
+    "t_ms": 152.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fcff"
+   },
+   {
+    "t_ms": 202.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0200"
+   },
+   {
+    "t_ms": 202.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fbff"
+   },
+   {
+    "t_ms": 252.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "faff"
+   }
+  ],
+  "serial0": "",
+  "serial1": ""
+ }
+}

@@ -1,0 +1,499 @@
+{
+ "elf": "/projects/DEVKIT-MPC5744P-Examples/examples/basics/HeartBeatCAN/HeartBeatCAN.elf",
+ "ms": 300,
+ "stimulus": [
+  {
+   "t_ms": 0,
+   "drive": "part:RV1",
+   "value": 0
+  },
+  {
+   "t_ms": 1000,
+   "drive": "part:SW1",
+   "value": 1
+  },
+  {
+   "t_ms": 1200,
+   "drive": "part:SW1",
+   "value": 0
+  },
+  {
+   "t_ms": 1400,
+   "drive": "part:SW2",
+   "value": 1
+  },
+  {
+   "t_ms": 1600,
+   "drive": "part:SW2",
+   "value": 0
+  },
+  {
+   "t_ms": 1800,
+   "drive": "part:RV1",
+   "value": 4095
+  },
+  {
+   "t_ms": 2000,
+   "can": [
+    291,
+    "0102030405060708"
+   ]
+  },
+  {
+   "t_ms": 2200,
+   "drive": "part:RV1",
+   "value": 2048
+  }
+ ],
+ "command": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200 -M devkit-mpc5744p,sil=sil,sil-strict=on,canbus0=canbus0 -object can-bus,id=canbus0 -object can-host-socketcan,id=canhost0,if=vcan0,canbus=canbus0 -chardev socket,id=sil,path=/tmp/sil-survey-eb4zvpgc/sil,server=on,wait=off -qmp unix:/tmp/sil-survey-eb4zvpgc/qmp,server=on,wait=off -gdb unix:/tmp/sil-survey-eb4zvpgc/gdb,server=on,wait=off -icount shift=4,sleep=off -display none -monitor none -serial file:/tmp/sil-survey-eb4zvpgc/serial0.bin -serial file:/tmp/sil-survey-eb4zvpgc/serial1.bin -d unimp,guest_errors -D /tmp/sil-survey-eb4zvpgc/qemu.log -kernel /projects/DEVKIT-MPC5744P-Examples/examples/basics/HeartBeatCAN/HeartBeatCAN.elf",
+ "wall_s": 1851.9,
+ "status": {
+  "status": "paused",
+  "running": false
+ },
+ "nip": "0x0100628c",
+ "nip_sym": "hbc_wait_insn+0x4",
+ "unimp": {},
+ "log_other": [
+  "1x mpc5744p-stm: CR[FRZ] has no effect"
+ ],
+ "stderr": "",
+ "serial0_linflexd0": {
+  "bytes": 0,
+  "head": "",
+  "tail": ""
+ },
+ "serial1_linflexd1": {
+  "bytes": 0,
+  "head": "",
+  "tail": ""
+ },
+ "edges": {
+  "led:D7-blue": {
+   "count": 2,
+   "mcu": 2,
+   "first": [
+    [
+     1.164368,
+     "on",
+     "mcu"
+    ],
+    [
+     1.164384,
+     "off",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.164368,
+     "on",
+     "mcu"
+    ],
+    [
+     1.164384,
+     "off",
+     "mcu"
+    ]
+   ]
+  },
+  "led:D7-red": {
+   "count": 2,
+   "mcu": 2,
+   "first": [
+    [
+     1.16424,
+     "on",
+     "mcu"
+    ],
+    [
+     1.164272,
+     "off",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.16424,
+     "on",
+     "mcu"
+    ],
+    [
+     1.164272,
+     "off",
+     "mcu"
+    ]
+   ]
+  },
+  "net:LED_BLUE": {
+   "count": 2,
+   "mcu": 2,
+   "first": [
+    [
+     1.164368,
+     "low",
+     "mcu"
+    ],
+    [
+     1.164384,
+     "high",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.164368,
+     "low",
+     "mcu"
+    ],
+    [
+     1.164384,
+     "high",
+     "mcu"
+    ]
+   ]
+  },
+  "net:LED_GREEN": {
+   "count": 1,
+   "mcu": 1,
+   "first": [
+    [
+     1.164896,
+     "high",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.164896,
+     "high",
+     "mcu"
+    ]
+   ]
+  },
+  "net:LED_RED": {
+   "count": 2,
+   "mcu": 2,
+   "first": [
+    [
+     1.16424,
+     "low",
+     "mcu"
+    ],
+    [
+     1.164272,
+     "high",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.16424,
+     "low",
+     "mcu"
+    ],
+    [
+     1.164272,
+     "high",
+     "mcu"
+    ]
+   ]
+  },
+  "net:PB0": {
+   "count": 1,
+   "mcu": 1,
+   "first": [
+    [
+     1.194496,
+     "high",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.194496,
+     "high",
+     "mcu"
+    ]
+   ]
+  },
+  "net:SBC_CAN_TXD": {
+   "count": 1,
+   "mcu": 1,
+   "first": [
+    [
+     1.194496,
+     "high",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     1.194496,
+     "high",
+     "mcu"
+    ]
+   ]
+  }
+ },
+ "can": {
+  "count": 11,
+  "ids": {
+   "rx 0x100": 1,
+   "rx 0x101": 1,
+   "rx 0x102": 3,
+   "rx 0x103": 6
+  },
+  "first": [
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x100",
+    "data": "00"
+   },
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x101",
+    "data": "ff"
+   },
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0000"
+   },
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "ffff"
+   },
+   {
+    "t_ms": 52.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "feff"
+   },
+   {
+    "t_ms": 102.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0100"
+   },
+   {
+    "t_ms": 102.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fdff"
+   },
+   {
+    "t_ms": 152.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fcff"
+   },
+   {
+    "t_ms": 202.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0200"
+   },
+   {
+    "t_ms": 202.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fbff"
+   },
+   {
+    "t_ms": 252.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "faff"
+   }
+  ],
+  "last": [
+   {
+    "t_ms": 102.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0100"
+   },
+   {
+    "t_ms": 102.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fdff"
+   },
+   {
+    "t_ms": 152.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fcff"
+   },
+   {
+    "t_ms": 202.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0200"
+   },
+   {
+    "t_ms": 202.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fbff"
+   },
+   {
+    "t_ms": 252.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "faff"
+   }
+  ]
+ },
+ "diag": {},
+ "resets": [],
+ "trace": {
+  "edges": {
+   "led:D7-blue": [
+    [
+     1.164368,
+     "on",
+     "mcu"
+    ],
+    [
+     1.164384,
+     "off",
+     "mcu"
+    ]
+   ],
+   "led:D7-red": [
+    [
+     1.16424,
+     "on",
+     "mcu"
+    ],
+    [
+     1.164272,
+     "off",
+     "mcu"
+    ]
+   ],
+   "net:LED_BLUE": [
+    [
+     1.164368,
+     "low",
+     "mcu"
+    ],
+    [
+     1.164384,
+     "high",
+     "mcu"
+    ]
+   ],
+   "net:LED_GREEN": [
+    [
+     1.164896,
+     "high",
+     "mcu"
+    ]
+   ],
+   "net:LED_RED": [
+    [
+     1.16424,
+     "low",
+     "mcu"
+    ],
+    [
+     1.164272,
+     "high",
+     "mcu"
+    ]
+   ],
+   "net:PB0": [
+    [
+     1.194496,
+     "high",
+     "mcu"
+    ]
+   ],
+   "net:SBC_CAN_TXD": [
+    [
+     1.194496,
+     "high",
+     "mcu"
+    ]
+   ]
+  },
+  "can": [
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x100",
+    "data": "00"
+   },
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x101",
+    "data": "ff"
+   },
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0000"
+   },
+   {
+    "t_ms": 2.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "ffff"
+   },
+   {
+    "t_ms": 52.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "feff"
+   },
+   {
+    "t_ms": 102.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0100"
+   },
+   {
+    "t_ms": 102.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fdff"
+   },
+   {
+    "t_ms": 152.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fcff"
+   },
+   {
+    "t_ms": 202.0,
+    "dir": "rx",
+    "id": "0x102",
+    "data": "0200"
+   },
+   {
+    "t_ms": 202.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "fbff"
+   },
+   {
+    "t_ms": 252.0,
+    "dir": "rx",
+    "id": "0x103",
+    "data": "faff"
+   }
+  ],
+  "serial0": "",
+  "serial1": ""
+ }
+}

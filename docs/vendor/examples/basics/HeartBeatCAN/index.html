@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>HeartBeatCAN: C and Rust compared under QEMU SIL</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{font-family:system-ui,sans-serif;max-width:1000px;margin:2em auto;padding:0 1em;color:#222;line-height:1.45}
+h1{font-size:1.6em} h2{margin-top:1.8em;border-bottom:1px solid #ddd}
+table{border-collapse:collapse;margin:.6em 0;font-size:.9em} td,th{border:1px solid #ccc;padding:3px 8px;text-align:left}
+th{background:#f4f4f4} .eq{color:#17702a} .diff{color:#b00} pre{background:#f7f7f7;padding:.6em;overflow:auto;font-size:.82em;max-height:22em}
+.k{display:inline-block;width:1.4em;height:.3em;vertical-align:middle;margin:0 .3em} .cols{display:grid;grid-template-columns:1fr 1fr;gap:1em}
+</style></head><body>
+<p><a href="../../index.html">All vendor example comparisons</a></p>
+<h1>HeartBeatCAN</h1>
+<p>NXP's C example <code>examples/basics/HeartBeatCAN</code> and its Rust port on oxidertos-hal
+(<code>vendor_examples/basics/HeartBeatCAN</code>), run side by side in the e200 QEMU fork under the
+software-in-the-loop harness. Every plot below is drawn from the recorded QEMU captures, not typed in.</p>
+<p><b>Result: <span class="eq">EQUIVALENT</span></b>
+(tolerance 1.0 ms per event over 300 ms of virtual time).
+<span class="k" style="background:#b5532a"></span>C <span class="k" style="background:#2a6fb5"></span>Rust</p>
+
+<h2>Justification for publication</h2>
+<ul>
+<li>The C image is the gold standard: HeartBeatCAN.elf, built by make from the committed sources
+at NXP repository commit 327df17.
+The Rust image is heartbeatcan.elf from OxideRTOS at 7fea9da.</li>
+<li>Both ran the same stimulus on the same emulator (QEMU emulator version 11.2.50, git 21a79e2750),
+deterministic instruction counting, strict lockstep.</li>
+<li>Signals: 7 pins and LEDs; 7 change the same number of times
+with the same values, the largest time difference of any paired change being 153 µs.</li>
+<li>CAN: 11 frames in the C run, 11 in the Rust run (frames the harness sent as stimulus included); identifiers, data and order identical
+(largest time difference 0 µs).</li>
+<li>UART: LINFlexD_0 identical (0 bytes),
+LINFlexD_1 identical (0 bytes).</li>
+<li>The example's own qemu_test.py: not present.</li>
+<li>Limits: SIL shows what the QEMU model shows. Analog levels, clock outputs, electrical timing and anything the
+model does not implement are not evidence here; QEMU charges a fixed time per instruction, so absolute timing is
+the model's, not the chip's. The comparison holds for this stimulus and this window.</li>
+</ul>
+
+<h2>Pins and LEDs, whole run (0–300 ms)</h2>
+<svg viewBox="0 0 960 378" width="100%" role="img" aria-label="pins and LEDs, whole run" xmlns="http://www.w3.org/2000/svg" font-family="monospace">
+<text x="4" y="38" font-size="12">led:D7-blue</text>
+<text x="162" y="31" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="51" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M173.0,20.0H173.0V34.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M172.7,40.0H172.7V54.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="62" x2="940" y2="62" stroke="#eee"/>
+<text x="4" y="84" font-size="12">led:D7-red</text>
+<text x="162" y="77" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="97" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M173.0,66.0H173.0V80.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M172.7,86.0H172.7V100.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="108" x2="940" y2="108" stroke="#eee"/>
+<text x="4" y="130" font-size="12">net:LED_BLUE</text>
+<text x="162" y="123" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="143" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M173.0,126.0H173.0V112.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M172.7,146.0H172.7V132.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="154" x2="940" y2="154" stroke="#eee"/>
+<text x="4" y="176" font-size="12">net:LED_GREEN</text>
+<text x="162" y="169" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="189" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M173.0,158.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M172.7,178.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="200" x2="940" y2="200" stroke="#eee"/>
+<text x="4" y="222" font-size="12">net:LED_RED</text>
+<text x="162" y="215" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="235" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M173.0,218.0H173.0V204.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M172.7,238.0H172.7V224.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="246" x2="940" y2="246" stroke="#eee"/>
+<text x="4" y="268" font-size="12">net:PB0</text>
+<text x="162" y="261" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="281" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M173.1,250.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M172.7,270.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="292" x2="940" y2="292" stroke="#eee"/>
+<text x="4" y="314" font-size="12">net:SBC_CAN_TXD</text>
+<text x="162" y="307" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="327" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M173.1,296.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M172.7,316.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="338" x2="940" y2="338" stroke="#eee"/>
+<line x1="170" y1="354" x2="940" y2="354" stroke="#999"/>
+<line x1="170.0" y1="354" x2="170.0" y2="358" stroke="#999"/>
+<text x="170.0" y="370" font-size="11" text-anchor="middle">0 ms</text>
+<line x1="266.2" y1="354" x2="266.2" y2="358" stroke="#999"/>
+<text x="266.2" y="370" font-size="11" text-anchor="middle">37.5 ms</text>
+<line x1="362.5" y1="354" x2="362.5" y2="358" stroke="#999"/>
+<text x="362.5" y="370" font-size="11" text-anchor="middle">75 ms</text>
+<line x1="458.8" y1="354" x2="458.8" y2="358" stroke="#999"/>
+<text x="458.8" y="370" font-size="11" text-anchor="middle">112.5 ms</text>
+<line x1="555.0" y1="354" x2="555.0" y2="358" stroke="#999"/>
+<text x="555.0" y="370" font-size="11" text-anchor="middle">150 ms</text>
+<line x1="651.2" y1="354" x2="651.2" y2="358" stroke="#999"/>
+<text x="651.2" y="370" font-size="11" text-anchor="middle">187.5 ms</text>
+<line x1="747.5" y1="354" x2="747.5" y2="358" stroke="#999"/>
+<text x="747.5" y="370" font-size="11" text-anchor="middle">225 ms</text>
+<line x1="843.8" y1="354" x2="843.8" y2="358" stroke="#999"/>
+<text x="843.8" y="370" font-size="11" text-anchor="middle">262.5 ms</text>
+<line x1="940.0" y1="354" x2="940.0" y2="358" stroke="#999"/>
+<text x="940.0" y="370" font-size="11" text-anchor="middle">300 ms</text>
+</svg>
+<h2>Start-up (0–2.493 ms)</h2>
+<svg viewBox="0 0 960 378" width="100%" role="img" aria-label="pins and LEDs, start-up" xmlns="http://www.w3.org/2000/svg" font-family="monospace">
+<text x="4" y="38" font-size="12">led:D7-blue</text>
+<text x="162" y="31" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="51" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M529.6,20.0H529.6V34.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M491.3,40.0H491.3V54.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="62" x2="940" y2="62" stroke="#eee"/>
+<text x="4" y="84" font-size="12">led:D7-red</text>
+<text x="162" y="77" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="97" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M529.6,66.0H529.6V80.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M491.3,86.0H491.3V100.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="108" x2="940" y2="108" stroke="#eee"/>
+<text x="4" y="130" font-size="12">net:LED_BLUE</text>
+<text x="162" y="123" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="143" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M529.6,126.0H529.6V112.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M491.3,146.0H491.3V132.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="154" x2="940" y2="154" stroke="#eee"/>
+<text x="4" y="176" font-size="12">net:LED_GREEN</text>
+<text x="162" y="169" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="189" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M529.8,158.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M491.5,178.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="200" x2="940" y2="200" stroke="#eee"/>
+<text x="4" y="222" font-size="12">net:LED_RED</text>
+<text x="162" y="215" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="235" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M529.6,218.0H529.6V204.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M491.3,238.0H491.3V224.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="246" x2="940" y2="246" stroke="#eee"/>
+<text x="4" y="268" font-size="12">net:PB0</text>
+<text x="162" y="261" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="281" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M538.9,250.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M491.7,270.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="292" x2="940" y2="292" stroke="#eee"/>
+<text x="4" y="314" font-size="12">net:SBC_CAN_TXD</text>
+<text x="162" y="307" font-size="10" text-anchor="end" fill="#b5532a">C</text>
+<text x="162" y="327" font-size="10" text-anchor="end" fill="#2a6fb5">Rust</text>
+<path d="M538.9,296.0H940.0" fill="none" stroke="#b5532a" stroke-width="1.4"/>
+<path d="M491.7,316.0H940.0" fill="none" stroke="#2a6fb5" stroke-width="1.4"/>
+<line x1="170" y1="338" x2="940" y2="338" stroke="#eee"/>
+<line x1="170" y1="354" x2="940" y2="354" stroke="#999"/>
+<line x1="170.0" y1="354" x2="170.0" y2="358" stroke="#999"/>
+<text x="170.0" y="370" font-size="11" text-anchor="middle">0 ms</text>
+<line x1="266.2" y1="354" x2="266.2" y2="358" stroke="#999"/>
+<text x="266.2" y="370" font-size="11" text-anchor="middle">0.3116 ms</text>
+<line x1="362.5" y1="354" x2="362.5" y2="358" stroke="#999"/>
+<text x="362.5" y="370" font-size="11" text-anchor="middle">0.6233 ms</text>
+<line x1="458.8" y1="354" x2="458.8" y2="358" stroke="#999"/>
+<text x="458.8" y="370" font-size="11" text-anchor="middle">0.9349 ms</text>
+<line x1="555.0" y1="354" x2="555.0" y2="358" stroke="#999"/>
+<text x="555.0" y="370" font-size="11" text-anchor="middle">1.247 ms</text>
+<line x1="651.2" y1="354" x2="651.2" y2="358" stroke="#999"/>
+<text x="651.2" y="370" font-size="11" text-anchor="middle">1.558 ms</text>
+<line x1="747.5" y1="354" x2="747.5" y2="358" stroke="#999"/>
+<text x="747.5" y="370" font-size="11" text-anchor="middle">1.87 ms</text>
+<line x1="843.8" y1="354" x2="843.8" y2="358" stroke="#999"/>
+<text x="843.8" y="370" font-size="11" text-anchor="middle">2.181 ms</text>
+<line x1="940.0" y1="354" x2="940.0" y2="358" stroke="#999"/>
+<text x="940.0" y="370" font-size="11" text-anchor="middle">2.493 ms</text>
+</svg>
+<h2>Signal table</h2>
+<table><tr><th>signal</th><th>changes C</th><th>changes Rust</th><th>first C</th><th>first Rust</th><th>largest Δt</th></tr>
+<tr><td>led:D7-blue</td><td>2</td><td>2</td><td>1.164 ms on</td><td>1.040 ms on</td><td>124 µs</td></tr>
+<tr><td>led:D7-red</td><td>2</td><td>2</td><td>1.164 ms on</td><td>1.040 ms on</td><td>124 µs</td></tr>
+<tr><td>net:LED_BLUE</td><td>2</td><td>2</td><td>1.164 ms low</td><td>1.040 ms low</td><td>124 µs</td></tr>
+<tr><td>net:LED_GREEN</td><td>1</td><td>1</td><td>1.165 ms high</td><td>1.041 ms high</td><td>124 µs</td></tr>
+<tr><td>net:LED_RED</td><td>2</td><td>2</td><td>1.164 ms low</td><td>1.040 ms low</td><td>124 µs</td></tr>
+<tr><td>net:PB0</td><td>1</td><td>1</td><td>1.194 ms high</td><td>1.042 ms high</td><td>153 µs</td></tr>
+<tr><td>net:SBC_CAN_TXD</td><td>1</td><td>1</td><td>1.194 ms high</td><td>1.042 ms high</td><td>153 µs</td></tr>
+</table>
+<h2>CAN frames (0–300 ms)</h2>
+<svg viewBox="0 0 960 216" width="100%" role="img" aria-label="CAN frames" xmlns="http://www.w3.org/2000/svg" font-family="monospace">
+<text x="4" y="36" font-size="12">rx 0x100</text>
+<line x1="175.1" y1="20" x2="175.1" y2="32" stroke="#b5532a"/>
+<line x1="175.1" y1="36" x2="175.1" y2="48" stroke="#2a6fb5"/>
+<text x="4" y="76" font-size="12">rx 0x101</text>
+<line x1="175.1" y1="60" x2="175.1" y2="72" stroke="#b5532a"/>
+<line x1="175.1" y1="76" x2="175.1" y2="88" stroke="#2a6fb5"/>
+<text x="4" y="116" font-size="12">rx 0x102</text>
+<line x1="175.1" y1="100" x2="175.1" y2="112" stroke="#b5532a"/>
+<line x1="431.8" y1="100" x2="431.8" y2="112" stroke="#b5532a"/>
+<line x1="688.5" y1="100" x2="688.5" y2="112" stroke="#b5532a"/>
+<line x1="175.1" y1="116" x2="175.1" y2="128" stroke="#2a6fb5"/>
+<line x1="431.8" y1="116" x2="431.8" y2="128" stroke="#2a6fb5"/>
+<line x1="688.5" y1="116" x2="688.5" y2="128" stroke="#2a6fb5"/>
+<text x="4" y="156" font-size="12">rx 0x103</text>
+<line x1="175.1" y1="140" x2="175.1" y2="152" stroke="#b5532a"/>
+<line x1="303.5" y1="140" x2="303.5" y2="152" stroke="#b5532a"/>
+<line x1="431.8" y1="140" x2="431.8" y2="152" stroke="#b5532a"/>
+<line x1="560.1" y1="140" x2="560.1" y2="152" stroke="#b5532a"/>
+<line x1="688.5" y1="140" x2="688.5" y2="152" stroke="#b5532a"/>
+<line x1="816.8" y1="140" x2="816.8" y2="152" stroke="#b5532a"/>
+<line x1="175.1" y1="156" x2="175.1" y2="168" stroke="#2a6fb5"/>
+<line x1="303.5" y1="156" x2="303.5" y2="168" stroke="#2a6fb5"/>
+<line x1="431.8" y1="156" x2="431.8" y2="168" stroke="#2a6fb5"/>
+<line x1="560.1" y1="156" x2="560.1" y2="168" stroke="#2a6fb5"/>
+<line x1="688.5" y1="156" x2="688.5" y2="168" stroke="#2a6fb5"/>
+<line x1="816.8" y1="156" x2="816.8" y2="168" stroke="#2a6fb5"/>
+<line x1="170" y1="192" x2="940" y2="192" stroke="#999"/>
+<line x1="170.0" y1="192" x2="170.0" y2="196" stroke="#999"/>
+<text x="170.0" y="208" font-size="11" text-anchor="middle">0 ms</text>
+<line x1="266.2" y1="192" x2="266.2" y2="196" stroke="#999"/>
+<text x="266.2" y="208" font-size="11" text-anchor="middle">37.5 ms</text>
+<line x1="362.5" y1="192" x2="362.5" y2="196" stroke="#999"/>
+<text x="362.5" y="208" font-size="11" text-anchor="middle">75 ms</text>
+<line x1="458.8" y1="192" x2="458.8" y2="196" stroke="#999"/>
+<text x="458.8" y="208" font-size="11" text-anchor="middle">112.5 ms</text>
+<line x1="555.0" y1="192" x2="555.0" y2="196" stroke="#999"/>
+<text x="555.0" y="208" font-size="11" text-anchor="middle">150 ms</text>
+<line x1="651.2" y1="192" x2="651.2" y2="196" stroke="#999"/>
+<text x="651.2" y="208" font-size="11" text-anchor="middle">187.5 ms</text>
+<line x1="747.5" y1="192" x2="747.5" y2="196" stroke="#999"/>
+<text x="747.5" y="208" font-size="11" text-anchor="middle">225 ms</text>
+<line x1="843.8" y1="192" x2="843.8" y2="196" stroke="#999"/>
+<text x="843.8" y="208" font-size="11" text-anchor="middle">262.5 ms</text>
+<line x1="940.0" y1="192" x2="940.0" y2="196" stroke="#999"/>
+<text x="940.0" y="208" font-size="11" text-anchor="middle">300 ms</text>
+</svg>
+<table><tr><th>t C (ms)</th><th>t Rust (ms)</th><th>dir</th><th>id</th><th>data</th><th></th></tr>
+<tr><td>2.000</td><td>2.000</td><td>rx</td><td>0x100</td><td>00</td><td>same</td></tr>
+<tr><td>2.000</td><td>2.000</td><td>rx</td><td>0x101</td><td>ff</td><td>same</td></tr>
+<tr><td>2.000</td><td>2.000</td><td>rx</td><td>0x102</td><td>0000</td><td>same</td></tr>
+<tr><td>2.000</td><td>2.000</td><td>rx</td><td>0x103</td><td>ffff</td><td>same</td></tr>
+<tr><td>52.000</td><td>52.000</td><td>rx</td><td>0x103</td><td>feff</td><td>same</td></tr>
+<tr><td>102.000</td><td>102.000</td><td>rx</td><td>0x102</td><td>0100</td><td>same</td></tr>
+<tr><td>102.000</td><td>102.000</td><td>rx</td><td>0x103</td><td>fdff</td><td>same</td></tr>
+<tr><td>152.000</td><td>152.000</td><td>rx</td><td>0x103</td><td>fcff</td><td>same</td></tr>
+<tr><td>202.000</td><td>202.000</td><td>rx</td><td>0x102</td><td>0200</td><td>same</td></tr>
+<tr><td>202.000</td><td>202.000</td><td>rx</td><td>0x103</td><td>fbff</td><td>same</td></tr>
+<tr><td>252.000</td><td>252.000</td><td>rx</td><td>0x103</td><td>faff</td><td>same</td></tr>
+</table>
+<h2>Stimulus</h2>
+<table><tr><th>t (ms)</th><th>step</th></tr>
+<tr><td>0</td><td>{&#x27;drive&#x27;: &#x27;part:RV1&#x27;, &#x27;value&#x27;: 0}</td></tr>
+<tr><td>1000</td><td>{&#x27;drive&#x27;: &#x27;part:SW1&#x27;, &#x27;value&#x27;: 1}</td></tr>
+<tr><td>1200</td><td>{&#x27;drive&#x27;: &#x27;part:SW1&#x27;, &#x27;value&#x27;: 0}</td></tr>
+<tr><td>1400</td><td>{&#x27;drive&#x27;: &#x27;part:SW2&#x27;, &#x27;value&#x27;: 1}</td></tr>
+<tr><td>1600</td><td>{&#x27;drive&#x27;: &#x27;part:SW2&#x27;, &#x27;value&#x27;: 0}</td></tr>
+<tr><td>1800</td><td>{&#x27;drive&#x27;: &#x27;part:RV1&#x27;, &#x27;value&#x27;: 4095}</td></tr>
+<tr><td>2000</td><td>{&#x27;can&#x27;: [291, &#x27;0102030405060708&#x27;]}</td></tr>
+<tr><td>2200</td><td>{&#x27;drive&#x27;: &#x27;part:RV1&#x27;, &#x27;value&#x27;: 2048}</td></tr>
+</table>
+<h2>Reproduce</h2>
+<pre>cd vendor_examples/basics/HeartBeatCAN &amp;&amp; make
+cd ../../.. &amp;&amp; python3 vendor_examples/tools/sil_compare.py vendor_examples/basics/HeartBeatCAN --ms 300 --record DIR
+python3 vendor_examples/tools/compare_page.py DIR docs/vendor/examples/basics/HeartBeatCAN/index.html</pre>
+<p>Recorded 2026-12-23 17:40 UTC.</p>
+</body></html>
