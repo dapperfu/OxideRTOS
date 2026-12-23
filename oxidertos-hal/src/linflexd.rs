@@ -3,8 +3,13 @@ use crate::reg::Block;
 
 #[derive(Clone, Copy)]
 pub struct Uart(Block);
-pub const LINFLEXD_0: Uart = Uart(Block(0xFFE8_C000));
-pub const LINFLEXD_1: Uart = Uart(Block(0xFBE8_C000));
+/// Purpose: LINFlexD module bases.
+/// Rationale: Taken from NXP's header; the earlier values (0xFFE8_C000, 0xFBE8_C000) were neither module,
+///   so UART init waited forever for INIT mode.
+/// Reference: MPC5744P.h (NXP DEVKIT-MPC5744P examples), LINFlexD_0 0xFBE84000, LINFlexD_1 0xFFE90000
+/// Reference: plans/20261223_092415_vendor-turn-signal-port.md
+pub const LINFLEXD_0: Uart = Uart(Block(0xFBE8_4000));
+pub const LINFLEXD_1: Uart = Uart(Block(0xFFE9_0000));
 
 const LINCR1: usize = 0x00;
 const LINIER: usize = 0x04;
