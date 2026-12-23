@@ -21,6 +21,9 @@ pub const PUE: u32 = 1 << 16;
 pub const SRC_FULL: u32 = 3 << 28;
 
 pub fn mscr(pin: u16, val: u32) { SIUL2.w32(MSCR + 4 * pin as usize, val) }
+/// Purpose: Change some MSCR bits of a pad and keep the others, as NXP's `SIUL2.MSCR[p].B.x = v` writes do.
+/// Reference: plans/20261223_101327_vendor-basics-ports-and-comparison-pages.md
+pub fn mscr_modify(pin: u16, clr: u32, set: u32) { SIUL2.m32(MSCR + 4 * pin as usize, clr, set) }
 /// Route an input function (IMCR index from RM table) to a source selector.
 pub fn imcr(index: u16, sss: u8) { SIUL2.w32(IMCR + 4 * index as usize, sss as u32 & 0xF) }
 
