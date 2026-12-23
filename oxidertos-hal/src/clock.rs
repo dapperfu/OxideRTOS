@@ -104,3 +104,23 @@ pub fn set_saradc_divider(div: u8, sys_hz: u32) -> u32 {
 
 /// Clocks at reset, before `init`.
 pub const RESET: Clocks = Clocks { sys_hz: 16_000_000, pbridge_hz: 8_000_000, adc_hz: 8_000_000, motc_hz: 16_000_000 };
+
+/// CLKOUT0 source of MC_CGM auxiliary clock 6 (AC6_SC.SELCTL).
+pub mod clkout {
+    pub const FIRC: u8 = 0;
+    pub const PLL0_PHI: u8 = 2;
+}
+const AC6_SC: usize = 0x8C0;
+const AC6_DC0: usize = 0x8C8;
+
+/// Purpose: CLKOUT0 = source / (div + 1), as NXP's clock_out_FIRC / clock_out_PLL.
+/// Rationale: Three read-modify-writes in NXP's order (SELCTL, DE, DIV) so the register writes match.
+/// Assumptions: The pad (PB6 on the DEVKIT) is set to the clock output separately.
+/// Reference: DEVKIT-MPC5744P-Examples basics/Hello_World/src/gpio.c clock_out_FIRC
+/// Reference: MPC5744P.h MC_CGM AC6_SC (0x8C0, SELCTL bits 26:24), AC6_DC0 (0x8C8, DE bit 31, DIV bits 22:16)
+/// Reference: plans/20261223_101327_vendor-basics-ports-and-comparison-pages.md
+pub fn clkout0(source: u8, div: u8) {
+    MC_CGM.m32(AC6_SC, 0x7 << 24, (source as u32 & 0x7) << 24);
+    MC_CGM.m32(AC6_DC0, 1 << 31, 1 << 31);
+    MC_CGM.m32(AC6_DC0, 0x7F << 16, (div as u32 & 0x7F) << 16);
+}
