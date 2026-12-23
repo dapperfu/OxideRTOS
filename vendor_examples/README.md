@@ -41,8 +41,8 @@ The comparison takes about 10 minutes per example (two 3 s lockstep surveys).
 | basics/Hello_World_FreeRTOS | done, on OxideRTOS | no test | same changes on all signals | EQUIVALENT |
 | basics/Blink5 | done, on OxideRTOS | no test | same changes on all 13 signals | EQUIVALENT |
 | basics/TickBench | done (tick1k variant), on OxideRTOS | no test | same changes on all signals | EQUIVALENT |
-| basics/Heartbeat | done, on OxideRTOS | no test | same changes on all 11 signals, 336 frames each, same frames | DIFFERENT: 0x104 and 0x105 swapped at 2002 ms |
-| basics/Heartbeats-cursor | done, on OxideRTOS | no test | same changes on all 14 signals, 332 frames each, same frames | DIFFERENT: 0x104 and 0x105 swapped at 2002 ms |
+| basics/Heartbeat | done, on OxideRTOS | no test | same changes on all 11 signals, 336 frames each, same frames in the same order | EQUIVALENT |
+| basics/Heartbeats-cursor | done, on OxideRTOS | no test | same changes on all 14 signals, 332 frames each, same frames in the same order | EQUIVALENT |
 | basics/HeartBeatCAN | done, on OxideRTOS | no test | 300 ms window (see below): same changes on all 7 signals, same 11 frames on 0x100-0x103 | EQUIVALENT |
 
 sil_compare.py runs the C ELF committed in the NXP repository (`--c-elf` runs another). The Buttons_Pot_CAN_MPC5744P C image was rebuilt in the NXP repository (ccfb91f) because the old one linked a Book E memset that the VLE-only core cannot run; against it the port is EQUIVALENT, with all 9 qemu_test.py checks passing on both.
@@ -61,9 +61,8 @@ comparison is frame by frame and change by change, in order.
 
 Heartbeat and Heartbeats-cursor: at 2000 ms the 1 s task (0x104) and the 2 s task (0x105), both
 priority 2, wake on the same tick. FreeRTOS readies same-tick waiters in the order they blocked, so
-0x105 (blocked since 0 ms) goes first; OxideRTOS's wake list puts each new waiter at the front
-(`task_trie.insert`, src/kernel/mod.rs), so 0x104 (blocked at 1000 ms) goes first. Every frame is
-the same; those two are in the opposite order.
+0x105 goes first. OxideRTOS readied them last-blocked first until SRS-TIME-011 and its fix (a tail
+pointer on each wake list); the records were taken again after it and match frame by frame.
 
 HeartBeatCAN: the C image runs a tickless FreeRTOS fork that idles in `wait` until an STM_0 compare.
 Under the QEMU fork's instruction counting its virtual clock crosses that idle slowly (about 0.25 ms of
