@@ -1,0 +1,27 @@
+[package]
+name = "led_blink_xcp"
+version = "0.0.1"
+edition = "2021"
+license = "MIT"
+description = "UNTRACED DEMO: Rust port of NXP's LED_Blink_XCP_MPC5744P on oxidertos-hal and OxideRTOS"
+publish = false
+
+# Standalone: not part of the oxide_rtos package or its qualified build.
+[workspace]
+
+[[bin]]
+name = "led_blink_xcp"
+path = "src/main.rs"
+
+[dependencies]
+oxidertos-hal = { path = "../../../oxidertos-hal" }
+oxide_rtos = { path = "../../..", default-features = false, features = ["qualified"] }
+vendor-rt = { path = "../../rt" }
+xcp-server = { path = "../../../third-party/xcp-tools-rs/server-reference/rust/xcp-server", default-features = false, features = ["macros"] }
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = false
