@@ -1,0 +1,306 @@
+{
+ "elf": "/projects/DEVKIT-MPC5744P-Examples/examples/basics/Hello_World_PLL/Hello_World_PLL.elf",
+ "ms": 3000,
+ "stimulus": [
+  {
+   "t_ms": 0,
+   "drive": "part:RV1",
+   "value": 0
+  },
+  {
+   "t_ms": 1000,
+   "drive": "part:SW1",
+   "value": 1
+  },
+  {
+   "t_ms": 1200,
+   "drive": "part:SW1",
+   "value": 0
+  },
+  {
+   "t_ms": 1400,
+   "drive": "part:SW2",
+   "value": 1
+  },
+  {
+   "t_ms": 1600,
+   "drive": "part:SW2",
+   "value": 0
+  },
+  {
+   "t_ms": 1800,
+   "drive": "part:RV1",
+   "value": 4095
+  },
+  {
+   "t_ms": 2000,
+   "can": [
+    291,
+    "0102030405060708"
+   ]
+  },
+  {
+   "t_ms": 2200,
+   "drive": "part:RV1",
+   "value": 2048
+  }
+ ],
+ "command": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200 -M devkit-mpc5744p,sil=sil,sil-strict=on,canbus0=canbus0 -object can-bus,id=canbus0 -object can-host-socketcan,id=canhost0,if=vcan0,canbus=canbus0 -chardev socket,id=sil,path=/tmp/sil-survey-625sfcjz/sil,server=on,wait=off -qmp unix:/tmp/sil-survey-625sfcjz/qmp,server=on,wait=off -gdb unix:/tmp/sil-survey-625sfcjz/gdb,server=on,wait=off -icount shift=4,sleep=off -display none -monitor none -serial file:/tmp/sil-survey-625sfcjz/serial0.bin -serial file:/tmp/sil-survey-625sfcjz/serial1.bin -d unimp,guest_errors -D /tmp/sil-survey-625sfcjz/qemu.log -kernel /projects/DEVKIT-MPC5744P-Examples/examples/basics/Hello_World_PLL/Hello_World_PLL.elf",
+ "wall_s": 13.81,
+ "status": {
+  "status": "paused",
+  "running": false
+ },
+ "nip": "0x01002bba",
+ "nip_sym": "main+0x3a",
+ "unimp": {},
+ "log_other": [
+  "3x mpc5744p-cgm: register 0x\u2026 is stored but not modelled"
+ ],
+ "stderr": "",
+ "serial0_linflexd0": {
+  "bytes": 0,
+  "head": "",
+  "tail": ""
+ },
+ "serial1_linflexd1": {
+  "bytes": 0,
+  "head": "",
+  "tail": ""
+ },
+ "edges": {
+  "led:D7-red": {
+   "count": 1,
+   "mcu": 1,
+   "first": [
+    [
+     0.792608,
+     "on",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     0.792608,
+     "on",
+     "mcu"
+    ]
+   ]
+  },
+  "net:ADC1_AN6": {
+   "count": 2,
+   "mcu": 0,
+   "first": [
+    [
+     1800.0,
+     "high",
+     "part"
+    ],
+    [
+     2200.0,
+     "between",
+     "part"
+    ]
+   ],
+   "last": [
+    [
+     1800.0,
+     "high",
+     "part"
+    ],
+    [
+     2200.0,
+     "between",
+     "part"
+    ]
+   ]
+  },
+  "net:LED_RED": {
+   "count": 1,
+   "mcu": 1,
+   "first": [
+    [
+     0.792608,
+     "low",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     0.792608,
+     "low",
+     "mcu"
+    ]
+   ]
+  },
+  "net:PB6": {
+   "count": 1,
+   "mcu": 1,
+   "first": [
+    [
+     0.792928,
+     "periph",
+     "mcu"
+    ]
+   ],
+   "last": [
+    [
+     0.792928,
+     "periph",
+     "mcu"
+    ]
+   ]
+  },
+  "net:PB_SW1": {
+   "count": 2,
+   "mcu": 0,
+   "first": [
+    [
+     1000.0,
+     "high",
+     "part"
+    ],
+    [
+     1200.0,
+     "low",
+     "part"
+    ]
+   ],
+   "last": [
+    [
+     1000.0,
+     "high",
+     "part"
+    ],
+    [
+     1200.0,
+     "low",
+     "part"
+    ]
+   ]
+  },
+  "net:PB_SW2": {
+   "count": 2,
+   "mcu": 0,
+   "first": [
+    [
+     1400.0,
+     "high",
+     "part"
+    ],
+    [
+     1600.0,
+     "low",
+     "part"
+    ]
+   ],
+   "last": [
+    [
+     1400.0,
+     "high",
+     "part"
+    ],
+    [
+     1600.0,
+     "low",
+     "part"
+    ]
+   ]
+  }
+ },
+ "can": {
+  "count": 1,
+  "ids": {
+   "tx 0x123": 1
+  },
+  "first": [
+   {
+    "t_ms": 2000.0,
+    "dir": "tx",
+    "id": "0x123",
+    "data": "0102030405060708"
+   }
+  ],
+  "last": [
+   {
+    "t_ms": 2000.0,
+    "dir": "tx",
+    "id": "0x123",
+    "data": "0102030405060708"
+   }
+  ]
+ },
+ "diag": {},
+ "resets": [],
+ "trace": {
+  "edges": {
+   "led:D7-red": [
+    [
+     0.792608,
+     "on",
+     "mcu"
+    ]
+   ],
+   "net:ADC1_AN6": [
+    [
+     1800.0,
+     "high",
+     "part"
+    ],
+    [
+     2200.0,
+     "between",
+     "part"
+    ]
+   ],
+   "net:LED_RED": [
+    [
+     0.792608,
+     "low",
+     "mcu"
+    ]
+   ],
+   "net:PB6": [
+    [
+     0.792928,
+     "periph",
+     "mcu"
+    ]
+   ],
+   "net:PB_SW1": [
+    [
+     1000.0,
+     "high",
+     "part"
+    ],
+    [
+     1200.0,
+     "low",
+     "part"
+    ]
+   ],
+   "net:PB_SW2": [
+    [
+     1400.0,
+     "high",
+     "part"
+    ],
+    [
+     1600.0,
+     "low",
+     "part"
+    ]
+   ]
+  },
+  "can": [
+   {
+    "t_ms": 2000.0,
+    "dir": "tx",
+    "id": "0x123",
+    "data": "0102030405060708"
+   }
+  ],
+  "serial0": "",
+  "serial1": ""
+ }
+}
