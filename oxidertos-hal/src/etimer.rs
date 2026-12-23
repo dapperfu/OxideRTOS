@@ -18,6 +18,8 @@ const CTRL2: usize = 0x10;
 const CTRL3: usize = 0x12;
 const STS: usize = 0x14;
 const INTDMA: usize = 0x16;
+const CMPLD1: usize = 0x18;
+const CMPLD2: usize = 0x1A;
 const CCCTRL: usize = 0x1C;
 const ENBL: usize = 0x10C;
 
@@ -60,4 +62,29 @@ impl ETimer {
     pub fn compare2(self, ch: u8, v: u16) { self.0.w16(Self::o(ch) + COMP2, v) }
     pub fn irq_enable(self, ch: u8, bits: u16) { self.0.w16(Self::o(ch) + INTDMA, bits) }
     pub fn stop(self, ch: u8) { self.0.m16(ENBL, 1 << ch, 0) }
+
+    /// Purpose: Variable-frequency PWM on one channel with the caller's control words, in NXP's order.
+    /// Rationale: NXP's HeartBeatCAN etimer_pwm_init writes CTRL1 = 0, LOAD, COMP1/CMPLD1 = period,
+    ///   COMP2/CMPLD2 = 0, CCCTRL, INTDMA = 0, CTRL2, CTRL3, then CTRL1 last and ENBL = this channel only;
+    ///   taking the words keeps the port's register writes identical to the C build.
+    /// Reference: plans/20261223_101327_vendor-basics-ports-and-comparison-pages.md
+    pub fn pwm_raw(self, ch: u8, period: u16, ctrl1: u16, ctrl2: u16, ctrl3: u16, ccctrl: u16) {
+        let b = self.0;
+        let o = Self::o(ch);
+        b.w16(o + CTRL1, 0);
+        b.w16(o + LOAD, 0);
+        b.w16(o + COMP1, period);
+        b.w16(o + CMPLD1, period);
+        b.w16(o + COMP2, 0);
+        b.w16(o + CMPLD2, 0);
+        b.w16(o + CCCTRL, ccctrl);
+        b.w16(o + INTDMA, 0);
+        b.w16(o + CTRL2, ctrl2);
+        b.w16(o + CTRL3, ctrl3);
+        b.w16(o + CTRL1, ctrl1);
+        b.w16(ENBL, 1 << ch);
+    }
+
+    /// Next COMP2 value, loaded by the channel at its next compare (CMPLD2).
+    pub fn set_compare2_load(self, ch: u8, v: u16) { self.0.w16(Self::o(ch) + CMPLD2, v) }
 }
