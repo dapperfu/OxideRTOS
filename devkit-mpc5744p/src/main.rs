@@ -7,6 +7,8 @@
 //!   first-order sigma-delta modulator, so average on-time = ADC / 4096.
 //! - Heartbeat task: every 100 ticks, a 1-byte CAN frame on ID 0x4B3 (CAN0, 500 kbit/s)
 //!   carrying a u8 that increments each period and wraps 255 -> 0.
+//! - Switch task: every 100 ticks, a 1-byte CAN frame on ID 0x111, bit 0 = SW1, bit 1 = SW2
+//!   (1 = pressed).
 //!
 //! Clock, interrupt and timer setup come from `oxidertos_hal` (`board::init`, `intc`, `stm`).
 //! Reset entry, vector table and context switch are the repo's existing
@@ -38,6 +40,10 @@ const HEARTBEAT_ID: flexcan::Id = flexcan::Id::Standard(0x4B3);
 const HEARTBEAT_MB: u8 = 8;
 const HEARTBEAT_TICKS: TickType_t = configTICK_RATE_HZ / 10;
 const _: () = assert!(HEARTBEAT_TICKS * 10 == configTICK_RATE_HZ, "100 ms must be a whole number of ticks");
+
+/// Switch status: CAN0 standard ID and message buffer; same 100 ms period as the heartbeat.
+const SWITCHES_ID: flexcan::Id = flexcan::Id::Standard(0x111);
+const SWITCHES_MB: u8 = 9;
 
 const TICK_CH: u8 = 0;
 /// STM counts per kernel tick. Set in `_start` from the PBRIDGE clock `board::init` reports.
@@ -73,6 +79,7 @@ static RED_TASK: Store = store();
 static BLUE_TASK: Store = store();
 static GREEN_TASK: Store = store();
 static HEARTBEAT_TASK: Store = store();
+static SWITCHES_TASK: Store = store();
 static IDLE_TASK: Store = store();
 static TIMER_TASK: Store = store();
 
@@ -131,6 +138,22 @@ extern "C" fn heartbeat(_: *mut c_void) {
     loop {
         let _ = can.transmit(HEARTBEAT_MB, &flexcan::Frame::new(HEARTBEAT_ID, &[count]));
         count = count.wrapping_add(1);
+        xTaskDelayUntil(&mut last, HEARTBEAT_TICKS);
+    }
+}
+
+/// Purpose: Send SW1 and SW2 every 100 ms on CAN0, ID 0x111, bit 0 = SW1, bit 1 = SW2, 1 = pressed.
+/// Rationale: Periodic, not on change, so a receiver sees the state within one period and a
+/// missing frame is noticed. A busy mailbox skips that send.
+/// Assumptions: CAN0 and the switch inputs are set up in `_start` / `board::init`.
+/// Reference: plans/20261223_015447_can-switches-0x111.md
+extern "C" fn switches(_: *mut c_void) {
+    start_tick();
+    let can = flexcan::FLEXCAN_0;
+    let mut last = xTaskGetTickCount();
+    loop {
+        let bits = board::SW1.is_high() as u8 | (board::SW2.is_high() as u8) << 1;
+        let _ = can.transmit(SWITCHES_MB, &flexcan::Frame::new(SWITCHES_ID, &[bits]));
         xTaskDelayUntil(&mut last, HEARTBEAT_TICKS);
     }
 }
@@ -205,6 +228,7 @@ extern "C" fn _start() -> ! {
 
     let can = board::can0(flexcan::Timing::K500_40MHZ);
     can.configure_tx(HEARTBEAT_MB);
+    can.configure_tx(SWITCHES_MB);
 
     intc::register(intc::src::STM_0_CH0, 1, stm_tick);
 
@@ -212,6 +236,7 @@ extern "C" fn _start() -> ! {
     spawn(&BLUE_TASK, c"blue".as_ptr(), blink, &BLUE as *const Blink as *mut c_void, 1);
     spawn(&GREEN_TASK, c"green".as_ptr(), green, core::ptr::null_mut(), 2);
     spawn(&HEARTBEAT_TASK, c"heartbeat".as_ptr(), heartbeat, core::ptr::null_mut(), 1);
+    spawn(&SWITCHES_TASK, c"switches".as_ptr(), switches, core::ptr::null_mut(), 1);
     vTaskStartScheduler();
     loop {}
 }
