@@ -5,11 +5,19 @@ use crate::{clock, flexcan, intc, linflexd, mc_me, swt, siul2::{self, Pin}};
 const fn pin(port: u8, bit: u8) -> u16 { port as u16 * 16 + bit as u16 }
 const PB: u8 = 1;
 const PC: u8 = 2;
+const PF: u8 = 5;
 
 /// RGB LED, active low.
 pub const LED_RED: Pin = Pin(pin(PC, 11));
 pub const LED_GREEN: Pin = Pin(pin(PC, 12));
 pub const LED_BLUE: Pin = Pin(pin(PC, 13));
+
+/// Purpose: User switches SW1 and SW2; a pad reads high while its switch is pressed.
+/// Rationale: Each switch pulls to 3V3_SR2 and has a 10 k resistor to ground on the board, so no internal pull.
+/// Reference: QEMU fork docs/system/ppc/devkit-mpc5744p.rst (SCH-29333 Rev. E1), SW1 PF12, SW2 PF13
+/// Reference: plans/20261223_015447_can-switches-0x111.md
+pub const SW1: Pin = Pin(pin(PF, 12));
+pub const SW2: Pin = Pin(pin(PF, 13));
 
 pub const CAN0_TX: u16 = pin(PB, 0);
 pub const CAN0_RX: u16 = pin(PB, 1);
@@ -36,6 +44,11 @@ pub fn enable_peripheral_clocks() {
 
 pub fn leds() {
     for l in [LED_RED, LED_GREEN, LED_BLUE] { l.into_output().set_high(); }
+}
+
+/// SW1 and SW2 as inputs.
+pub fn switches() {
+    for s in [SW1, SW2] { s.into_input(false); }
 }
 
 /// CAN0 on the on-board transceiver.
@@ -69,6 +82,7 @@ pub fn init() -> clock::Clocks {
     let clocks = clock::init(clock::Pll0::MHZ200_FROM_40, XOSC_HZ);
     intc::init();
     leds();
+    switches();
     clocks
 }
 
