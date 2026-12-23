@@ -52,7 +52,7 @@ The three `applications/` ports already done get pages too ("everything").
 - [x] Port Hello_World_FreeRTOS
 - [x] Port Blink5
 - [x] Port TickBench
-- [ ] Port Heartbeat
+- [x] Port Heartbeat
 - [ ] Port Heartbeats-cursor
 - [ ] Port HeartBeatCAN
 - [ ] Pages for every port, applications included
