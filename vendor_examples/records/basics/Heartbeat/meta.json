@@ -7,10 +7,11 @@
   "commit": "327df17"
  },
  "nxp_commit": "327df17",
- "oxidertos_commit": "5da4fcc",
+ "oxidertos_commit": "8bb6e76",
+ "port_uncommitted": false,
  "qemu": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200",
  "qemu_version": "QEMU emulator version 11.2.50",
- "qemu_commit": "2a438f571c",
+ "qemu_commit": "c76a7289c4",
  "stimulus": [
   {
    "t_ms": 0,
@@ -61,9 +62,7 @@
   "c": null,
   "rust": null
  },
- "diffs": [
-  "CAN frame sequence: ('rx', '0x105', 'fe') at 2002.000 ms vs ('rx', '0x104', '02') at 2002.000 ms"
- ],
- "verdict": "DIFFERENT",
- "date": "2026-12-23 16:09 UTC"
+ "diffs": [],
+ "verdict": "EQUIVALENT",
+ "date": "2026-12-23 18:05 UTC"
 }

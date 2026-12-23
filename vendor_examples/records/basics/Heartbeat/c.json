@@ -45,8 +45,8 @@
    "value": 2048
   }
  ],
- "command": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200 -M devkit-mpc5744p,sil=sil,sil-strict=on,canbus0=canbus0 -object can-bus,id=canbus0 -object can-host-socketcan,id=canhost0,if=vcan0,canbus=canbus0 -chardev socket,id=sil,path=/tmp/sil-survey-kqebpr99/sil,server=on,wait=off -qmp unix:/tmp/sil-survey-kqebpr99/qmp,server=on,wait=off -gdb unix:/tmp/sil-survey-kqebpr99/gdb,server=on,wait=off -icount shift=4,sleep=off -display none -monitor none -serial file:/tmp/sil-survey-kqebpr99/serial0.bin -serial file:/tmp/sil-survey-kqebpr99/serial1.bin -d unimp,guest_errors -D /tmp/sil-survey-kqebpr99/qemu.log -kernel /projects/DEVKIT-MPC5744P-Examples/examples/basics/Heartbeat/Heartbeat.elf",
- "wall_s": 1.62,
+ "command": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200 -M devkit-mpc5744p,sil=sil,sil-strict=on,canbus0=canbus0 -object can-bus,id=canbus0 -object can-host-socketcan,id=canhost0,if=vcan0,canbus=canbus0 -chardev socket,id=sil,path=/tmp/sil-survey-fun59ffk/sil,server=on,wait=off -qmp unix:/tmp/sil-survey-fun59ffk/qmp,server=on,wait=off -gdb unix:/tmp/sil-survey-fun59ffk/gdb,server=on,wait=off -icount shift=4,sleep=off -display none -monitor none -serial file:/tmp/sil-survey-fun59ffk/serial0.bin -serial file:/tmp/sil-survey-fun59ffk/serial1.bin -d unimp,guest_errors -D /tmp/sil-survey-fun59ffk/qemu.log -kernel /projects/DEVKIT-MPC5744P-Examples/examples/basics/Heartbeat/Heartbeat.elf",
+ "wall_s": 1.52,
  "status": {
   "status": "paused",
   "running": false
