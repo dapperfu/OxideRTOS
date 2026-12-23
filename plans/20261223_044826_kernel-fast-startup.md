@@ -50,6 +50,6 @@ port therefore runs 18 ms late against its C original (`-d exec` profile of
 
 - [x] Save this plan in `plans/`.
 - [x] Kernel: const initial state, cheap first borrow.
-- [ ] Boot file: block copy and zero.
+- [x] Boot file: block copy and zero.
 - [ ] Host tests and qualified build pass.
 - [ ] LED_Blink_XCP `sil_compare.py` EQUIVALENT; Buttons_Pot_CAN still EQUIVALENT.

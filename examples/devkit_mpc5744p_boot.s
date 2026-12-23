@@ -46,7 +46,27 @@ _oxide_boot:
 	e_or2i 3, __bss_start@l
 	e_lis 4, __bss_end@h
 	e_or2i 4, __bss_end@l
+	# Purpose: Zero .bss and copy .data 32 bytes (r24..r31) per step, then a word at a time.
+	# Rationale: The OxideRTOS kernel state is 110 KB of .data; a word per step took 2.3 ms at
+	#   160 MHz, against well under 1 ms for the C start-up the vendor example ports are measured by.
+	# Assumptions: Both sections are word aligned; r24..r31 hold nothing yet.
+	# Reference: plans/20261223_044826_kernel-fast-startup.md
 	se_li 5, 0
+	se_li 24, 0
+	se_li 25, 0
+	se_li 26, 0
+	se_li 27, 0
+	se_li 28, 0
+	se_li 29, 0
+	se_li 30, 0
+	se_li 31, 0
+	e_addi 6, 4, -32
+bss_block:
+	se_cmpl 3, 6
+	e_bgt bss_zero
+	e_stmw 24, 0(3)
+	e_addi 3, 3, 32
+	e_b bss_block
 bss_zero:
 	se_cmpl 3, 4
 	e_bge bss_done
@@ -60,6 +80,15 @@ bss_done:
 	e_or2i 4, __data_end@l
 	e_lis 5, __data_load@h
 	e_or2i 5, __data_load@l
+	e_addi 6, 4, -32
+data_block:
+	se_cmpl 3, 6
+	e_bgt data_copy
+	e_lmw 24, 0(5)
+	e_stmw 24, 0(3)
+	e_addi 3, 3, 32
+	e_addi 5, 5, 32
+	e_b data_block
 data_copy:
 	se_cmpl 3, 4
 	e_bge data_done
