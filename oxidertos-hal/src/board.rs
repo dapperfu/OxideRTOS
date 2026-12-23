@@ -16,7 +16,10 @@ pub const CAN0_RX: u16 = pin(PB, 1);
 pub const UART0_TX: u16 = pin(PB, 2);
 pub const UART0_RX: u16 = pin(PB, 3);
 
-const IMCR_CAN0_RX: u16 = 188;
+/// Purpose: IMCR index that routes CAN0_RX; SSS 2 selects PB1.
+/// Reference: DEVKIT-MPC5744P-Examples FlexCAN_MPC5744P/src/can.c, SIUL2.IMCR[32].B.SSS = 0b0010
+/// Reference: plans/20261223_011952_can-heartbeat-4b3.md
+const IMCR_CAN0_RX: u16 = 32;
 const IMCR_LIN0_RX: u16 = 165;
 
 /// Gate on every peripheral this HAL drives.
