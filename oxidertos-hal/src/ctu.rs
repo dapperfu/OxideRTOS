@@ -4,8 +4,8 @@ use crate::reg::Block;
 
 #[derive(Clone, Copy)]
 pub struct Ctu(Block);
-pub const CTU_0: Ctu = Ctu(Block(0xFFE0_C000));
-pub const CTU_1: Ctu = Ctu(Block(0xFFE1_0000));
+pub const CTU_0: Ctu = Ctu(Block(0xFBC1_0000));
+pub const CTU_1: Ctu = Ctu(Block(0xFFC1_4000));
 
 const TGSISR: usize = 0x00;
 const TGSCR: usize = 0x04;
