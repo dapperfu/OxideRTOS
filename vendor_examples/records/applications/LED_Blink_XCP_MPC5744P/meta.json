@@ -1,0 +1,106 @@
+{
+ "example": "applications/LED_Blink_XCP_MPC5744P",
+ "c_elf": "LED_Blink_XCP_MPC5744P.elf",
+ "rust_elf": "led_blink_xcp.elf",
+ "c_source": {
+  "how": "committed",
+  "commit": "db7337e 2026-12-09"
+ },
+ "nxp_commit": "327df17",
+ "oxidertos_commit": "d414046",
+ "port_uncommitted": false,
+ "qemu": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200",
+ "qemu_version": "QEMU emulator version 11.2.50",
+ "qemu_commit": "563a5170b5",
+ "stimulus": [
+  {
+   "t_ms": 0,
+   "drive": "part:RV1",
+   "value": 0
+  },
+  {
+   "t_ms": 1000,
+   "drive": "part:SW1",
+   "value": 1
+  },
+  {
+   "t_ms": 1200,
+   "drive": "part:SW1",
+   "value": 0
+  },
+  {
+   "t_ms": 1400,
+   "drive": "part:SW2",
+   "value": 1
+  },
+  {
+   "t_ms": 1600,
+   "drive": "part:SW2",
+   "value": 0
+  },
+  {
+   "t_ms": 1800,
+   "drive": "part:RV1",
+   "value": 4095
+  },
+  {
+   "t_ms": 2000,
+   "can": [
+    291,
+    "0102030405060708"
+   ]
+  },
+  {
+   "t_ms": 2200,
+   "drive": "part:RV1",
+   "value": 2048
+  }
+ ],
+ "ms": 3000,
+ "tol_ms": 1.0,
+ "qemu_test": {
+  "c": [
+   "PASS: XCP CONNECT, Motorola byte order",
+   "PASS: parameters: rates blue 1000, green 500, red 250 ticks",
+   "PASS: parameters: every LED enabled",
+   "PASS: XCP DAQ on the event of the XCP loop",
+   "PASS: buttons read released, potentiometer 0 for ADC input 0",
+   "PASS: red_led changes every 250 ms (25 runs of the XCP loop)",
+   "PASS: green_led changes every 500 ms (50 runs of the XCP loop)",
+   "PASS: blue_led changes every 1000 ms (100 runs of the XCP loop)",
+   "PASS: XCP DOWNLOAD red_rate reads back 100",
+   "PASS: red_led changes every 100 ms (10 runs of the XCP loop)",
+   "PASS: green LED on",
+   "PASS: green_enabled 0: the green LED stays off",
+   "PASS: the other LEDs keep blinking",
+   "PASS: green_enabled 1: the green LED is on",
+   "PASS: green_led changes every 500 ms (50 runs of the XCP loop)",
+   "PASS: ADC input 3000: potentiometer 3000 in the DAQ list",
+   "PASS: XCP SHORT_UPLOAD potentiometer == 3000",
+   "PASS: XCP SHORT_UPLOAD button1 and button2 == 0"
+  ],
+  "rust": [
+   "PASS: XCP CONNECT, Motorola byte order",
+   "PASS: parameters: rates blue 1000, green 500, red 250 ticks",
+   "PASS: parameters: every LED enabled",
+   "PASS: XCP DAQ on the event of the XCP loop",
+   "PASS: buttons read released, potentiometer 0 for ADC input 0",
+   "PASS: red_led changes every 250 ms (25 runs of the XCP loop)",
+   "PASS: green_led changes every 500 ms (50 runs of the XCP loop)",
+   "PASS: blue_led changes every 1000 ms (100 runs of the XCP loop)",
+   "PASS: XCP DOWNLOAD red_rate reads back 100",
+   "PASS: red_led changes every 100 ms (10 runs of the XCP loop)",
+   "PASS: green LED on",
+   "PASS: green_enabled 0: the green LED stays off",
+   "PASS: the other LEDs keep blinking",
+   "PASS: green_enabled 1: the green LED is on",
+   "PASS: green_led changes every 500 ms (50 runs of the XCP loop)",
+   "PASS: ADC input 3000: potentiometer 3000 in the DAQ list",
+   "PASS: XCP SHORT_UPLOAD potentiometer == 3000",
+   "PASS: XCP SHORT_UPLOAD button1 and button2 == 0"
+  ]
+ },
+ "diffs": [],
+ "verdict": "EQUIVALENT",
+ "date": "2026-12-23 16:38 UTC"
+}
