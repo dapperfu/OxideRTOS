@@ -74,14 +74,20 @@ impl Trie {
         }
     }
 
-    fn reset(&mut self) {
-        for node in &mut self.nodes {
-            *node = TrieNode::empty();
+    /// Purpose: The reset trie (node 0 the root, nodes 1..N-1 chained free through `child[0]`) as a
+    /// constant, so the kernel static starts in this state and need not rebuild it at run time.
+    /// Rationale: Rebuilt node by node on the first kernel call, the two tries and the 110 KB kernel
+    ///   copy delayed the first task by about 16 ms at 160 MHz.
+    /// Reference: plans/20261223_044826_kernel-fast-startup.md
+    const fn initial() -> Self {
+        let mut trie = Self::empty();
+        trie.free_head = 1;
+        let mut index = 1;
+        while index < TRIE_NODES - 1 {
+            trie.nodes[index].child[0] = (index + 1) as u16;
+            index += 1;
         }
-        self.free_head = 1;
-        for index in 1..(TRIE_NODES - 1) {
-            self.nodes[index].child[0] = (index + 1) as u16;
-        }
+        trie
     }
 
     fn alloc(&mut self) -> Option<u16> {
@@ -444,17 +450,26 @@ impl Kernel {
         }
     }
 
-    fn reset(&mut self) {
-        *self = Self::empty();
-        self.task_trie.reset();
-        self.timer_trie.reset();
-        self.heap.reset();
-        self.preempt = configUSE_PREEMPTION != 0;
-        self.time_slice = configUSE_TIME_SLICING != 0;
-        self.asserts = true;
+    /// Purpose: The kernel state after a reset, except what points into the kernel itself.
+    /// Rationale: The kernel static starts in this state, so the first kernel call only has to `start`.
+    /// Reference: plans/20261223_044826_kernel-fast-startup.md
+    const fn initial() -> Self {
+        let mut kernel = Self::empty();
+        kernel.task_trie = Trie::initial();
+        kernel.timer_trie = Trie::initial();
+        kernel
+    }
+
+    /// The part of a reset that cannot be a constant: the timer queue's buffer is inside the kernel.
+    fn start(&mut self) {
         if configUSE_TIMERS != 0 {
             self.init_timer_queue();
         }
+    }
+
+    fn reset(&mut self) {
+        *self = Self::initial();
+        self.start();
     }
 
     pub(super) fn task_context(&self) -> bool {

@@ -22,7 +22,7 @@ struct Slot(UnsafeCell<Kernel>);
 // so only one test uses the kernel in a process.
 unsafe impl Sync for Slot {}
 
-static KERNEL: Slot = Slot(UnsafeCell::new(Kernel::empty()));
+static KERNEL: Slot = Slot(UnsafeCell::new(Kernel::initial()));
 static READY: AtomicBool = AtomicBool::new(false);
 static PENDING_ASSERT: AtomicBool = AtomicBool::new(false);
 static OVERFLOW: AtomicPtr<Task> = AtomicPtr::new(ptr::null_mut());
@@ -39,8 +39,12 @@ pub(super) fn with_kernel<R>(body: impl FnOnce(&mut Kernel) -> R) -> R {
     // and interrupts are masked, so no ISR holds a second borrow.
     let result = unsafe {
         let kernel = &mut *KERNEL.0.get();
+        /* Purpose: Finish the reset state on the first borrow.
+         * Rationale: KERNEL starts as `Kernel::initial()`, the reset state, so only `start` is left;
+         *   a full reset here rebuilt 110 KB and delayed the first task by about 16 ms.
+         * Reference: plans/20261223_044826_kernel-fast-startup.md */
         if !READY.swap(true, Ordering::SeqCst) {
-            kernel.reset();
+            kernel.start();
         }
         body(kernel)
     };

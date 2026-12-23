@@ -35,10 +35,6 @@ impl Heap {
         }
     }
 
-    pub fn reset(&mut self) {
-        *self = Self::empty();
-    }
-
     /// Steps performed by one allocation. The value does not depend on how many
     /// blocks were allocated before this call.
     #[cfg_attr(not(test), allow(dead_code))]
