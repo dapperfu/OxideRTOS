@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+# Purpose: Check a vendor example port against its NXP C original with the same SIL tests:
+#   the C example's qemu_test.py and tests/sil_survey.py with the port's sil_stimulus.json.
+# Rationale: The C example is the gold standard, so the port must give the same verdicts and
+#   the same pin and CAN behaviour, including where the C image itself fails a check.
+#   Each QEMU run gets a private vcan0 in an unprivileged network namespace.
+# Assumptions: The NXP examples tree, the QEMU fork's qemu-system-e200 and its source tree
+#   (scripts/e200_sil.py), unshare(1), ip(8) and the vcan module.
+# Reference: plans/20261223_024108_vendor-examples-rust-ports.md
+"""Compare a vendor_examples port with its NXP C original under the same SIL tests.
+
+Exit status: 0 equivalent, 1 a difference, 2 the run itself failed.
+"""
+import argparse
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+VE = os.path.dirname(HERE)
+NXP = os.environ.get("NXP_EXAMPLES", "/projects/DEVKIT-MPC5744P-Examples")
+QEMU = os.environ.get("E200_QEMU", "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200")
+QEMU_SRC = os.environ.get("E200_QEMU_SRC", "/projects/qemu/qemu-powerpc-e200-eabi")
+NM = "/opt/e200-toolchain/bin/powerpc-unknown-eabi-llvm-nm"
+NS_SH = "ip link add vcan0 type vcan && ip link set vcan0 up && exec \"$@\""
+
+
+def in_ns(cmd, timeout):
+    """Run cmd in a new user and network namespace with its own vcan0."""
+    return subprocess.run(["unshare", "-rn", "sh", "-c", NS_SH, "sh", *cmd],
+                          capture_output=True, text=True, timeout=timeout)
+
+
+def qemu_test(c_dir, elf):
+    """Verdict lines of the C example's qemu_test.py on elf (None when it has none)."""
+    script = os.path.join(c_dir, "qemu_test.py")
+    if not os.path.exists(script):
+        return None
+    # qemu_test.py makes its own namespace; QEMU_TEST_IN_NS=1 would skip that, so run it plainly.
+    r = subprocess.run([sys.executable, script, "--qemu", QEMU, "--nm", NM, elf],
+                       capture_output=True, text=True, timeout=600)
+    return [l for l in r.stdout.splitlines() if l.startswith(("PASS:", "FAIL:"))]
+
+
+def survey(elf, stimulus, ms, out):
+    cmd = [sys.executable, os.path.join(NXP, "tests", "sil_survey.py"), "--qemu", QEMU,
+           "--qemu-src", QEMU_SRC, "--nm", NM, "--elf", elf, "--ms", str(ms), "--can-if", "vcan0",
+           "--out", out]
+    if stimulus:
+        cmd += ["--stimulus", stimulus]
+    r = in_ns(cmd, timeout=1800)
+    if not os.path.exists(out):
+        raise RuntimeError(f"sil_survey failed on {elf}:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
+    with open(out) as f:
+        return json.load(f)
+
+
+def compare_events(name, a, b, tol_ms, diffs):
+    """Compare two lists of [t_ms, value, ...]: same values in order, times within tol_ms."""
+    if len(a) != len(b):
+        diffs.append(f"{name}: {len(a)} vs {len(b)} entries")
+        return
+    for (ta, va, *_), (tb, vb, *_) in zip(a, b):
+        if va != vb:
+            diffs.append(f"{name}: {va} at {ta:.3f} ms vs {vb} at {tb:.3f} ms")
+            return
+        if abs(ta - tb) > tol_ms:
+            diffs.append(f"{name}: {va} at {ta:.3f} ms vs {tb:.3f} ms (more than {tol_ms} ms apart)")
+            return
+
+
+def compare_surveys(c, r, tol_ms):
+    diffs = []
+    for sig in sorted(set(c["edges"]) | set(r["edges"])):
+        ec, er = c["edges"].get(sig), r["edges"].get(sig)
+        if not ec or not er:
+            diffs.append(f"{sig}: only in {'C' if ec else 'Rust'}")
+            continue
+        if ec["count"] != er["count"]:
+            diffs.append(f"{sig}: {ec['count']} vs {er['count']} changes")
+        compare_events(f"{sig} first", ec["first"], er["first"], tol_ms, diffs)
+        compare_events(f"{sig} last", ec["last"], er["last"], tol_ms, diffs)
+    if c["can"]["ids"] != r["can"]["ids"]:
+        diffs.append(f"CAN frame counts: {c['can']['ids']} vs {r['can']['ids']}")
+    for part in ("first", "last"):
+        fc = [[f["t_ms"], (f["dir"], f["id"], f["data"])] for f in c["can"].get(part, [])]
+        fr = [[f["t_ms"], (f["dir"], f["id"], f["data"])] for f in r["can"].get(part, [])]
+        compare_events(f"CAN {part}", fc, fr, tol_ms, diffs)
+    for key in ("serial0_linflexd0", "serial1_linflexd1"):
+        if c[key] != r[key]:
+            diffs.append(f"{key}: {c[key]} vs {r[key]}")
+    if c["diag"] != r["diag"]:
+        diffs.append(f"SIL diagnostics: {c['diag']} vs {r['diag']}")
+    if len(c["resets"]) != len(r["resets"]):
+        diffs.append(f"resets: {c['resets']} vs {r['resets']}")
+    return diffs
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("example", help="vendor_examples/<group>/<name>")
+    ap.add_argument("--ms", type=int, default=3000, help="virtual time of each survey")
+    ap.add_argument("--tol-ms", type=float, default=1.0, help="allowed time difference of an event")
+    a = ap.parse_args()
+
+    port = os.path.abspath(a.example)
+    group, name = port.split(os.sep)[-2:]
+    c_dir = os.path.join(NXP, "examples", group, name)
+    c_elf = os.path.join(c_dir, name + ".elf")
+    rust = [e for e in glob.glob(os.path.join(port, "target", "target", "release", "image", "*.elf"))]
+    stimulus = os.path.join(port, "sil_stimulus.json")
+    stimulus = stimulus if os.path.exists(stimulus) else None
+    if not os.path.exists(c_elf) or len(rust) != 1:
+        print(f"sil_compare: need {c_elf} and one built Rust ELF in {port} (run make)", file=sys.stderr)
+        return 2
+    r_elf = rust[0]
+    print(f"C:    {c_elf}\nRust: {r_elf}\nStimulus: {stimulus or 'none'}, {a.ms} ms, tolerance {a.tol_ms} ms")
+
+    failed = False
+    try:
+        tc, tr = qemu_test(c_dir, c_elf), qemu_test(c_dir, r_elf)
+        if tc is not None:
+            print("\nqemu_test.py (C | Rust):")
+            for i in range(max(len(tc), len(tr))):
+                lc = tc[i] if i < len(tc) else "-"
+                lr = tr[i] if i < len(tr) else "-"
+                print(f"  {'same' if lc == lr else 'DIFF'}  {lc}  |  {lr.split(':')[0]}")
+            if tc != tr:
+                failed = True
+        with tempfile.TemporaryDirectory() as tmp:
+            sc = survey(c_elf, stimulus, a.ms, os.path.join(tmp, "c.json"))
+            sr = survey(r_elf, stimulus, a.ms, os.path.join(tmp, "r.json"))
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as e:
+        print(f"sil_compare: {e}", file=sys.stderr)
+        return 2
+
+    print("\nsil_survey.py signals (changes C | Rust):")
+    for sig in sorted(set(sc["edges"]) | set(sr["edges"])):
+        nc = sc["edges"].get(sig, {}).get("count", 0)
+        nr = sr["edges"].get(sig, {}).get("count", 0)
+        print(f"  {sig:22s} {nc:6d} | {nr:6d}")
+    print(f"  CAN {sc['can']['ids']} | {sr['can']['ids']}")
+    print(f"  unmodelled modules touched: C {sorted(sc['unimp'])} | Rust {sorted(sr['unimp'])}")
+    print(f"  PC at the end: C {sc['nip_sym']} | Rust {sr['nip_sym']}")
+    diffs = compare_surveys(sc, sr, a.tol_ms)
+    for d in diffs:
+        print(f"  DIFF {d}")
+    failed = failed or bool(diffs)
+    print("\nEQUIVALENT" if not failed else "\nDIFFERENT")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
