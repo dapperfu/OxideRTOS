@@ -1,0 +1,128 @@
+{
+ "example": "applications/Turn_Signal_MPC5744P",
+ "c_elf": "Turn_Signal_MPC5744P.elf",
+ "rust_elf": "turn_signal.elf",
+ "c_source": {
+  "how": "committed",
+  "commit": "db7337e 2026-12-09"
+ },
+ "nxp_commit": "327df17",
+ "oxidertos_commit": "b2ffd18",
+ "port_uncommitted": false,
+ "qemu": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200",
+ "qemu_version": "QEMU emulator version 11.2.50",
+ "qemu_commit": "21a79e2750",
+ "stimulus": [
+  {
+   "t_ms": 0,
+   "drive": "part:RV1",
+   "value": 0
+  },
+  {
+   "t_ms": 1000,
+   "drive": "part:SW1",
+   "value": 1
+  },
+  {
+   "t_ms": 1200,
+   "drive": "part:SW1",
+   "value": 0
+  },
+  {
+   "t_ms": 1400,
+   "drive": "part:SW2",
+   "value": 1
+  },
+  {
+   "t_ms": 1600,
+   "drive": "part:SW2",
+   "value": 0
+  },
+  {
+   "t_ms": 1800,
+   "drive": "part:RV1",
+   "value": 4095
+  },
+  {
+   "t_ms": 2000,
+   "can": [
+    291,
+    "0102030405060708"
+   ]
+  },
+  {
+   "t_ms": 2200,
+   "drive": "part:RV1",
+   "value": 2048
+  }
+ ],
+ "ms": 3000,
+ "tol_ms": 1.0,
+ "qemu_test": {
+  "c": [
+   "PASS: CAN 0x140 and 0x141 take turns",
+   "PASS: idle: mode off, green LED only, period 1000 ms for ADC input 0",
+   "PASS: ADC input 4095: potentiometer 4095, period 500 ms",
+   "PASS: XCP CONNECT, Motorola byte order",
+   "PASS: XCP DAQ on the 1 ms event: about 100 packets per CAN message",
+   "PASS: XCP DAQ packet is ODT 0 with buttons 0, potentiometer 4095",
+   "PASS: XCP DOWNLOAD cal_tap_ms reads back 60000",
+   "PASS: SW2 down: mode right",
+   "PASS: SW2 tapped: lane change",
+   "PASS: lane change ends: mode off, green LED",
+   "PASS: lane change made three flashes",
+   "PASS: lane change flashed blue, never red",
+   "PASS: SW1 down: mode left",
+   "PASS: SW1 up",
+   "PASS: left signal keeps flashing (four more flashes)",
+   "PASS: left signal flashed red, never blue or green",
+   "PASS: XCP SHORT_UPLOAD turn_mode == 1 (left)",
+   "PASS: XCP SHORT_UPLOAD flash_period_ms == 500",
+   "PASS: SW1 again: mode off",
+   "PASS: SW1 up",
+   "PASS: both buttons: mode hazard",
+   "PASS: buttons up",
+   "PASS: hazard lights keep flashing (two more flashes)",
+   "PASS: hazard lights flash red and blue together",
+   "PASS: SW1 during hazard: still hazard",
+   "PASS: both buttons again: mode off",
+   "PASS: buttons up: green LED",
+   "PASS: UART idle line",
+   "PASS: UART lines of every mode"
+  ],
+  "rust": [
+   "PASS: CAN 0x140 and 0x141 take turns",
+   "PASS: idle: mode off, green LED only, period 1000 ms for ADC input 0",
+   "PASS: ADC input 4095: potentiometer 4095, period 500 ms",
+   "PASS: XCP CONNECT, Motorola byte order",
+   "PASS: XCP DAQ on the 1 ms event: about 100 packets per CAN message",
+   "PASS: XCP DAQ packet is ODT 0 with buttons 0, potentiometer 4095",
+   "PASS: XCP DOWNLOAD cal_tap_ms reads back 60000",
+   "PASS: SW2 down: mode right",
+   "PASS: SW2 tapped: lane change",
+   "PASS: lane change ends: mode off, green LED",
+   "PASS: lane change made three flashes",
+   "PASS: lane change flashed blue, never red",
+   "PASS: SW1 down: mode left",
+   "PASS: SW1 up",
+   "PASS: left signal keeps flashing (four more flashes)",
+   "PASS: left signal flashed red, never blue or green",
+   "PASS: XCP SHORT_UPLOAD turn_mode == 1 (left)",
+   "PASS: XCP SHORT_UPLOAD flash_period_ms == 500",
+   "PASS: SW1 again: mode off",
+   "PASS: SW1 up",
+   "PASS: both buttons: mode hazard",
+   "PASS: buttons up",
+   "PASS: hazard lights keep flashing (two more flashes)",
+   "PASS: hazard lights flash red and blue together",
+   "PASS: SW1 during hazard: still hazard",
+   "PASS: both buttons again: mode off",
+   "PASS: buttons up: green LED",
+   "PASS: UART idle line",
+   "PASS: UART lines of every mode"
+  ]
+ },
+ "diffs": [],
+ "verdict": "EQUIVALENT",
+ "date": "2026-12-23 17:07 UTC"
+}
