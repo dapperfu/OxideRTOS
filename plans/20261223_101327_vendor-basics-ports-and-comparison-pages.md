@@ -53,7 +53,7 @@ The three `applications/` ports already done get pages too ("everything").
 - [x] Port Blink5
 - [x] Port TickBench
 - [x] Port Heartbeat
-- [ ] Port Heartbeats-cursor
+- [x] Port Heartbeats-cursor
 - [ ] Port HeartBeatCAN
 - [ ] Pages for every port, applications included
 - [ ] Overview page and README status
