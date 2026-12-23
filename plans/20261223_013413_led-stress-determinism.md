@@ -44,6 +44,6 @@ Results go in `devkit-mpc5744p/README.md`.
 ## TODO
 
 - [x] Save this plan to `plans/`
-- [ ] Write the led_stress example
+- [x] Write the led_stress example
 - [ ] Write the SIL measurement script
 - [ ] Run it in QEMU and record the results in the README
