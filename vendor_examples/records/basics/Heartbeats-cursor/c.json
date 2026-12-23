@@ -45,8 +45,8 @@
    "value": 2048
   }
  ],
- "command": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200 -M devkit-mpc5744p,sil=sil,sil-strict=on,canbus0=canbus0 -object can-bus,id=canbus0 -object can-host-socketcan,id=canhost0,if=vcan0,canbus=canbus0 -chardev socket,id=sil,path=/tmp/sil-survey-gn26mikw/sil,server=on,wait=off -qmp unix:/tmp/sil-survey-gn26mikw/qmp,server=on,wait=off -gdb unix:/tmp/sil-survey-gn26mikw/gdb,server=on,wait=off -icount shift=4,sleep=off -display none -monitor none -serial file:/tmp/sil-survey-gn26mikw/serial0.bin -serial file:/tmp/sil-survey-gn26mikw/serial1.bin -d unimp,guest_errors -D /tmp/sil-survey-gn26mikw/qemu.log -kernel /projects/DEVKIT-MPC5744P-Examples/examples/basics/Heartbeats-cursor/Heartbeats-cursor.elf",
- "wall_s": 2.66,
+ "command": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200 -M devkit-mpc5744p,sil=sil,sil-strict=on,canbus0=canbus0 -object can-bus,id=canbus0 -object can-host-socketcan,id=canhost0,if=vcan0,canbus=canbus0 -chardev socket,id=sil,path=/tmp/sil-survey-a02jgg0n/sil,server=on,wait=off -qmp unix:/tmp/sil-survey-a02jgg0n/qmp,server=on,wait=off -gdb unix:/tmp/sil-survey-a02jgg0n/gdb,server=on,wait=off -icount shift=4,sleep=off -display none -monitor none -serial file:/tmp/sil-survey-a02jgg0n/serial0.bin -serial file:/tmp/sil-survey-a02jgg0n/serial1.bin -d unimp,guest_errors -D /tmp/sil-survey-a02jgg0n/qemu.log -kernel /projects/DEVKIT-MPC5744P-Examples/examples/basics/Heartbeats-cursor/Heartbeats-cursor.elf",
+ "wall_s": 1.38,
  "status": {
   "status": "paused",
   "running": false
