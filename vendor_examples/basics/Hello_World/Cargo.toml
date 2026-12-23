@@ -1,0 +1,25 @@
+[package]
+name = "hello_world"
+version = "0.0.1"
+edition = "2021"
+license = "MIT"
+description = "UNTRACED DEMO: Rust port of NXP's Hello_World on oxidertos-hal"
+publish = false
+
+# Standalone: not part of the oxide_rtos package or its qualified build.
+[workspace]
+
+[[bin]]
+name = "hello_world"
+path = "src/main.rs"
+
+[dependencies]
+oxidertos-hal = { path = "../../../oxidertos-hal" }
+vendor-rt = { path = "../../rt" }
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = false

@@ -45,8 +45,8 @@ The three `applications/` ports already done get pages too ("everything").
 
 - [x] Save this plan to `plans/`
 - [x] sil_compare.py --record keeps full survey records and verdicts
-- [ ] compare_page.py writes a page with plots from a record
-- [ ] Port Hello_World
+- [x] compare_page.py writes a page with plots from a record
+- [x] Port Hello_World
 - [ ] Port Hello_World_PLL
 - [ ] Port Hello_World_PLL_Interrupt
 - [ ] Port Hello_World_FreeRTOS
