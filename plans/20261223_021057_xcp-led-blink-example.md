@@ -56,5 +56,5 @@ blinking on (1) or off (0). Rates: red 0.5 Hz, blue 1 Hz, green 2 Hz.
 - [x] Save this plan to `plans/`
 - [x] xcp-server dependency builds for the e200 target
 - [x] xcp_blink example
-- [ ] SIL test over SocketCAN
+- [x] SIL test over SocketCAN
 - [ ] README section with results
