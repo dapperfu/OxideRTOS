@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>NXP vendor examples: C and Rust compared under QEMU SIL</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:1100px;margin:2em auto;padding:0 1em;color:#222;line-height:1.45}
+table{border-collapse:collapse;margin:.6em 0;font-size:.9em} td,th{border:1px solid #ccc;padding:3px 8px;text-align:left}
+th{background:#f4f4f4} .eq{color:#17702a} .diff{color:#b00} h2{margin-top:1.6em;border-bottom:1px solid #ddd}
+</style></head><body>
+<h1>NXP DEVKIT-MPC5744P examples: C and Rust compared under QEMU SIL</h1>
+<p>Each NXP C example is the gold standard. Its Rust port in <code>vendor_examples/</code> runs on
+oxidertos-hal (and OxideRTOS where the C example runs FreeRTOS). <code>vendor_examples/tools/sil_compare.py</code>
+runs both images in the e200 QEMU fork under the same software-in-the-loop stimulus, records every pin edge,
+CAN frame and UART byte, and runs the example's own <code>qemu_test.py</code> on both when it has one. A port is
+EQUIVALENT when every signal changes the same number of times with the same values, each paired change
+within the tolerance, and the CAN frames and UART bytes match.</p>
+<p><b>10 of 12</b> recorded examples are EQUIVALENT. Each page shows the captured signals as plots.</p>
+<h2>Compared</h2>
+<table><tr><th>Group</th><th>Example</th><th>Result</th><th>Signals matching</th><th>CAN frames C | Rust</th>
+<th>qemu_test.py C | Rust</th><th>C image</th><th>Recorded</th></tr>
+<tr><td>applications</td><td><a href="applications/Buttons_Pot_CAN_MPC5744P/index.html">Buttons_Pot_CAN_MPC5744P</a></td><td class="eq"><b>EQUIVALENT</b></td><td>11 of 11</td><td>301 | 301</td><td>9 pass / 0 fail | 9 pass / 0 fail</td><td>committed at ccfb91f 2026-12-23</td><td>2026-12-23 16:35 UTC</td></tr><tr><td>applications</td><td><a href="applications/LED_Blink_XCP_MPC5744P/index.html">LED_Blink_XCP_MPC5744P</a></td><td class="eq"><b>EQUIVALENT</b></td><td>11 of 11</td><td>1 | 1</td><td>18 pass / 0 fail | 18 pass / 0 fail</td><td>committed at db7337e 2026-12-09</td><td>2026-12-23 16:38 UTC</td></tr><tr><td>applications</td><td><a href="applications/Turn_Signal_MPC5744P/index.html">Turn_Signal_MPC5744P</a></td><td class="eq"><b>EQUIVALENT</b></td><td>13 of 13</td><td>61 | 61</td><td>29 pass / 0 fail | 29 pass / 0 fail</td><td>committed at db7337e 2026-12-09</td><td>2026-12-23 17:07 UTC</td></tr><tr><td>basics</td><td><a href="basics/Blink5/index.html">Blink5</a></td><td class="eq"><b>EQUIVALENT</b></td><td>13 of 13</td><td>1 | 1</td><td>no test | no test</td><td>built by make from the committed sources at 5588df3</td><td>2026-12-23 15:23 UTC</td></tr><tr><td>basics</td><td><a href="basics/HeartBeatCAN/index.html">HeartBeatCAN</a></td><td class="eq"><b>EQUIVALENT</b></td><td>7 of 7</td><td>11 | 11</td><td>no test | no test</td><td>built by make from the committed sources at 327df17</td><td>2026-12-23 17:40 UTC</td></tr><tr><td>basics</td><td><a href="basics/Heartbeat/index.html">Heartbeat</a></td><td class="diff"><b>DIFFERENT</b><br><small>CAN frame sequence: (&#x27;rx&#x27;, &#x27;0x105&#x27;, &#x27;fe&#x27;) at 2002.000 ms vs (&#x27;rx&#x27;, &#x27;0x104&#x27;, &#x27;02&#x27;) at 2002.000 ms</small></td><td>11 of 11</td><td>336 | 336</td><td>no test | no test</td><td>built by make from the committed sources at 327df17</td><td>2026-12-23 16:09 UTC</td></tr><tr><td>basics</td><td><a href="basics/Heartbeats-cursor/index.html">Heartbeats-cursor</a></td><td class="diff"><b>DIFFERENT</b><br><small>CAN frame sequence: (&#x27;rx&#x27;, &#x27;0x105&#x27;, &#x27;ff&#x27;) at 2002.000 ms vs (&#x27;rx&#x27;, &#x27;0x104&#x27;, &#x27;01&#x27;) at 2002.000 ms</small></td><td>14 of 14</td><td>332 | 332</td><td>no test | no test</td><td>built by make from the committed sources at 327df17</td><td>2026-12-23 16:29 UTC</td></tr><tr><td>basics</td><td><a href="basics/Hello_World/index.html">Hello_World</a></td><td class="eq"><b>EQUIVALENT</b></td><td>6 of 6</td><td>1 | 1</td><td>no test | no test</td><td>built by make from the committed sources at 5588df3</td><td>2026-12-23 15:19 UTC</td></tr><tr><td>basics</td><td><a href="basics/Hello_World_FreeRTOS/index.html">Hello_World_FreeRTOS</a></td><td class="eq"><b>EQUIVALENT</b></td><td>12 of 12</td><td>1 | 1</td><td>no test | no test</td><td>built by make from the committed sources at 5588df3</td><td>2026-12-23 15:22 UTC</td></tr><tr><td>basics</td><td><a href="basics/Hello_World_PLL/index.html">Hello_World_PLL</a></td><td class="eq"><b>EQUIVALENT</b></td><td>6 of 6</td><td>1 | 1</td><td>no test | no test</td><td>built by make from the committed sources at 5588df3</td><td>2026-12-23 15:19 UTC</td></tr><tr><td>basics</td><td><a href="basics/Hello_World_PLL_Interrupt/index.html">Hello_World_PLL_Interrupt</a></td><td class="eq"><b>EQUIVALENT</b></td><td>12 of 12</td><td>1 | 1</td><td>no test | no test</td><td>built by make from the committed sources at 5588df3</td><td>2026-12-23 15:20 UTC</td></tr><tr><td>basics</td><td><a href="basics/TickBench/index.html">TickBench</a></td><td class="eq"><b>EQUIVALENT</b></td><td>9 of 9</td><td>1 | 1</td><td>no test | no test</td><td>built by make from the committed sources at 5588df3</td><td>2026-12-23 15:43 UTC</td></tr></table>
+
+<h2>What this does and does not show</h2>
+<ul>
+<li>It shows that, in the QEMU model, the Rust port drives the same pins, LEDs, CAN frames and UART bytes at
+the same virtual times as the C example, for the recorded stimulus and window.</li>
+<li>It does not show electrical timing, analog behaviour or anything the model does not implement, and QEMU
+charges a fixed time per instruction, so absolute timing is the model's, not the chip's.</li>
+<li>Regenerate: <code>python3 vendor_examples/tools/sil_compare.py GROUP/NAME --record vendor_examples/records/GROUP/NAME</code>,
+then <code>compare_page.py</code> for the page and <code>index_page.py</code> for this overview.</li>
+</ul>
+</body></html>

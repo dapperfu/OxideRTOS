@@ -55,5 +55,5 @@ The three `applications/` ports already done get pages too ("everything").
 - [ ] Port Heartbeat (DIFFERENT: 0x104 and 0x105 swapped at 2002 ms; OxideRTOS wakes same-tick, same-priority tasks last-blocked first, FreeRTOS first-blocked first)
 - [ ] Port Heartbeats-cursor (DIFFERENT: same swap at 2002 ms)
 - [x] Port HeartBeatCAN
-- [ ] Pages for every port, applications included
-- [ ] Overview page and README status
+- [x] Pages for every port, applications included
+- [x] Overview page and README status
