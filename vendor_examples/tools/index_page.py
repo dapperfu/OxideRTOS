@@ -42,8 +42,10 @@ def row(records, group, name):
     src = meta.get("c_source", {})
     cls = "eq" if meta["verdict"] == "EQUIVALENT" else "diff"
     link = f"{group}/{name}/index.html"
+    diffs = meta.get("diffs") or []
+    why = f"<br><small>{esc(diffs[0])}{' (and more)' if len(diffs) > 1 else ''}</small>" if diffs else ""
     return (f"<tr><td>{esc(group)}</td><td><a href=\"{esc(link)}\">{esc(name)}</a></td>"
-            f"<td class=\"{cls}\"><b>{esc(meta['verdict'])}</b></td>"
+            f"<td class=\"{cls}\"><b>{esc(meta['verdict'])}</b>{why}</td>"
             f"<td>{same} of {len(sigs)}</td>"
             f"<td>{c.get('can', {}).get('count', 0)} | {r.get('can', {}).get('count', 0)}</td>"
             f"<td>{esc(qt_cell(qt.get('c')))} | {esc(qt_cell(qt.get('rust')))}</td>"
