@@ -5,3 +5,6 @@
 	path = .rules
 	url = https://github.com/dapperfu/agentic-rules.git
 	branch = vibe
+[submodule "third-party/xcp-tools-rs"]
+	path = third-party/xcp-tools-rs
+	url = https://github.com/dapperfu/xcp-tools-rs.git
