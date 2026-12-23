@@ -1,0 +1,67 @@
+{
+ "example": "basics/Hello_World_FreeRTOS",
+ "c_elf": "Hello_World_FreeRTOS.elf",
+ "rust_elf": "hello_world_freertos.elf",
+ "c_source": {
+  "how": "built by make from the committed sources",
+  "commit": "5588df3"
+ },
+ "nxp_commit": "5588df3",
+ "oxidertos_commit": "f258b26",
+ "qemu": "/projects/qemu/qemu-powerpc-e200-eabi/build/qemu-system-e200",
+ "qemu_version": "QEMU emulator version 11.2.50",
+ "qemu_commit": "c41b79512e",
+ "stimulus": [
+  {
+   "t_ms": 0,
+   "drive": "part:RV1",
+   "value": 0
+  },
+  {
+   "t_ms": 1000,
+   "drive": "part:SW1",
+   "value": 1
+  },
+  {
+   "t_ms": 1200,
+   "drive": "part:SW1",
+   "value": 0
+  },
+  {
+   "t_ms": 1400,
+   "drive": "part:SW2",
+   "value": 1
+  },
+  {
+   "t_ms": 1600,
+   "drive": "part:SW2",
+   "value": 0
+  },
+  {
+   "t_ms": 1800,
+   "drive": "part:RV1",
+   "value": 4095
+  },
+  {
+   "t_ms": 2000,
+   "can": [
+    291,
+    "0102030405060708"
+   ]
+  },
+  {
+   "t_ms": 2200,
+   "drive": "part:RV1",
+   "value": 2048
+  }
+ ],
+ "ms": 9000,
+ "tol_ms": 1.0,
+ "qemu_test": {
+  "c": null,
+  "rust": null
+ },
+ "diffs": [],
+ "verdict": "EQUIVALENT",
+ "date": "2026-12-23 15:22 UTC"
+}
