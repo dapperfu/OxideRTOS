@@ -32,10 +32,10 @@ The comparison takes about 10 minutes per example (two 3 s lockstep surveys).
 
 | Example | Port | qemu_test.py, C / Rust | SIL survey | Result |
 |---------|------|------------------------|------------|--------|
-| applications/Buttons_Pot_CAN_MPC5744P | done | 7 pass, 2 fail / same 7 pass, same 2 fail | same changes on all 11 signals, 300 frames 0x120 each | EQUIVALENT |
+| applications/Buttons_Pot_CAN_MPC5744P | done | 7 pass, 2 fail / same 7 pass, same 2 fail | same changes on all 11 signals, 300 frames 0x120 each | EQUIVALENT before the 03:15 QEMU rebuild; C image faults since (see below) |
 | applications/LED_Blink_XCP_MPC5744P | done, on OxideRTOS | 18 pass / same 18 pass | same changes on all 11 signals, first changes within 1 ms | EQUIVALENT |
 
-The C Buttons_Pot_CAN_MPC5744P.elf was rebuilt on 2026-12-23 at 04:46, after that comparison; the rebuilt image stops in the program exception vector under SIL and fails its own qemu_test.py, while the port is unchanged.
+sil_compare.py runs the C ELF committed in the NXP repository (`--c-elf` runs another). The EQUIVALENT result for Buttons_Pot_CAN_MPC5744P was taken before the QEMU fork was rebuilt on 2026-12-23 at 03:15. On that rebuild the committed C image (043cbdd) takes IVOR6 in xcp_init: its memset is Book E code, not VLE (7c0802a6 mflr, 9421fff0 stwu), and the new VLE decoder rejects it, so the C image sends no 0x120 frames and fails 2 of its own checks. The Rust port passes all 9 checks and sends 300 frames on the same QEMU.
 
 The two `qemu_test.py` checks that fail fail on the C image too, on the current QEMU fork:
 after the test sets the potentiometer to 4095, both images report 0. A probe showed the
