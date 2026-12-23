@@ -46,6 +46,8 @@ impl WakeLink {
 struct TrieNode {
     child: [u16; TRIE_FANOUT],
     head: *mut WakeLink,
+    /// Last link of the leaf list, so a new waiter joins the end in constant time (SRS-TIME-011).
+    tail: *mut WakeLink,
     parent: u16,
     nibble: u8,
 }
@@ -55,6 +57,7 @@ impl TrieNode {
         Self {
             child: [0; TRIE_FANOUT],
             head: ptr::null_mut(),
+            tail: ptr::null_mut(),
             parent: 0,
             nibble: 0,
         }
@@ -139,16 +142,25 @@ impl Trie {
             }
             node = child;
         }
+        /*
+         * Purpose: Join the end of the tick's list, so waiters of one tick wake first-blocked first.
+         * Rationale: The FreeRTOS delayed list places an equal wake time after the existing ones; a tail
+         *   pointer keeps the append constant-time (SRS-TIME-006, SRS-TIME-007).
+         * Reference: Req: SRS-TIME-011, plans/20261223_125007_same-tick-wake-order-fifo.md
+         */
         // SAFETY: `link` is the wake field of a live task or timer. The leaf list is kernel-owned.
         unsafe {
+            let leaf = &mut self.nodes[node as usize];
             (*link).leaf = node;
             (*link).attached = true;
-            (*link).prev = ptr::null_mut();
-            (*link).next = self.nodes[node as usize].head;
-            if !self.nodes[node as usize].head.is_null() {
-                (*self.nodes[node as usize].head).prev = link;
+            (*link).next = ptr::null_mut();
+            (*link).prev = leaf.tail;
+            if leaf.tail.is_null() {
+                leaf.head = link;
+            } else {
+                (*leaf.tail).next = link;
             }
-            self.nodes[node as usize].head = link;
+            leaf.tail = link;
         }
         true
     }
@@ -170,6 +182,8 @@ impl Trie {
             }
             if !(*link).next.is_null() {
                 (*(*link).next).prev = (*link).prev;
+            } else if leaf < TRIE_NODES && self.nodes[leaf].tail == link {
+                self.nodes[leaf].tail = (*link).prev;
             }
             (*link).attached = false;
             (*link).next = ptr::null_mut();
@@ -193,6 +207,7 @@ impl Trie {
         }
         let head = self.nodes[node as usize].head;
         self.nodes[node as usize].head = ptr::null_mut();
+        self.nodes[node as usize].tail = ptr::null_mut();
         self.prune(node);
         let mut link = head;
         while !link.is_null() {
