@@ -42,6 +42,23 @@ impl Uart {
         b.m32(LINCR1, INIT, 0);
     }
 
+    /// Purpose: UART init with the divider registers given, in NXP's register sequence.
+    /// Rationale: NXP's examples write LINIBRR/LINFBRR directly (19200 baud at 80 MHz: 260 and 6), where
+    ///   `init` rounds the fraction to 7; a port that must match them writes the same values.
+    /// Assumptions: LIN_CLK already runs; 8 data bits, no parity, Tx and Rx on (UARTCR 0x33).
+    /// Reference: DEVKIT-MPC5744P-Examples LINFlexD_UART_MPC5744P, Turn_Signal_MPC5744P src/uart.c
+    /// Reference: plans/20261223_092415_vendor-turn-signal-port.md
+    pub fn init_registers(self, ibr: u32, fbr: u32) {
+        let b = self.0;
+        b.w32(LINCR1, 0x0081); // SLEEP=0, INIT=1
+        while (b.r32(LINSR) >> 12) & 0xF != 1 {} // LINS = INIT
+        b.w32(UARTCR, UART); // UART bit first, to unlock the others
+        b.w32(UARTCR, UART | WL0 | TXEN | RXEN);
+        b.w32(LINFBRR, fbr);
+        b.w32(LINIBRR, ibr);
+        b.w32(LINCR1, 0x0080); // INIT=0: normal mode
+    }
+
     pub fn write_byte(self, byte: u8) {
         let b = self.0;
         b.w8(BDRL + 3, byte);

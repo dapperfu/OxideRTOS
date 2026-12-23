@@ -71,6 +71,24 @@ pub fn uart0(clk_hz: u32, baud: u32) -> linflexd::Uart {
     u
 }
 
+const PD: u8 = 3;
+pub const UART1_TX: u16 = pin(PD, 9);
+pub const UART1_RX: u16 = pin(PD, 12);
+const IMCR_LIN1_RX: u16 = 166;
+
+/// Purpose: LINFlexD_1 on the OpenSDA virtual serial port, NXP's pins and divider registers.
+/// Rationale: NXP's examples use LINFlexD_1 (PD9 TX ALT2, PD12 RX via IMCR[166] = 2) with explicit LINIBRR/LINFBRR.
+/// Reference: DEVKIT-MPC5744P-Examples Turn_Signal_MPC5744P src/uart.c
+/// Reference: plans/20261223_092415_vendor-turn-signal-port.md
+pub fn uart1(ibr: u32, fbr: u32) -> linflexd::Uart {
+    siul2::output(UART1_TX, 2);
+    siul2::input(UART1_RX, false);
+    siul2::imcr(IMCR_LIN1_RX, 2);
+    let u = linflexd::LINFLEXD_1;
+    u.init_registers(ibr, fbr);
+    u
+}
+
 /// Purpose: Bring the DEVKIT from reset to a usable state in one call.
 /// Rationale: Order matters: the watchdog goes first so slow setup can't trip it, peripheral gates before the clock switch so one mode transition applies both.
 /// Assumptions: Called once, from the reset path, before any task or interrupt runs. SWT is not hard-locked.

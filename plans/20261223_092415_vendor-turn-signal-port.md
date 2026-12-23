@@ -35,7 +35,7 @@ Port NXP's `examples/applications/Turn_Signal_MPC5744P` (FreeRTOS, CAN, UART, XC
 ## TODOs
 
 - [x] Save this plan to `plans/`
-- [ ] HAL: LINFlexD init with explicit divider registers, board::uart1
+- [x] HAL: LINFlexD init with explicit divider registers, board::uart1
 - [ ] Port: Cargo.toml, Makefile, main.rs; builds
 - [ ] sil_compare.py EQUIVALENT
 - [ ] README status row
