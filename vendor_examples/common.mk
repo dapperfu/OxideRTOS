@@ -12,12 +12,18 @@ FEATS    := +vle,+efpu2,-altivec
 BOOT_S   := $(ROOT)/examples/devkit_mpc5744p_boot.s
 IRQ_S    := $(VE)/rt/irq.s
 LINK_LD  := $(ROOT)/targets/devkit-mpc5744p.ld
+# RTOS := 1 in an example's Makefile also links the OxideRTOS context switch and tracks the kernel.
+ifeq ($(RTOS),1)
+PORT_S   := $(ROOT)/src/port_e200.s
+PORT_O   := $(OUT)/port.o
+KERNEL   := $(wildcard $(ROOT)/src/*.rs $(ROOT)/src/kernel/*.rs)
+endif
 CLANG    := $(E200_BIN)/powerpc-unknown-eabi-clang --target=powerpc-unknown-eabi -mcpu=e200z4251n3 -mvle
 
 .PHONY: all
 all: $(HEX)
 
-$(HEX): $(wildcard src/*.rs) Cargo.toml $(BOOT_S) $(IRQ_S) $(LINK_LD) $(wildcard $(VE)/rt/src/*.rs) $(wildcard $(ROOT)/oxidertos-hal/src/*.rs)
+$(HEX): $(wildcard src/*.rs) Cargo.toml $(BOOT_S) $(IRQ_S) $(LINK_LD) $(wildcard $(VE)/rt/src/*.rs) $(wildcard $(ROOT)/oxidertos-hal/src/*.rs) $(PORT_S) $(KERNEL)
 	cargo +nightly rustc --release --bin $(BIN) --target $(VE)/target.json \
 		-Z build-std=core -Z build-std-features=compiler-builtins-mem -Z json-target-spec \
 		-- --emit=llvm-bc -C linker=$(E200_BIN)/powerpc-unknown-eabi-ld.lld -C link-arg=--unresolved-symbols=ignore-all
@@ -31,7 +37,8 @@ $(HEX): $(wildcard src/*.rs) Cargo.toml $(BOOT_S) $(IRQ_S) $(LINK_LD) $(wildcard
 		-mattr=$(FEATS) -filetype=obj $(OUT)/fw-vle.ll -o $(OUT)/fw.o
 	$(CLANG) -c $(BOOT_S) -o $(OUT)/boot.o
 	$(CLANG) -c $(IRQ_S) -o $(OUT)/irq.o
-	$(E200_BIN)/powerpc-unknown-eabi-ld.lld --gc-sections -T $(LINK_LD) $(OUT)/boot.o $(OUT)/irq.o $(OUT)/fw.o -o $(ELF)
+	$(if $(PORT_S),$(CLANG) -c $(PORT_S) -o $(PORT_O))
+	$(E200_BIN)/powerpc-unknown-eabi-ld.lld --gc-sections -T $(LINK_LD) $(OUT)/boot.o $(OUT)/irq.o $(PORT_O) $(OUT)/fw.o -o $(ELF)
 	$(E200_BIN)/powerpc-unknown-eabi-llvm-objcopy -O ihex $(ELF) $(HEX)
 	$(E200_BIN)/powerpc-unknown-eabi-llvm-size $(ELF)
 	@echo "elf: $(ELF)"
