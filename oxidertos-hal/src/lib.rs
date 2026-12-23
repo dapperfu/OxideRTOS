@@ -20,4 +20,5 @@ pub mod adc;
 pub mod dspi;
 pub mod linflexd;
 pub mod flexcan;
+pub mod pflash;
 pub mod board;
