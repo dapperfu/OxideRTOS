@@ -100,28 +100,11 @@ data_copy:
 data_done:
 	# IVPR[0:23] is the 256-byte table. Every Book E offset except external
 	# input branches to the fault spin. External input is slot 0x40.
+	# The e200z4 has no IVORn SPRs: mtspr 400-415 is an illegal instruction
+	# on the MPC5744P (QEMU accepts it), so only IVPR is set.
 	e_lis 3, oxide_ivpr_base@h
 	e_or2i 3, oxide_ivpr_base@l
 	mtivpr 3
-	se_li 3, 0
-	mtspr 400, 3
-	mtspr 401, 3
-	mtspr 402, 3
-	mtspr 403, 3
-	mtspr 405, 3
-	mtspr 406, 3
-	mtspr 407, 3
-	mtspr 408, 3
-	mtspr 409, 3
-	mtspr 410, 3
-	mtspr 411, 3
-	mtspr 412, 3
-	mtspr 413, 3
-	mtspr 414, 3
-	mtspr 415, 3
-	e_lis 3, 0
-	e_or2i 3, 0x40
-	mtspr 404, 3
 
 	e_bl _start
 	e_b _oxide_boot
