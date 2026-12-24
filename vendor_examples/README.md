@@ -83,6 +83,6 @@ notification) poll the flag in their task instead.
   eight MC_ME PCTL numbers.
 - The XCP server is the Rust `xcp-server` from `third-party/xcp-tools-rs`, same protocol and
   sizes as the C server; measurements keep the C names, so `qemu_test.py` finds them with nm.
-- No A2L files: this build keeps no DWARF.
+- A2L files: `make` writes `<bin>.a2l` beside the HEX when the image has an `xcp_symbols` section and `xcp-a2l` (xcp-tools-rs) is on PATH or set in `XCP_A2L`; `make a2l` fails without it. The build keeps no DWARF, so types come from variable sizes and one-byte flags get a 0-255 range where the C A2L has 0-1.
 
 Turn_Signal_MPC5744P: its qemu_test.py logged LINFlexD_0 while the example writes on LINFlexD_1; with that fixed in the NXP repository (2026-12-23) all 29 checks pass on the C image and the port.
