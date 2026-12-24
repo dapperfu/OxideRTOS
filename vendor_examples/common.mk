@@ -23,6 +23,29 @@ CLANG    := $(E200_BIN)/powerpc-unknown-eabi-clang --target=powerpc-unknown-eabi
 .PHONY: all
 all: $(HEX)
 
+# A2L file for an XCP master, written beside the HEX when the image has an xcp_symbols
+# section (the xcp-server macros) and xcp-a2l is found. The ELF has no DWARF, so xcp-a2l
+# takes each type from the variable's size. `make a2l` fails where `make` only warns.
+XCP_A2L  ?= xcp-a2l
+A2L      := $(OUT)/$(BIN).a2l
+SYM      := $(OUT)/$(BIN).sym
+HAS_XCP   = $(E200_BIN)/powerpc-unknown-eabi-llvm-readelf -S $(ELF) | grep -q ' xcp_symbols '
+
+.PHONY: a2l a2l-auto
+all: a2l-auto
+a2l-auto: $(HEX)
+	@if ! $(HAS_XCP); then :; \
+	elif command -v $(XCP_A2L) >/dev/null 2>&1; then $(MAKE) --no-print-directory a2l; \
+	else echo "Warning: $(XCP_A2L) not found, $(notdir $(A2L)) not written. Set XCP_A2L=/path/to/xcp-a2l." >&2; fi
+
+a2l: $(A2L)
+
+$(A2L): $(HEX)
+	@$(HAS_XCP) || { echo "$(ELF) has no xcp_symbols section" >&2; exit 1; }
+	$(E200_BIN)/powerpc-unknown-eabi-llvm-nm -S --defined-only $(ELF) | awk 'NF == 4 && $$3 ~ /^[bBdDgGsS]$$/' > $(SYM)
+	$(XCP_A2L) -q --elf $(ELF) --sym $(SYM) --out $@
+	@echo "a2l: $@"
+
 $(HEX): $(wildcard src/*.rs) Cargo.toml $(BOOT_S) $(IRQ_S) $(LINK_LD) $(wildcard $(VE)/rt/src/*.rs) $(wildcard $(ROOT)/oxidertos-hal/src/*.rs) $(PORT_S) $(KERNEL)
 	cargo +nightly rustc --release --bin $(BIN) --target $(VE)/target.json \
 		-Z build-std=core -Z build-std-features=compiler-builtins-mem -Z json-target-spec \
